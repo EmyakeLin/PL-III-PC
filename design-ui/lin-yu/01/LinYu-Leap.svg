@@ -1,0 +1,155 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1880" height="1130" viewBox="-141 -93 1880 1130">
+  <title>林羽 · 腾空</title>
+  <defs>
+    
+    <linearGradient id="ly_blade_main" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0%" stop-color="#172554"/>
+      <stop offset="24%" stop-color="#5B28D6"/>
+      <stop offset="32%" stop-color="#E0248F"/>
+      <stop offset="44%" stop-color="#1D4ED8"/>
+      <stop offset="78%" stop-color="#0EA5E9"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+    <!-- 剑格翼刺光谱 -->
+    <linearGradient id="ly_wing_spur" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="52%" stop-color="#1E40AF"/>
+      <stop offset="100%" stop-color="#7C3AED"/>
+    </linearGradient>
+<linearGradient id="ink" x1=".4" y1=".1" x2=".9" y2=".95">
+      <stop stop-color="#0c0d26"/><stop offset=".61" stop-color="#141a48"/><stop offset="1" stop-color="#113ef1"/>
+    </linearGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2=".8" y2=".85">
+      <stop stop-color="#1237ca"/><stop offset=".59" stop-color="#126aff"/><stop offset="1" stop-color="#6bfaff"/>
+    </linearGradient>
+    <linearGradient id="hair" x1=".55" y1="0" x2=".37" y2=".95">
+      <stop stop-color="#22295b"/><stop offset=".41" stop-color="#0e1332"/><stop offset="1" stop-color="#11142e"/>
+    </linearGradient>
+    <linearGradient id="silk" x1=".28" y1=".12" x2=".74" y2=".95">
+      <stop stop-color="#090e23"/><stop offset=".48" stop-color="#172360"/><stop offset=".81" stop-color="#214fe6"/><stop offset="1" stop-color="#6a33f4"/>
+    </linearGradient>
+    <linearGradient id="iris" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#111733"/><stop offset=".53" stop-color="#184dd1"/><stop offset="1" stop-color="#55dfff"/>
+    </linearGradient>
+    <path id="lumen" d="M0 -38 Q1 -1 21 0 Q1 1 0 38 Q-1 1 -21 0 Q-1 -1 0 -38Z"/>
+    <linearGradient id="rime" x1=".6" y1=".03" x2=".35" y2=".96">
+      <stop stop-color="#a2b9f0"/><stop offset=".24" stop-color="#5162aa"/><stop offset=".65" stop-color="#182053"/>
+    </linearGradient>
+    <linearGradient id="veil" x1=".38" y1=".55" x2=".62" y2=".99">
+      <stop stop-color="#232853"/><stop offset="1" stop-color="#6b83e2"/>
+    </linearGradient>
+    <linearGradient id="azure" x1=".5" y1=".16" x2=".21" y2="1">
+      <stop stop-color="#102256"/><stop offset=".63" stop-color="#203ede"/><stop offset=".87" stop-color="#007aff"/><stop offset="1" stop-color="#23ceff"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="0" y1="0" x2=".2" y2="1">
+      <stop stop-color="#0a1029"/><stop offset=".6" stop-color="#0c1137"/><stop offset="1" stop-color="#112680"/>
+    </linearGradient>
+    <linearGradient id="shade" x1=".23" y1="0" x2=".7" y2=".9">
+      <stop stop-color="#d8ebff"/><stop offset="1" stop-color="#9baade"/>
+    </linearGradient>
+    <linearGradient id="quill" x1="0" y1=".1" x2=".92" y2=".7">
+      <stop stop-color="#063692"/><stop offset=".53" stop-color="#113aff"/><stop offset=".83" stop-color="#0aabff"/><stop offset="1" stop-color="#91fcff"/>
+    </linearGradient>
+  </defs>
+  <g id="hair-back">
+    <path fill="url(#quill)" d="M650 172 C657 340 806 376 974 309 Q855 348 820 256 C1123 355 1327 34 1563 165 Q1448 56 1285 72 L1477 -12 Q1306 34 1112 50 Q863 36 798 116Z"/>
+    <path fill="url(#ink)" d="M594 184 Q579 427 1015 293 Q935 299 843 249 C1116 310 1354 -35 1626 168 C1489 10 1323 93 1251 93 Q1338 67 1391 -12 C1224 114 866 -21 676 72 Q616 116 594 184Z"/>
+    <path fill="url(#sky)" d="M839 209 C1007 213 1103 99 1322 86 Q1159 122 1098 161 L1132 135 Q991 217 839 209Z"/>
+  </g>
+  <g id="lining">
+    <path fill="url(#veil)" d="M800 531 Q726 543 664 654 Q738 773 930 734 Q1224 672 1516 812 L1511 533 L1000 495Z"/>
+  </g>
+  <g id="step">
+    <path fill="#1e254f" d="M998 532 Q1106 644 1303 761 L1409 815 L1426 835 L1407 860 L1388 855 Q1418 932 1391 968 Q1362 966 1361 914 Q1338 868 1316 846 Q1170 792 1094 732 L934 634Z"/>
+    <path fill="#0f112c" d="M939 561 L972 618 L804 613 Q867 729 908 862 L940 898 L908 924 L890 910 Q864 971 794 969 Q784 942 817 921 Q842 884 832 852 Q737 751 715 682 Q707 650 731 605Z"/>
+    <path fill="#373d80" d="M746 667 Q783 767 856 850 Q805 764 777 681Z"/>
+  </g>
+  <g id="skirt">
+    <path fill="url(#sky)" d="M1078 489 C1242 578 1495 352 1662 457 Q1537 581 1516 812 Q1329 599 1078 489Z"/>
+    <path fill="url(#silk)" d="M874 506 L977 407 C1213 495 1400 250 1662 457 C1409 368 1312 782 928 630 Q722 551 664 654 Q702 529 874 506Z"/>
+    <path fill="url(#fold)" d="M950 464 Q1133 579 1391 519 Q1203 646 950 464Z M873 513 Q820 538 776 603 Q733 597 697 628 Q740 548 873 513Z"/>
+    <path fill="url(#azure)" d="M962 430 Q1239 456 1421 405 Q1230 509 1080 485Z"/>
+    <path fill="#52caff" d="M968 436 Q1280 538 1421 405 Q1295 557 968 436Z"/>
+  </g>
+  <g id="palm">
+    <path fill="#ffdbc8" d="M411 512 Q407 532 429 543 L447 535 L436 498Z"/>
+  </g>
+  <g id="prop" transform="translate(420 519) rotate(193) scale(7.72) translate(-103 -105.25)">
+    <g id="bone_weapon" data-pivot="102,102">
+    <!-- 清冽冰蓝空间微辉衬边，浅底隐形、深底清晰且保留剑尖蓝色锋芒 -->
+    <g fill="none" stroke="#BAE6FD" stroke-width="1.15" stroke-linejoin="miter" stroke-miterlimit="6" opacity="0.72">
+      <polygon points="94.4,115.0 109.7,97.7 154.0,57.4 112.3,100.3"/>
+      <polygon points="110.8,80.8 112.1,99.0 111.2,117.6 109.9,99.0"/>
+      <polygon points="110.9,89.6 99.7,88.6 110.9,91.8"/>
+      <polygon points="105.6,89.2 95.9,96.8 107.4,90.4"/>
+      <polygon points="111.2,98.9 125.6,102.6 111.1,101.0"/>
+      <polygon points="119.2,101.0 113.2,108.6 121.2,101.6"/>
+    </g>
+    <!-- 左上反折翼刺（横刺 + 平行回掠斜刺） -->
+    <polygon points="110.9,89.6 99.7,88.6 110.9,91.8" fill="url(#ly_wing_spur)"/>
+    <polygon points="105.6,89.2 95.9,96.8 107.4,90.4" fill="#6D32E8"/>
+    <!-- 右下反折翼刺（中心对称：横刺 + 平行回掠斜刺） -->
+    <polygon points="111.2,98.9 125.6,102.6 111.1,101.0" fill="url(#ly_wing_spur)"/>
+    <polygon points="119.2,101.0 113.2,108.6 121.2,101.6" fill="#6D32E8"/>
+    <!-- 90° 竖直纵贯长针刺 -->
+    <polygon points="110.8,80.8 112.1,99.0 111.2,117.6 109.9,99.0" fill="#1E3A8A"/>
+    <!-- 45° 贯通主针刃 -->
+    <polygon points="94.4,115.0 109.7,97.7 154.0,57.4 112.3,100.3" fill="url(#ly_blade_main)"/>
+    <!-- 剑轴高能切割细芯与交点品红锋丝 -->
+    <line x1="103" y1="106.7" x2="147" y2="64.1" stroke="#E0F7FF" stroke-width="0.7" stroke-linecap="round"/>
+    <polygon points="111.0,96.4 112.4,99.0 111.0,101.6 109.6,99.0" fill="#EC2892"/>
+  </g>
+  </g>
+  <g id="shirt">
+    <path fill="#ffe4d6" d="M709 287 L787 268 L847 372 L766 389Z"/>
+    <path fill="#fffefa" d="M692 343 L767 335 L810 289 L832 314 Q881 311 945 398 L951 456 L861 508 L804 452 Q704 446 692 343Z"/>
+    <path fill="url(#shade)" d="M819 316 Q827 422 902 436 L859 406 L931 421 L870 510 L804 452 Q766 449 739 419Z"/>
+    <path fill="#10142e" d="M833 482 Q913 465 937 390 L998 407 Q958 503 884 541Z"/>
+    <path fill="#fefeff" d="M826 385 Q863 320 926 330 L1037 340 Q1100 298 1178 304 L1220 276 Q1241 292 1253 351 L1201 357 Q1148 416 1028 396 Q899 437 826 385Z"/>
+    <path fill="url(#shade)" d="M839 392 Q980 392 1067 357 L1048 376 Q1160 391 1201 357 Q1148 416 1028 396 Q914 432 839 392Z"/>
+    <path fill="#fffefa" d="M751 336 C666 308 674 413 548 425 Q493 430 477 463 L415 468 L448 560 L502 549 Q581 582 665 511 Q761 469 768 419Z"/>
+    <path fill="url(#shade)" d="M415 468 L465 524 L502 532 Q578 538 629 479 L621 500 Q717 465 768 404 Q748 475 665 511 Q581 582 502 549 L448 560Z"/>
+  </g>
+  <g id="ribbon">
+    <path fill="#15132e" d="M765 380 L732 386 L749 401 L762 387 Q750 417 719 422 Q754 428 768 389 Q801 441 871 429 Q815 418 772 383 L789 355Z"/>
+    <path fill="#44bfff" d="M931 496 Q1061 592 1219 560 L1227 551 Q1059 564 931 496Z"/>
+    <use xlink:href="#lumen" transform="translate(931 499) rotate(-43)" fill="#94eaff"/>
+  </g>
+  <g id="head" transform="translate(711 209) scale(.90) rotate(-12) translate(-416 -211)">
+    <path fill="#0e1332" d="M258 236 C205 141 267 36 403 35 C523 34 592 124 578 252 L510 307 Q431 327 310 290Z"/>
+    <path fill="#ffdece" d="M273 194 L508 134 L519 239 C551 223 561 271 506 280 Q486 327 397 356 Q378 362 357 349 C294 313 273 278 273 194Z"/>
+    <path fill="#fff5eb" d="M277 212 Q349 256 414 197 Q446 223 504 235 Q499 315 410 350 C394 356 382 362 357 349 Q275 307 277 212Z"/>
+    <path fill="#fbd8d6" d="M297 286 L326 289 L298 293 M409 287 L453 281 L450 290Z"/>
+    <g id="eyes">
+      <g id="eye" transform="translate(316 265) scale(-.71 .84) rotate(-8)">
+        <path fill="white" d="M-36 -4 Q-21 -30 29 -17 Q35 11 11 18 Q-14 24 -36 -4Z"/>
+        <path transform="translate(6)" fill="url(#iris)" d="M-18 -14 Q-3 -19 20 -17 C25 1 20 18 2 19 C-17 18 -22 2 -18 -14Z"/>
+        <path fill="#111430" d="M-34 -5 Q-23 -28 9 -24 Q28 -22 38 -24 Q32 -16 24 -16 L30 -13 Q-11 -23 -34 -5Z"/>
+        <path fill="#111430" transform="translate(6)" d="M-8 -17 L9 -17 Q13 5 0 6 Q-10 5 -8 -17Z"/>
+        <path transform="translate(6)" fill="#87edff" d="M-13 10 Q0 17 13 10 Q1 25 -13 10Z"/>
+        <circle r="5.9" cx="14" cy="-7" fill="white"/>
+      </g>
+      <g transform="translate(418 267) scale(1.045 .885) rotate(-8)">
+        <path fill="white" d="M-36 -4 Q-21 -30 29 -17 Q35 11 11 18 Q-14 24 -36 -4Z"/>
+        <path transform="translate(-6)" fill="url(#iris)" d="M-18 -14 Q-3 -19 20 -17 C25 1 20 18 2 19 C-17 18 -22 2 -18 -14Z"/>
+        <path fill="#111430" d="M-34 -5 Q-23 -28 9 -24 Q28 -22 38 -24 Q32 -16 24 -16 L30 -13 Q-11 -23 -34 -5Z"/>
+        <path fill="#111430" transform="translate(-6)" d="M-8 -17 L9 -17 Q13 5 0 6 Q-10 5 -8 -17Z"/>
+        <path transform="translate(-6)" fill="#87edff" d="M-13 10 Q0 17 13 10 Q1 25 -13 10Z"/>
+        <circle r="5.9" cx="2" cy="-7" fill="white"/>
+      </g>
+    </g>
+    <path fill="#a96065" d="M344 314 Q354 307 364 311 Q354 312 344 315Z"/>
+    <path fill="url(#hair)" d="M247 246 C203 131 283 31 404 33 C507 34 579 108 575 218 Q538 218 505 256 Q498 215 464 176 Q465 207 489 224 Q416 212 405 153 Q388 211 311 231 Q343 214 352 192 Q326 223 278 220 Q276 281 330 332 Q266 310 247 246Z"/>
+    <path fill="url(#rime)" d="M237 171 Q259 44 393 37 Q307 45 281 114 L298 99 Q264 134 246 184 L253 142Z"/>
+    <path fill="#215bff" d="M476 140 Q494 167 534 187 L517 157 L563 205 L519 217 Q512 196 476 140Z"/>
+    <path fill="#49e3ff" d="M508 217 L572 197 L530 218Z"/>
+    <use xlink:href="#lumen" transform="translate(531 210) scale(.8)" fill="#fff"/>
+  </g>
+  <g id="hair-front">
+    <path fill="#0e1332" d="M575 202 C542 332 657 343 712 393 C644 364 520 333 575 202 M831 272 C1024 394 1200 160 1417 277 C1204 125 1045 338 831 272Z"/>
+  </g>
+  <g id="hands">
+    <path fill="#ffeadd" d="M398 521 Q394 509 402 500 L414 490 Q420 490 430 495 L445 503 L428 534 L414 539Z M1230 295 L1288 276 L1344 279 L1334 284 L1294 290 L1314 301 L1273 306 L1242 327Z"/>
+    <path fill="#efb8ab" d="M406 498 L431 509 L437 506 L441 514 L426 533 L414 536 Q423 525 422 512Z M1286 286 L1311 281 L1344 279 L1334 284 L1294 290Z"/>
+  </g>
+</svg>
