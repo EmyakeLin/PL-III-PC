@@ -1,5 +1,5 @@
 // 林羽 03 · 六秒循环。时间单位为秒，坐标沿用两幅原稿的画布。
-import { between, still, n, open, portrait } from './portraits.mjs'
+import { between, still, n, open, portrait, standing } from './portraits.mjs'
 
 const defs = between(still, '<defs>', '<g id="hair-flow">')
 const prop = between(still, '<g id="prop"', '<g id="shirt">')
@@ -27,6 +27,18 @@ function curve(a, b, t, offset) {
 }
 
 export const duration = 6
+export const standingDuration = 3.5
+
+// 站姿与运动共用开合时序。眼睑不驱动头部旋转。
+const gaze = t => open * (ramp(t, 0.73, 0.954) - ramp(t, 2.65, 2.824))
+
+export function standingFrame(time) {
+  const art = standing(gaze(time % standingDuration))
+  return art.replace(/width="1090" height="1210" viewBox="[^"]+"/,
+    'width="1440" height="1080" viewBox="91 -53 660 495"')
+    .replace('</defs>', '</defs><rect x="91" y="-53" width="660" height="495" fill="#e3ebfc"/>')
+}
+
 function gesture(t) {
   const phase = clamp((t - 2.33) / 2.28)
   const air = 4 * phase * (1 - phase)
@@ -35,9 +47,9 @@ function gesture(t) {
   const weight = crouch + land
   const reach = ramp(t, 2.04, 3.2) - ramp(t, 3.73, 4.87)
   const stride = ramp(t, 2.3, 3.24) - ramp(t, 3.77, 4.61)
-  const lift = open * (ramp(t, 0.73, 0.954) - ramp(t, 2.65, 2.824))
+  const lift = gaze(t)
   const beat = Math.sin(Math.PI * t / 3)
-  const tilt = 2.6 * lift - 3.6 * weight + 2.5 * Math.sin(2 * Math.PI * phase) + 0.8 * beat
+  const tilt = -3.6 * weight + 2.5 * Math.sin(2 * Math.PI * phase) + 0.8 * beat
   const sway = 11 * Math.sin(2 * Math.PI * t / 3) + 43 * Math.sin(2 * Math.PI * phase) + 16 * weight
   return { t, phase, reach, stride, air, weight, tilt, lift, sway, beat }
 }

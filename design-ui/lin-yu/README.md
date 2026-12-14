@@ -1,6 +1,14 @@
 # 林羽造型稿
 
-## 03 · 抬眸与腾空
+## 03b · 固定站姿看睁眼
+
+![同一站姿的闭眼与睁眼对照](03/LinYu-Standing.png)
+
+这次在 03 目录内修订，上一版保存在提交 `9b9a19f`。左边是原来的闭眼站姿，右边是[新版抬眸](03/LinYu-Gaze.png)。眼线从同一条闭眼弧线展开，蓝瞳固定在眼睑后方。睁眼不再带动头部旋转。
+
+固定机位短片长 3.5 秒。对照两边的眉线、下巴、手指和发饰，开合时这些位置应该完全一致。
+
+## 抬眸与腾空
 
 ![凝神、抬眸、起跳、腾空四帧的等大对照](03/LinYu-Faces.png)
 
@@ -12,16 +20,17 @@
 
 ### 在本地复现
 
-在本目录的 `03` 子目录下执行。专测只需要 Node.js。导出静帧需要 Python 和 CairoSVG，导出两条 1080p、60 帧每秒的短片还需要 FFmpeg。
+在本目录的 `03` 子目录下执行。专测只需要 Node.js。导出静帧需要 Python 和 CairoSVG，导出每秒 60 帧的短片还需要 FFmpeg。
 
 ```powershell
 node --test motion.test.mjs
 python render.py
-python render.py --movie LinYu-Close-03.mp4 --close
-python render.py --movie LinYu-Motion-03.mp4
+python render.py --movie LinYu-Standing-03b.mp4 --standing
+python render.py --movie LinYu-Close-03b.mp4 --close
+python render.py --movie LinYu-Motion-03b.mp4
 ```
 
-[portraits.mjs](03/portraits.mjs) 读取 02 的 SVG，用同一张脸生成 03 的造型稿。[motion.mjs](03/motion.mjs) 里的 `gesture` 单独控制抬眼时机，`frame` 接收秒数和是否跟拍。修改 03 时保留 02 原稿。
+[portraits.mjs](03/portraits.mjs) 读取 02 的 SVG，用同一张脸生成 03 的造型稿。[motion.mjs](03/motion.mjs) 里的 `gaze` 控制抬眼时机，`standingFrame` 固定站姿，`frame` 接收秒数和是否跟拍。修改 03 时保留 02 原稿。
 
 ## 01 与 02 · 静态稿存档
 

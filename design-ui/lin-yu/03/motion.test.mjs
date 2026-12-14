@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { between, drawings, leap, still } from './portraits.mjs'
-import { duration, frame } from './motion.mjs'
+import { duration, frame, standingDuration, standingFrame } from './motion.mjs'
 
 const read = name => readFileSync(new URL(name, import.meta.url), 'utf8').replaceAll('\r\n', '\n')
 const art = drawings()
@@ -22,6 +22,32 @@ test('闭眼保留 02 原稿，抬眸和腾空不改变各自的体态', () => {
   assert.equal(eyes(art.Leap), eyes(still))
   assert.notEqual(eyes(art.Gaze), eyes(still))
   assert.ok(art.Duet.includes(eyes(still).replace('id="eyes"', 'id="b_eyes"')))
+})
+
+test('固定站姿只改变眼睑和眼内可见区域，两眼的瞳心在过渡中保持不动', () => {
+  const outsideEyes = svg => svg.slice(svg.indexOf('<defs>')).replace(eyes(svg), '')
+  const iris = svg => [...eyes(svg).matchAll(/<g transform="translate\(([^)]+)\)">\s*<ellipse[^>]+fill="url\(#iris\)"/g)]
+    .map(m => m[1])
+  const stillBody = outsideEyes(standingFrame(0))
+  const pupils = iris(art.Gaze)
+  assert.equal(pupils.length, 2)
+  assert.equal(eyes(standingFrame(0)), eyes(still))
+  assert.equal(eyes(standingFrame(1)), eyes(art.Gaze))
+  assert.equal(standingFrame(standingDuration), standingFrame(0))
+  for (let i = 0; i < standingDuration * 60; i++) {
+    const time = i / 60
+    const svg = standingFrame(time)
+    assert.equal(outsideEyes(svg), stillBody)
+    assert.equal(eyes(svg), eyes(frame(time)))
+    if (eyes(svg) !== eyes(still)) assert.deepEqual(iris(svg), pupils)
+  }
+})
+
+test('睁眼时头部只随呼吸起伏', () => {
+  const angle = t => Number(frame(t).match(/id="head" transform="translate\([^)]+\) rotate\(([^)]+)\)/)[1])
+  for (const t of [0.72, 0.84, 0.96, 1.2]) {
+    assert.ok(Math.abs(angle(t) - 0.8 * Math.sin(Math.PI * t / 3)) <= 0.005)
+  }
 })
 
 test('抬眸跨过起跳，腾空合眼，落地回到原姿势', () => {

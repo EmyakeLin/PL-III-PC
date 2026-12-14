@@ -29,24 +29,38 @@ const flying = master
 
 function expression(head, lift) {
   if (lift <= 0) return head
-  let i = 0
-  return head.replace(/<path fill="#141533" [^>]*\/>/g, () => {
-    const far = i++ === 0
+  const t = Math.min(1, lift / open)
+  const p = (closed, raised) => n(closed + (raised - closed) * t)
+  // 把原闭眼弧线在眼尾处拆开，保持内眼角和原来那一小笔睫毛。
+  const arch = `M-33 4 C${p(-15.19, -16)} ${p(11.01, -18)} ${p(4.14, 8)} ${p(11.04, -22)} 25 ${p(4.08, -10)}`
+  const lash = arch +
+    ` Q${p(32.37, 32)} ${p(1.62, -7.6)} 40 ${p(-2, -10)} Q34 ${p(4, -5)} 27 ${p(6, -4)} L32 ${p(6, -4)}` +
+    ` Q${p(26.71, 27)} ${p(9.33, -2.75)} 21 ${p(11.28, -4)} C${p(5.37, 8)} ${p(16.61, -14)} ${p(-12.63, -14)} ${p(14.19, -14)} -33 4Z`
+  const opening = arch +
+    ` L${p(25, 28)} ${p(4.08, -4.6)} C${p(4.14, 24)} ${p(11.04, 23)} ${p(-15.19, -18)} ${p(11.01, 23)} -33 4Z`
+
+  // 虹膜固定在原眼位，开合只改变上眼睑、露出的面积和反光。
+  const eye = far => {
     const id = far ? 'far-eye' : 'near-eye'
-    const arc = 17 - 38 * lift
-    const lid = `M-33 4 Q0 ${n(arc)} 40 -2 Q34 ${n(4 - 6 * lift)} 27 ${n(6 - 10 * lift)} L32 ${n(6 - 9 * lift)} Q5 ${n(23 - 35 * lift)} -33 4Z`
-    const opening = `M-33 4 Q0 ${n(arc + 3)} 32 2 Q6 ${n(20 + 4 * lift)} -33 4Z`
     return `<clipPath id="${id}"><path d="${opening}"/></clipPath>
         <g clip-path="url(#${id})">
           <path fill="#fffefa" d="${opening}"/>
-          <g transform="translate(${far ? 1 : -5} ${n(4 + 7.5 * (1 - lift / open))})">
-            <ellipse rx="15.4" ry="13.8" fill="url(#iris)"/>
-            <ellipse rx="6.2" ry="9.2" cy="-2" fill="#0f1c55"/>
-            <use xlink:href="#lumen" transform="translate(${far ? 6 : -6} -1) scale(.216 .102)" fill="white"/>
+          <g transform="translate(${far ? 0 : -4} .25)">
+            <ellipse rx="18.8" ry="17.3" fill="url(#iris)"/>
+            <ellipse rx="11.3" ry="14.3" cy="-4.8" fill="#15193b"/>
+            <path fill="#88ebff" d="M-9 11 Q2 15 13 6 Q4 20 -9 11Z"/>
+            <use xlink:href="#lumen" transform="translate(${far ? 7.2 : -7.2} ${p(12, -3.1)}) scale(${p(.1, .315)} ${p(.09, .18)})" fill="white"/>
           </g>
         </g>
-        <path fill="#141533" d="${lid}"/>`
-  })
+        <path fill="#141533" d="${lash}"/>`
+  }
+  const closed = between(master, '<path fill="#141533"', '<path fill="#52405a"')
+  return head.replace(closed, eye(true)).replace(closed, eye(false))
+}
+
+export function standing(lift) {
+  if (lift <= 0) return still
+  return still.replace('林羽 · 凝神', '林羽 · 抬眸').replace(master, expression(master, lift))
 }
 
 // 锚点在发顶与下颌的中间。动作只能平移、转动整颗头，不能拉伸脸或挪动五官。
@@ -59,7 +73,7 @@ export function drawings() {
   const right = group => group.replaceAll('id="', 'id="b_').replace(/url\(#(far-eye|near-eye)\)/g, 'url(#b_$1)')
   return {
     Pause: still,
-    Gaze: still.replace('林羽 · 凝神', '林羽 · 抬眸').replace(master, expression(master, open)),
+    Gaze: standing(open),
     Leap: leap.replace(head(leap), flying),
     Duet: duet.replace(right(head(leap)), right(flying))
   }

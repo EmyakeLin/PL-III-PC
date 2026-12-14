@@ -119,29 +119,31 @@
     <path fill="#fbd8d6" d="M300 286 L334 289 L299 293 M434 287 L477 281 L474 290Z"/>
     <g id="eyes">
       <g transform="translate(327 262) scale(-0.825 0.94)">
-        <clipPath id="far-eye"><path d="M-33 4 Q0 -17.24 32 2 Q6 23.92 -33 4Z"/></clipPath>
+        <clipPath id="far-eye"><path d="M-33 4 C-16 -18 8 -22 25 -10 L28 -4.6 C24 23 -18 23 -33 4Z"/></clipPath>
         <g clip-path="url(#far-eye)">
-          <path fill="#fffefa" d="M-33 4 Q0 -17.24 32 2 Q6 23.92 -33 4Z"/>
-          <g transform="translate(1 4)">
-            <ellipse rx="15.4" ry="13.8" fill="url(#iris)"/>
-            <ellipse rx="6.2" ry="9.2" cy="-2" fill="#0f1c55"/>
-            <use xlink:href="#lumen" transform="translate(6 -1) scale(.216 .102)" fill="white"/>
+          <path fill="#fffefa" d="M-33 4 C-16 -18 8 -22 25 -10 L28 -4.6 C24 23 -18 23 -33 4Z"/>
+          <g transform="translate(0 .25)">
+            <ellipse rx="18.8" ry="17.3" fill="url(#iris)"/>
+            <ellipse rx="11.3" ry="14.3" cy="-4.8" fill="#15193b"/>
+            <path fill="#88ebff" d="M-9 11 Q2 15 13 6 Q4 20 -9 11Z"/>
+            <use xlink:href="#lumen" transform="translate(7.2 -3.1) scale(0.32 0.18)" fill="white"/>
           </g>
         </g>
-        <path fill="#141533" d="M-33 4 Q0 -20.24 40 -2 Q34 -1.88 27 -3.8 L32 -2.82 Q5 -11.3 -33 4Z"/>
+        <path fill="#141533" d="M-33 4 C-16 -18 8 -22 25 -10 Q32 -7.6 40 -10 Q34 -5 27 -4 L32 -4 Q27 -2.75 21 -4 C8 -14 -14 -14 -33 4Z"/>
         <path fill="#52405a" d="M-21 -34 Q-2 -44 25 -32 Q7 -38 -21 -34Z"/>
       </g>
       <g transform="translate(432 262) scale(1.04 1)">
-        <clipPath id="near-eye"><path d="M-33 4 Q0 -17.24 32 2 Q6 23.92 -33 4Z"/></clipPath>
+        <clipPath id="near-eye"><path d="M-33 4 C-16 -18 8 -22 25 -10 L28 -4.6 C24 23 -18 23 -33 4Z"/></clipPath>
         <g clip-path="url(#near-eye)">
-          <path fill="#fffefa" d="M-33 4 Q0 -17.24 32 2 Q6 23.92 -33 4Z"/>
-          <g transform="translate(-5 4)">
-            <ellipse rx="15.4" ry="13.8" fill="url(#iris)"/>
-            <ellipse rx="6.2" ry="9.2" cy="-2" fill="#0f1c55"/>
-            <use xlink:href="#lumen" transform="translate(-6 -1) scale(.216 .102)" fill="white"/>
+          <path fill="#fffefa" d="M-33 4 C-16 -18 8 -22 25 -10 L28 -4.6 C24 23 -18 23 -33 4Z"/>
+          <g transform="translate(-4 .25)">
+            <ellipse rx="18.8" ry="17.3" fill="url(#iris)"/>
+            <ellipse rx="11.3" ry="14.3" cy="-4.8" fill="#15193b"/>
+            <path fill="#88ebff" d="M-9 11 Q2 15 13 6 Q4 20 -9 11Z"/>
+            <use xlink:href="#lumen" transform="translate(-7.2 -3.1) scale(0.32 0.18)" fill="white"/>
           </g>
         </g>
-        <path fill="#141533" d="M-33 4 Q0 -20.24 40 -2 Q34 -1.88 27 -3.8 L32 -2.82 Q5 -11.3 -33 4Z"/>
+        <path fill="#141533" d="M-33 4 C-16 -18 8 -22 25 -10 Q32 -7.6 40 -10 Q34 -5 27 -4 L32 -4 Q27 -2.75 21 -4 C8 -14 -14 -14 -33 4Z"/>
         <path fill="#52405a" d="M-21 -34 Q-2 -44 25 -32 Q7 -38 -21 -34Z"/>
       </g>
     </g>
