@@ -1,5 +1,30 @@
 # 林羽造型稿
 
+## 03 · 抬眸与腾空
+
+![凝神、抬眸、起跳、腾空四帧的等大对照](03/LinYu-Faces.png)
+
+从左到右取自六秒循环的第 0、75、159、208 帧。林羽先抬眼，起跳时仍看向前方，手臂舒展后合眼。脸型、眼角、眉线、颊色和嘴角沿用 02 的凝神稿。只让眼睑抬落，露出一线蓝瞳。身体的动势由肩腰、袖口、裙摆和发梢带出。
+
+[全身合稿](03/LinYu-Study.png) · [凝神](03/LinYu-Pause.svg) · [抬眸](03/LinYu-Gaze.svg) · [腾空](03/LinYu-Leap.svg) · [双姿源稿](03/LinYu-Duet.svg)
+
+这次只检验同一朝向的动作和镜头推拉。两台相机共用同一段动作，近景跟随头部，另一个镜头拉远到全身。动作由矢量曲线和关节轨迹生成，逐帧沿用原剑图层。正式战桌和旧排练场仍保持原样。
+
+### 在本地复现
+
+在本目录的 `03` 子目录下执行。专测只需要 Node.js。导出静帧需要 Python 和 CairoSVG，导出两条 1080p、60 帧每秒的短片还需要 FFmpeg。
+
+```powershell
+node --test motion.test.mjs
+python render.py
+python render.py --movie LinYu-Close-03.mp4 --close
+python render.py --movie LinYu-Motion-03.mp4
+```
+
+[portraits.mjs](03/portraits.mjs) 读取 02 的 SVG，用同一张脸生成 03 的造型稿。[motion.mjs](03/motion.mjs) 里的 `gesture` 单独控制抬眼时机，`frame` 接收秒数和是否跟拍。修改 03 时保留 02 原稿。
+
+## 01 与 02 · 静态稿存档
+
 上排为存档 01，下排为修订稿 02。从左到右依次为凝神、抬眸和腾空。
 
 ![两版眉眼和刘海对照](LinYu-Faces-01-02.png)
