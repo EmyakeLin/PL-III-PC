@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>林羽 · 折影交织 — 光点计划 III</title>
+  <link rel="stylesheet" href="./studio.css">
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="star" viewBox="0 0 32 32"><path d="M16 0 19 12 31 16 19 19 16 32 13 19 1 16 13 13Z" fill="currentColor"/><path d="M6 6 16 2 26 6 30 16 26 26 16 30 6 26 2 16Z"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="M6 4 20 12 6 20Z" fill="currentColor"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5V19 M16 5V19" stroke-width="4"/></symbol>
+    <symbol id="replay" viewBox="0 0 24 24"><path d="M4 9A8.5 8.5 0 1 1 4 16 M4 3V9H10"/></symbol>
+    <symbol id="cut" viewBox="0 0 24 24"><path d="M2 12H7M17 12H22M4 6L8 8M4 18L8 16M20 6L16 8M20 18L16 16M14 2L9 13H14L10 22"/></symbol>
+    <symbol id="lens" viewBox="0 0 24 24"><path d="M3 9V4H9 M15 4H21V9 M21 15V20H15 M9 20H3V15"/><circle cx="12" cy="12" r="4"/></symbol>
+    <symbol id="orbit" viewBox="0 0 24 24"><path d="M6 7C-4 9 3 18 12 17C23 17 27 9 18 7M8 4L6 7 9 9"/><circle cx="12" cy="11" r="3"/></symbol>
+    <symbol id="gate" viewBox="0 0 24 24"><path d="M4 5L15 12 4 19ZM19 5V19"/></symbol>
+  </svg>
+  <header>
+    <h1><svg><use href="#star"/></svg>林羽<span>折影交织</span></h1>
+    <nav id="views" aria-label="机位">
+      <svg><use href="#lens"/></svg>
+      <button data-view="auto">分镜</button>
+      <button data-view="full">全身</button>
+      <button data-view="face">特写</button>
+      <button data-view="low">仰拍</button>
+      <button data-view="back">越肩</button>
+    </nav>
+  </header>
+  <main>
+    <canvas aria-label="林羽战斗排练场，拖动环视，滚轮缩放" tabindex="0"></canvas>
+    <div class="readout">
+      <div id="card"></div>
+      <div id="roll" hidden><b></b><i>对</i><b></b></div>
+      <strong id="action"></strong>
+    </div>
+    <span class="tip"><svg><use href="#orbit"/></svg><span>拖动环视 · 滚轮缩放</span></span>
+  </main>
+  <footer>
+    <div class="transport">
+      <button id="toggle" class="primary"><svg><use href="#play"/></svg><span>播放</span></button>
+      <button id="restart" aria-label="从头播放" title="从头播放"><svg><use href="#replay"/></svg></button>
+      <div class="scrubber">
+        <div id="marks"></div>
+        <input id="time" type="range" min="0" step="1" value="0" aria-label="演出进度">
+      </div>
+      <output></output>
+      <button id="speed" aria-label="切换速度">1×</button>
+      <button id="interrupt"><svg><use href="#cut"/></svg><span>试演中断</span></button>
+    </div>
+    <section>
+      <button id="await"><svg><use href="#gate"/></svg>停在第二骰</button>
+      <div id="takes" role="group" aria-label="选择第二骰的对局记录">
+        <button data-take="win">连胜</button>
+        <button data-take="loss">拼输续招</button>
+        <button data-take="break">技能被毁</button>
+        <button data-take="draw">拼平</button>
+        <button data-take="cancel">命中取消</button>
+      </div>
+      <p id="note" aria-live="polite"></p>
+    </section>
+  </footer>
+  <script type="module" src="./studio.js"></script>
+</body>
+</html>
