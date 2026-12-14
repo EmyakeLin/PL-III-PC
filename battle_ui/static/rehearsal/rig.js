@@ -69,7 +69,7 @@ export function rig(p) {
 
 // Start/end azimuth, elevation, view height, focus y/z, roll and FOV.
 const lenses={
-  portrait:[-22,-55,2,2.21,.916,-.045,-1,25],
+  portrait:[-22,-55,2,2.17,.904,-.045,-1,25],
   side:[-66,-56,4,2.25,.946,.73,3,33],
   wide:[-71,-81,3,2.29,.925,.731,5,39],
   below:[-63,-57,-10,2.32,1.021,.48,-8,40],
@@ -78,8 +78,8 @@ const lenses={
   break:[-32,-24,12,1.35,1.07,.17,14,30],
   reverse:[-134,-114,12,2.4,.89,.66,4,36],
   end:[-46,-21,0,2.17,.932,.495,-2,25],
-  face:[-28,-28,2,.912,0,0,0,21],
-  full:[-24,-24,2,2.45,1.002,.11,0,24],
+  face:[-28,-28,2,.825,0,0,0,21],
+  full:[-24,-24,2,2.377,.955,.11,0,24],
   low:[-49,-49,-17,2.22,1,.39,0,43],
   back:[-142,-142,13,2.5,.87,.56,0,36],
 };
@@ -91,7 +91,7 @@ export function framing(frame,r,view,w,h) {
   const [a,b,el,span,y,z,roll,fov]=lenses[key];
   const u=clamp((ms-segment.shotAt)/1180);
   const yaw=(a+(b-a)*u+view.pan)*rad;
-  const focus=key==='face' ? r.crown.clone().add(xyz(0,-.081,0)) : xyz(0,y+(key==='portrait' ? .263*u : 0),z);
+  const focus=key==='face' ? r.crown.clone().add(xyz(0,-.059,0)) : xyz(0,y+(key==='portrait' ? .263*u : 0),z);
   const impact=effects.at(-1);
   const force=impact&&view.lens==='auto'? clamp(1-impact.age/172)**2 : 0;
   const size=span*view.zoom*(key==='portrait'?1-.27*u:1)*Math.max(1,(key==='face' ? .81 : ['portrait','full','end'].includes(key) ? 1.03 : 1.47)*h/w);

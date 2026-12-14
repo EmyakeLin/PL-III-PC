@@ -4,9 +4,9 @@
 // around the same toe. Travel and airtime are authored separately.
 const lead=[.135,.086,.558], rear=[-.161,.086,-.323], raised=[-.178,.153,-.298];
 const set = {
-  hip: [.026,.922,-.006], pelvis: [1,-9,-3], torso: [-2,-14,5], head: [5,-3,5],
-  right: [-.169,-.446,.153], left: [.068,-.513,.042], blade: [143,-27,37],
-  front: [-.012,.086,.154], back: [-.078,.086,-.108], wind: .19, focus: 0, contact: 0,
+  hip: [.031,.921,-.006], pelvis: [1,-12,-6], torso: [-2,-12,5], head: [6,-11,8],
+  right: [-.213,-.45,.163], left: [.101,-.501,-.079], blade: [143,-27,37],
+  front: [.017,.086,.162], back: [-.081,.086,-.113], wind: .19, focus: 0, contact: 0,
 };
 const low = {
   ...set, hip:[-.048,.736,.015], pelvis:[3,-18,-4], torso:[15,-39,7], head:[-9,28,-12],

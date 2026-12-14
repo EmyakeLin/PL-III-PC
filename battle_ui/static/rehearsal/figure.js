@@ -1,21 +1,9 @@
 import { clamp, xyz } from './rig.js';
 import { placeProp } from './prop.js';
 
-// Layout is in millimetres at the joint depth. Keep the large colour
-// shapes legible from afar and taper the inside edges in close-up.
-const ink='#101630', blue='#1653f1', white='#fffef9';
-const ice='#a1dfff', fold='#c1cdef', seam='#334471';
-function at(c,j,angle,draw) {
-  c.save();
-  c.translate(j.x,j.y);
-  c.rotate(angle);
-  c.scale(j.scale/1000,j.scale/1000);
-  draw();
-  c.restore();
-}
+// Work in the camera's unrolled plane at the scale of the pelvis.
+const ink='#131d3a', paper='#fffdf7', blue='#215af0', light='#58ceff';
 
-// Interpolate the front and profile control points in head space.
-// The rear lock closes over the face as the view passes the ear.
 function ease(a,b,x) {
   const u=clamp((x-a)/(b-a));
   return u*u*(3-2*u);
@@ -31,202 +19,7 @@ export function headView(r,camera) {
   const len=Math.hypot(x,z) || 1;
   const front=z/len, side=x/len;
   return {front,side,down,profile:ease(.95,.06,front),
-    away:ease(.015,-.45,front), farEye:ease(.37,.745,front)};
-}
-
-function head(p, h, angle, {side,front,down,profile,away,farEye}, pose, t) {
-  const {c,path,line,wash,star}=p;
-  const dir=side<0 ? -1 : 1;
-  const focus=pose.focus;
-  at(c,h,angle,()=>{
-    c.scale(dir,1);
-    const x=(a,b)=>a+(b-a)*profile;
-    // The far contour ends at the brow in profile. On the way to
-    // the back view the outer silhouette rounds out again.
-    const brow=207-24*profile*(1-away);
-    const jaw=x(172,133)+away*23;
-    const dome=`M-204 175 C-185 47 -257 -65 -132 -184 C-66 -245 66 -245 132 -184 Q${brow} -114 ${brow} 11 Q${brow-3} 119 ${jaw} 158 Q${113-47*away} ${183+66*away} -163 155Z`;
-    path(dome,wash(-70,-208,0,137,'#24315b',ink,'#0d152f'),ink,4.5);
-    c.save();
-    c.clip(new Path2D(dome));
-    c.scale(dir,1);
-    path('M-212 35 C-211 -173 -103 -240 20 -241 Q-88 -206 -124 -107 L-126 -135 Q-180 -95 -212 35', '#304269');
-    path('M-177 -107 Q-132 -177 -87 -187 L-126 -151 L-99 -165 Q-131 -128 -177 -107Z','#869ed1');
-    c.restore();
-    if(away>0) {
-      // The turned-away temple sweeps back into the flying hair.
-      c.save();
-      c.globalAlpha=away*ease(0,.65,Math.abs(side));
-      const lift=pose.wind*108;
-      path(`M${brow-1} -3 C${brow+5} 162 121 ${267-lift} -42 ${291-lift} Q69 ${238-lift} 37 119 Q-15 212 -129 200 L-156 85 Q59 4 ${brow-1} -3Z`,ink);
-      path('M106 -137 Q225 21 114 161 Q160 52 144 9 L139 35 Q151 -62 106 -137Z','#1c2a4e');
-      path('M142 59 Q135 152 68 188 Q115 139 142 59Z','#244797');
-      c.restore();
-    }
-    if(away>=1) return;
-
-    const yaw=Math.abs(side);
-    const chin=x(0,137)+31*yaw*(1-profile);
-    const lift=down*43;
-    c.save();
-    c.translate(0,lift);
-    if(away>0) {
-      // Move the occluding hairline across the cheek. A shrinking
-      // mask also covers the chin below the bottom edge of the dome.
-      const edge=245*away;
-      c.clip(new Path2D(`M${edge-30} -110 Q${edge-4} 68 ${edge+28} 145 L${edge+53} 244 H303 V-110Z`));
-    }
-    const skin=`M${x(-141,21)+41*yaw*(1-profile)} -20 Q${x(-135,44)+52*yaw*(1-profile)} 103 ${x(-101,63)+49*yaw*(1-profile)} 148 Q${x(-71,82)+38*yaw*(1-profile)} 179 ${chin-10} 199 Q${chin} 202 ${chin+10} 198 Q${x(116,172)+22*yaw*(1-profile)} 159 ${x(142,182)+31*yaw*(1-profile)} 116 L${x(145,197)+31*yaw*(1-profile)} 109 Q${x(151,185)+24*yaw*(1-profile)} 87 ${x(146,182)+29*yaw*(1-profile)} -27 L${chin} -67Z`;
-    const face=path(skin,'#fff6eb',ink,4);
-    c.clip(face);
-    c.save();
-    c.translate(52*yaw+74*profile,0);
-    c.scale(dir,1);
-    path('M-184 112 Q-149 64 -65 39 L-85 67 Q-19 53 9 8 Q34 51 87 61 L75 37 Q150 42 186 113 L185 -86 H-184Z', '#eadce3');
-    c.restore();
-    c.save();
-    c.translate(x(64*yaw,164),145+focus);
-    c.scale(dir*(1-.35*profile),1);
-    path(`M-15 2 Q-3 ${-3+focus*4} 15 0 Q-3 ${5+focus*3} -15 2Z`,'#ab7f8e');
-    c.restore();
-    for (const s of [-1,1]) {
-      const visible=s===1 ? farEye : 1;
-      if(!visible) continue;
-      c.save();
-      const center=x(s*77+49*yaw,s<0?119:171);
-      c.translate(center+(1-visible)*14,82-(1-visible)*4);
-      c.rotate(s*(.085-.215*focus));
-      c.scale(s*x(1,.77)*visible,pose.blink ? .11 : (1-focus*.21)*Math.sqrt(visible));
-      if (!pose.blink) {
-        path('M-22 -14 Q-27 30 -2 34 Q25 33 22 -19Z', wash(0,-16,0,34, '#0e205b',blue,'#71d3ff'));
-        star(-5,0,11,white,.63);
-      }
-      path('M-40 -3 Q-29 -24 11 -22 Q33 -22 55 -33 L43 -20 L53 -22 Q38 -9 20 -10 Q-16 -16 -40 -3',ink);
-      c.restore();
-    }
-    c.restore();
-
-    c.save();
-    c.clip(new Path2D(dome));
-    c.globalAlpha=1-ease(.79,1,away);
-    c.translate(53*yaw+65*profile,lift*.84);
-    c.scale(dir*(1-.32*profile),1);
-    // Asymmetry of the fringe belongs to the character, not the camera.
-    path('M-155 61 Q-153 -69 -84 -113 Q4 -153 87 -111 Q165 -68 158 59 Q129 56 72 6 Q76 30 97 47 Q43 36 8 -24 Q5 20 -66 53 L-46 14 Q-78 47 -123 49 L-100 15 Q-131 38 -155 61Z',ink);
-    path('M-19 -144 Q-12 -47 -69 13 Q-44 5 -29 -22 L-34 1 Q10 -35 -19 -144Z M33 -102 Q59 -38 106 -10 Q65 -13 33 -102Z','#1f2e54');
-    c.restore();
-
-    const far=ease(.26,.84,front);
-    if (far>0) {
-      c.save();
-      c.translate(x(125+29*yaw,187),0);
-      c.scale(far,.54+.46*far);
-      path('M11 -116 C-54 78 52 157 -13 263 Q59 204 43 72 L70 136 Q69 -61 11 -116Z', ink);
-      c.restore();
-    }
-    c.save();
-    c.translate(x(41*yaw,166)+84*away,0);
-    c.scale(1,1-.51*away);
-    path('M-197 -19 C-191 98 -112 153 -161 262 Q-108 208 -122 128 Q-112 145 -100 156 Q-140 59 -114 -45Z',ink);
-    c.restore();
-
-    for (const s of [-1,1]) {
-      const visible=s<0 ? 1-away : far;
-      if(!visible) continue;
-      c.save();
-      c.globalAlpha=visible;
-      c.translate(s<0 ? -164+55*yaw+111*profile : 164+28*yaw, 99);
-      c.scale(-s,1);
-      path('M-37 -152 Q-25 -105 33 -81 L2 -88 L29 -53 Q-19 -79 -37 -152',blue);
-      path('M-32 -137 L-8 -100 L-20 -109Z', ice);
-      c.rotate(s*dir*angle*.79 + Math.sin(t*4.5)*.098 + s*dir*pose.wind*.42);
-      line('M0 0 V76',ice,3);
-      star(0,76,33,ice,.47);
-      star(0,76,16,white,.53);
-      c.restore();
-    }
-  });
-}
-
-// Bend one continuous hair silhouette and its blue lining together.
-// Deflect the cubic controls with the locks, keeping their roots still.
-function hair(p, h, flow, wind, t, front, side, foreground=false) {
-  const {c,path,wash} = p;
-  at(c,h,0,()=>{
-    const force=flow*clamp((wind-.16)/.7,-.1,1);
-    const arc=Math.abs(force);
-    const offset=flow*98 + (211*front-155*side)*(1-arc) + 931*force;
-    const ripple=Math.sin(t*3.7)*42;
-    const point=(x,y)=>{
-      const k=clamp(y/843);
-      const w=k*k*(3-2*k);
-      return [
-        x*(1-.28*arc*k-.31*Math.abs(side)) + offset*(.59*k+.41*w)+ripple*w,
-        y*(1-.48*arc)+k*(21*Math.sin(3*t+x/332)-x*force*.35)
-      ];
-    };
-    if(foreground) {
-      // Reveal the hair along its own curve. Clipping in screen space
-      // would cut the sleeve vertically when the locks fly sideways.
-      const dir=side<0?-1:1;
-      const x=dir*1000*(-.14-.87*front-1.88*front**3);
-      const mask=new Path2D();
-      mask.moveTo(...point(-2200*dir,-60));
-      mask.lineTo(...point(x,-60));
-      mask.bezierCurveTo(...point(x+124*dir,215), ...point(x-147*dir,365), ...point(x+75*dir,687));
-      mask.quadraticCurveTo(...point(x+4*dir,624), ...point(x-37*dir,558));
-      mask.quadraticCurveTo(...point(x+15*dir,810), ...point(x-266*dir,1120));
-      mask.lineTo(...point(-2200*dir,1140));
-      c.clip(mask);
-    }
-    function lock(color, first, ...curves) {
-      const shape=new Path2D();
-      shape.moveTo(...point(...first));
-      for(const [x,y,a,b,u,v] of curves) {
-        shape.bezierCurveTo(...point(x,y),...point(a,b),...point(u,v));
-      }
-      path(shape,color);
-    }
-    const lining=wash(0,0,offset*.85,770-250*arc,'#0d1e50','#143ab2',blue,'#528dff');
-    lock(ink,[-200,-2],
-      [-225,326,-499,414,-333,779],
-      [-377,623,-270,549,-259,523],
-      [-245,676,-266,760,-194,844],
-      [-204,731,-89,677,97,665],
-      [306,593,390,714,359,778],
-      [369,850,415,779,385,658],
-      [431,715,466,756,456,793],
-      [629,599,323,536,251,295],
-      [208,169,230,102,192,-8]);
-    lock(lining,[-174,65],
-      [-200,372,-462,518,-343,793],
-      [-418,587,-230,580,-242,892],
-      [-165,822,-164,628,125,694],
-      [406,757,334,882,171,933],
-      [372,907,426,777,365,609],
-      [422,669,491,691,469,806],
-      [544,689,382,569,274,458],
-      [184,355,187,200,146,89]);
-    lock(ink,[89,52],
-      [371,437,136,759,416,866],
-      [274,758,488,576,277,355],
-      [420,510,645,568,523,711],
-      [696,582,481,535,337,328],
-      [253,209,232,63,194,8]);
-    lock(ink,[-179,15],
-      [-242,351,-86,528,-237,757],
-      [-132,685,-96,629,-66,558],
-      [-38,694,-102,782,-181,887],
-      [3,783,94,730,125,618],
-      [122,751,133,800,207,856],
-      [117,677,250,334,118,113]);
-    lock(blue,[207,143],
-      [241,454,659,631,450,889],
-      [699,632,249,458,207,143]);
-    lock(ink,[-165,95],
-      [-215,412,-522,443,-408,684],
-      [-496,444,-181,397,-165,95]);
-  });
+    away:ease(.015,-.45,front), farEye:ease(.49,.804,front)};
 }
 
 // The heel and toe have different heights in the rig. Project their
@@ -248,246 +41,230 @@ export function sole(foot,cam) {
     heel:low+(rear.y-low)*profile, toe:low+(front.y-low)*profile};
 }
 
-function leg(p, {thigh,knee,heel,shoe}, far, tilt) {
-  const {c, path, line, wash} = p;
-  along(c,thigh,knee,n=>{
-    path(`M-79 -12 L79 -15 L56 ${n+4} Q0 ${n+83} -56 ${n+4}Z`,
-      far?'#c3bfd8':'#f4e9e7',ink,5);
-  });
-  along(c,knee,heel,n=>{
-    const calf=wash(0,-3,0,n,far?'#232741':'#31395d',ink);
-    path(`M-57 -8 C-93 104 -42 ${n*.52} -43 ${n*.85} L-48 ${n+32} L44 ${n+26} Q28 ${n*.76} 60 -9 Q5 -25 -57 -8Z`,calf,ink,6);
-    line('M-56 6 Q3 0 55 10','#7583ac',4);
-    c.translate(0,n);
-    path('M-72 -149 Q0 -115 68 -151 Q49 -69 62 -26 L51 -7 L-58 21 Q-50 -65 -72 -149Z',ink);
-    path('M-62 -141 L-10 -116 L-49 -42Z','#374678');
-    line('M-34 -102 L27 -68 M-18 -67 L25 -100','#7f96c6',5);
-  });
-  at(c,heel,tilt,()=>{
-    const {dir,profile,length:x,heel:a,toe:b}=shoe;
-    const arch=a-23*profile;
-    c.scale(dir,1);
-    path(`M-51 -59 L47 -56 Q${x*.48+16} ${b-80} ${x-9} ${b-68}
-      Q${x+18} ${b-59} ${x+8} ${b-16} Q${x+3} ${b-3} ${x-14} ${b-3}
-      Q${x*.43} ${b-3} ${x*.18} ${(b+arch)/2-3}
-      L-8 ${arch-3} L-17 ${a-3} H-56 Q-72 ${a-6} -63 ${a-46}Z`,ink,ink,6);
-    path(`M-51 -19 L-34 ${a-58} L-52 ${a-28}Z M13 -9 Q${x*.5} ${b-68} ${x-6} ${b-54} L${x*.35} ${b-54}Z`,'#344571');
-    line(`M-59 ${a-29} Q-14 ${arch-19} 13 ${(arch+b)/2-26} Q${x*.5} ${b-15} ${x+5} ${b-26}`, '#50649c',5);
-  });
-}
 
-// The two returned shapes meet at the waist. The long reverse passes
-// behind the legs, the front opens around the projected knees.
+// All of the skirt, including its long side, is one hem. Its middle
+// clears the higher knee. Turn it down across both calves from behind.
 export function cutSkirt(base,legs,flow,wind,t,clearance,front,side) {
-  const u=base.scale/1000;
-  const knees=legs.map(({knee})=>[(knee.x-base.x)/u,(knee.y-base.y)/u]);
-  const rise=clamp((340-Math.min(...knees.map(k=>k[1])))/354);
-  const drift=flow*(110+854*wind);
-  // Turn the high front hem out of sight as the long train comes
-  // forward. The near corner of the hem turns before the centre.
-  const high=295-165*rise;
-  const length=Math.min(1000*clearance-72,932)-wind*335;
-  const back=ease(.08,-.8,front);
-  const mid=high+(length-121-high)*back;
-  const split=drift*(.16+.44*back);
+  const knees=legs.map(({knee:k})=>[(k.x-base.x)*1000/base.scale,(k.y-base.y)*1000/base.scale]);
+  const rise=clamp((357-Math.min(...knees.map(k=>k[1])))/327);
+  const drift=flow*(364+620*wind)+20*Math.sin(t*3);
+  const high=488-289*rise,low=clearance*1000-114-wind*224;
+  const mid=high+(low-high-17)*ease(.19,-.77,front);
   function edge(s) {
-    const knee=Math.max(0,...knees.map(k=>s*k[0]));
-    const air=Math.max(0,s*drift);
-    const reach=Math.max(knee+63,258+air*.32);
-    // A raised knee passing across the centre lifts both edges briefly.
-    const lift=Math.max(...knees.map(([x,y])=>
-      clamp((280-y)/259)*ease(-97,97,x*s)));
-    const turn=ease(.15,-.76,front+s*side*.59);
-    const x=s*(reach+60)+turn*(drift*.38-s*26);
-    const short=high+96+air*.08-141*lift+24*Math.sin(3*t+s);
-    const y=short+(length-62-short)*turn;
-    const control=`${s*(144+.67*knee+air*.16)} ${104-lift*204}`;
-    const tx=s*319+drift*.81;
-    const ty=length+35*Math.sin(t*3+2*s);
-    return {s,x,y,control,tx,ty};
+    const reach=Math.max(...knees.map(([x])=>s*x));
+    const lift=Math.max(...knees.map(([x,y])=>ease(-151,151,s*x)*clamp((355-y)/294)));
+    const air=Math.max(0,drift*s);
+    const x=s*Math.max(355+air*.54,reach+122);
+    const turn=clamp(air/377+ease(0,-1,front+s*side*.38));
+    const y=high+72+turn*(low-high-72)-134*lift;
+    const hip=`${s*(160+193*lift)} ${18-146*lift}`, knee=`${x*.94} ${y*.63-147*lift}`;
+    return {x,y,hip,knee};
   }
-  return {left:edge(-1),right:edge(1),mid,split,drift};
+  return {left:edge(-1),right:edge(1),mid,drift};
 }
 
-function train(p,base,{left:a,right:b,drift}) {
-  const {c,path,wash,line,star}=p;
-  at(c,base,0,()=>{
-    const y=(a.ty+b.ty)*.5;
-    const under=`M-118 -50 Q-212 204 ${a.tx-99} ${a.ty-202} L${a.tx+25} ${a.ty+22} Q${drift*.79} ${y-288} ${b.tx-12} ${b.ty+27} L${b.tx+139} ${b.ty-217} Q208 156 114 -52Z`;
-    path(under,wash(0,97,drift*.43,y,'#07143f','#213d91','#7696ea9e'));
-    for(const {s,tx,ty} of [a,b]) {
-      const back=`M${112*s} -37 Q${212*s} 241 ${tx+s*156} ${ty-217} L${tx+s*74} ${ty-163} L${tx+s*89} ${ty+24} Q${tx+s*5} ${ty-67} ${tx-s*133} ${ty-78} Q${tx-s*212} ${ty*.69} 0 83Z`;
-      path(back,wash(0,85,tx,ty,ink,'#263868','#526fb5e0'),seam,4);
-      path(`M${91*s} 76 Q${tx} ${ty*.75} ${tx+s*156} ${ty-217} L${tx+s*74} ${ty-163} L${tx+s*89} ${ty+24} Q${tx-s*58} ${ty-213} ${91*s} 76Z`,wash(0,115,tx,ty,'#0f1f69',blue,'#7cbcff'));
-      line(`M${tx+s*130} ${ty-222} L${tx+s*53} ${ty-174} L${tx+s*66} ${ty-41}`,ice,3);
-      star(tx+s*56,ty-146,34,white,.46);
-    }
-  });
+// The sleeve is one curve from shoulder to hand. Leave the inner cap
+// open so the shoulder and blouse share the same white shape.
+function sleeve(p,s,m,w,pass) {
+  const {c,path,line}=p;
+  const angle=Math.atan2(s.x-w.x,w.y-s.y);
+  const cos=Math.cos(angle),sin=Math.sin(angle);
+  const h=Math.max(0,Math.hypot(w.x-s.x,w.y-s.y)-24);
+  const bend=clamp(((m.x-s.x)*cos+(m.y-s.y)*sin)*1.67,-h*.79,h*.79);
+  const y=clamp((m.y-s.y)*cos-(m.x-s.x)*sin,h*.27,h*.76);
+  const bell=97+61*ease(60,350,h);
+  const d=`M-64 0 C-65 -88 65 -88 64 0
+    C66 ${y*.56} ${bend+bell} ${y+h*.12} 45 ${h}
+    Q34 ${h+9} 29 ${h+7} C34 ${h+55} -23 ${h+64} -30 ${h+7}
+    L-47 ${h} C${bend-bell} ${y+h*.12} -66 ${y*.56} -64 0Z`;
+  c.save();
+  c.translate(s.x,s.y);
+  c.rotate(angle);
+  if(pass==='edge') line(d,ink,17);
+  else {
+    path(d,paper);
+    if(pass==='join') {
+      const border=p.wash(0,13,0,Math.min(125,41+h*.29),'#131d3a00',ink);
+      line(d,border,9);
+    } else line(d,ink,10);
+  }
+  c.restore();
 }
 
-function skirt(p,base,{left:a,right:b,split,mid}) {
-  const {c,path,line,star,wash}=p;
-  at(c,base,0,()=>{
-    const rim=`M${a.x} ${a.y} C${a.x*.55} ${a.y-21} ${split-78} ${mid-51} ${split+35} ${mid} Q${b.x*.63} ${b.y-26} ${b.x} ${b.y}`;
-    const edge=`${rim} Q${b.control} 112 -96 L-113 -96 Q${a.control} ${a.x} ${a.y}Z`;
-    const shape=path(edge,wash(0,-62,split,mid+93,ink,'#1b284d','#2a4182'),ink,5);
-    c.clip(shape);
-    for(const {s,x,y} of [a,b]) {
-      path(`M${s*81} -3 Q${x*.55} ${y*.67} ${x} ${y+30} L${x*.49} ${y} Q${x*.55} ${y*.81} ${s*81} -3Z`,'#0b1437b7');
-      path(`M${s*40} 24 Q${x*.35} ${y*.73} ${x*.54} ${y+11} L${x*.31} ${y+17}Z`,'#4a69a63f');
-    }
-    c.translate(0,-23);
-    line(rim,'#6f9cf0',4);
-    const x=(b.x+split)*.56;
-    const y=mid*.65+b.y*.35;
-    star(x,y-31,55,ice,.57);
-    star(x+43,y-75,23,white,.61);
-    star(x-46,y-44,15,white,.72);
-    star((a.x+split)*.6,mid*.54+a.y*.46-33,27,ice,.55);
-  });
+// Curve the leg to the ankle. Its tangent meets the shoe, even on a
+// raised heel. The two ends of the sole stay on their projected marks.
+function step(p,leg,cam,j) {
+  const f=j(leg.heel),k=j(leg.knee),b=j(leg.thigh);
+  const {dir,heel,toe,length}=sole(leg,cam);
+  const {c,path}=p;
+  c.save();
+  c.translate(f.x,f.y);
+  c.scale(dir*f.scale,f.scale);
+  const x=(k.x-f.x)/f.scale*dir, y=(k.y-f.y)/f.scale;
+  const u=(b.x-f.x)/f.scale*dir, v=(b.y-f.y)/f.scale;
+  const r=Math.max(1,Math.hypot(x,y)),dx=x/r,dy=y/r;
+  const shin=(width,t)=>[x*t-width*dy,y*t+width*dx];
+  const roll=clamp((toe-heel)/79);
+  path(`M${u-75} ${v} Q${x-73} ${y-56} ${shin(-57,.9)}
+    C${shin(-89,.65)} ${shin(-44,.27)} ${shin(-44,0)}
+    Q${-60+13*roll} ${heel*.52} ${-57+13*roll} ${heel-15*roll} L-10 ${heel}
+    L3 ${heel-20*(1-roll)} Q${length*.37} ${toe+7} ${length+5} ${toe-3}
+    Q${length+21} ${toe-48} ${length-22} ${toe-64}
+    Q${48+roll*37} ${toe-64-roll*62} ${shin(46,.025)}
+    Q${shin(46,.47)} ${shin(56,.95)}
+    Q${x+76} ${y-35} ${u+65} ${v}Z`,ink);
+  c.restore();
 }
 
-// Draw the outside edges first, then join the lit area across the
-// shoulders. The sleeve can fold back toward the chest without a socket.
-function blouse(p, b, n, side, front, wind, flow, t, outline) {
-  const {c, path, line, wash, star} = p;
-  at(c,b,Math.atan2(n.x-b.x,b.y-n.y),()=>{
-    c.scale(.72 + .28*Math.abs(front),Math.max(.65,Math.hypot(n.x-b.x,n.y-b.y)/(.436*b.scale)));
-    const edge='M-114 -63 C-138 -158 -177 -244 -170 -345 Q-159 -376 -48 -405 L-49 -456 L49 -456 L49 -401 Q155 -380 170 -344 C178 -244 136 -156 112 -65Z';
-    if (outline) {
-      line(edge,ink,11);
-      return;
-    }
-    path(edge,white);
-    path('M-159 -310 Q-136 -194 -59 -166 L-73 -208 Q-31 -157 14 -141 Q82 -146 148 -256 L114 -111 L-113 -99Z',fold);
-    path('M-111 -122 Q8 -100 114 -126 L124 -14 Q10 7 -130 -11Z',ink);
-    path('M-53 -412 L-59 -533 L62 -533 L52 -411Z','#efdee2');
-    path('M-94 -385 L-74 -433 L-42 -419 L-25 -439 Q-6 -409 26 -431 L40 -414 L77 -430 L90 -377 Q17 -349 -94 -385Z',white,seam,4);
-    path('M-87 -384 L-75 -424 L-56 -382 L-38 -409 L-8 -372 Q-52 -374 -87 -384',fold);
-    if(front>0) {
+function hair(p,h,draft,wind) {
+  const {c,path,wash}=p;
+  const x=Math.abs(draft)+205,y=948-505*wind;
+  c.save();
+  c.translate(h.x,h.y);
+  const fan=ease(0,311,Math.abs(draft));
+  c.scale(draft<0?-1:1,1);
+  c.globalAlpha=fan;
+  // Both feather tips run out along the same arc.
+  path(`M-91 50 C${x*.03} ${y*.67} ${x*.96} ${y*.33} ${x*.94} ${y}
+    Q${x*.85} ${y*.78} ${x*.53} ${y*.73}
+    Q${x*.77} ${y*.86} ${x*.73} ${y*1.11}
+    C${x*.61} ${y*.82} ${-152+x*.12} ${y*.88} -160 143Z`,
+    wash(0,0,x*.76,y*1.23,light,[.62,'#165ef8'],[.82,'#5736e8'],'#e02590'));
+  c.globalAlpha=1;
+  // Collapse the split into a symmetric fall when the camera looks
+  // along the draft. Crossing that axis must not flip the silhouette.
+  const a=(rest,full)=>rest+fan*(full-rest);
+  path(`M-184 -68 Q0 -216 184 -68
+    C205 ${a(116,y*.43)} ${a(197,x*.99)} ${a(355,y*.19)} ${a(207,x)} ${a(533,y*.72)}
+    Q${a(132,x*.81)} ${a(505,y*.49)} ${a(0,x*.46)} ${a(488,y*.50)}
+    C${a(0,x*.68)} ${a(488,y*.6)} ${a(0,x*.88)} ${a(488,y*.64)} ${a(0,x*.87)} ${a(488,y*.88)}
+    C${a(0,x*.61)} ${a(488,y*.59)} ${a(0,x*.14-60)} ${a(488,y*.83)} ${a(0,-151)} ${a(488,282)}
+    Q${a(-132,-181)} ${a(505,472)} ${a(-207,-263)} ${a(533,503)} C-197 355 -205 116 -184 -68Z`,ink);
+  c.restore();
+}
+
+function head(p,h,angle,v,pose) {
+  const {c,path,round,star}=p;
+  const {side,profile,away,down,farEye}=v;
+  c.save();
+  c.translate(h.x,h.y);
+  c.rotate(angle);
+  c.scale(h.scale,h.scale);
+  const dome=path('M-209 44 C-241 -90 -138 -225 -21 -226 C129 -237 229 -112 208 43 Q199 157 9 193 Q-177 193 -209 44Z',ink);
+  c.clip(dome);
+  if(away<1) {
+    const s=side<0?-1:1;
+    const shift=side*(65+73*profile+96*away);
+    c.translate(shift,down*43);
+    c.scale((1-.32*profile)*(1-.64*away),1);
+    path('M-167 -56 Q-116 -16 -124 113 Q-167 72 -167 -56',light);
+    // The bottom of the fringe, cheek and chin share one outline.
+    const face=path('M-151 -19 Q-96 17 -11 -42 Q-9 -14 -27 5 Q26 -3 57 -48 Q87 -1 151 -4 C166 89 89 156 16 178 Q0 183 -15 178 C-92 152 -157 113 -151 -19Z',paper);
+    c.clip(face);
+    for(const i of [-1,1]) {
+      const weight=i===s ? farEye : 1;
+      if(!weight) continue;
       c.save();
-      c.translate(side*64,-366);
-      c.scale(clamp(front*1.48,0,.86),1);
-      // A single calligraphic loop with two trailing ends.
-      path('M-4 0 Q-21 29 -59 106 L-30 94 Q-17 58 5 5 Q13 74 36 145 L49 130 L63 139 Q20 63 13 0Z',ink);
-      line('M0 2 C-81 -34 -104 63 -62 43 Q-40 39 0 2 C68 -37 95 57 62 42 Q36 33 0 2Z',ink,11);
-      path('M-16 -8 L16 -9 L11 16 L-10 16Z',ink);
+      c.translate(i*70+side*47*profile+i*93*(1-weight),56);
+      c.scale(i*(.64+.36*weight),.85+.15*weight);
+      c.rotate(.095-pose.focus*.26);
+      if(!pose.blink) {
+        round(-1,1,20,27,ink);
+        path('M-21 2 Q0 17 19 1 Q18 27 0 28 Q-18 27 -21 2Z',blue);
+        star(-6,-4,9,paper,.86);
+      }
+      path(pose.blink?'M-34 2 Q9 23 42 -8 Q6 7 -34 2':
+        'M-35 -6 Q-22 -26 7 -25 Q27 -25 42 -33 Q34 -14 10 -15 Q-16 -16 -35 -6',ink);
       c.restore();
     }
-    const k=flow*(39+88*wind)+Math.sin(4*t)*13;
-    line(`M99 -85 Q16 -38 -86 -83 L${k-78} 32`, '#93b4e0',3.5);
-    path('M-86 -110 L-69 -85 L-86 -56 L-103 -85Z',blue,ice,4);
-    star(99,-85,21,ice,.68);
-    c.translate(k-78,35);
-    c.rotate(-flow*.72*wind+.127*Math.sin(t*4));
-    star(0,0,31,ice,.63);
-    path('M0 16 L27 154 L2 143 L-27 161Z',wash(0,15,0,161, '#548fff',blue));
-    path('M0 16 L-5 123 L-27 161Z', '#66caff');
-  });
+    c.translate(side*(28+profile*49),116);
+    path(`M-15 0 Q0 ${4-6*pose.focus} 16 -2 Q1 ${10-7*pose.focus} -15 0`,ink);
+  }
+  c.restore();
 }
 
-function along(c,a,b,draw) {
-  at(c,a,Math.atan2(a.x-b.x,b.y-a.y),()=>{
-    draw(Math.hypot(a.x-b.x,a.y-b.y)*1000/a.scale);
-  });
-}
-
-function sleeve(p, {shoulder,elbow,end}, outline) {
-  const {c, path, line} = p;
-  const paint = d=>outline ? line(d,ink,10) : path(d,white);
-  along(c,shoulder,elbow,h=>{
-    const mid=h*.56;
-    const inner=`Q54 ${mid} 76 ${h} C60 ${h+81} -82 ${h+81} -78 ${h-5} Q-53 ${mid} -65 4`;
-    if(outline==='inner') {
-      // Taper just below the cap instead of drawing a ring at the joint.
-      path(`M66 3 Q63 ${mid} 81 ${h} L71 ${h} Q53 ${mid} 66 3Z M-65 3 Q-48 ${mid} -73 ${h} L-83 ${h} Q-57 ${mid} -65 3Z`,ink);
-      return;
-    }
-    paint(`M-65 4 C-63 -65 61 -69 66 5 ${inner}Z`);
-    if(!outline) path(`M-61 39 Q-51 ${mid} -71 ${h} L-25 ${h+8} Q-59 ${mid} -61 39Z`,fold);
-  });
-  along(c,elbow,end,h=>{
-    // Keep the bell offset toward the elbow in a foreshortened view.
-    const n=Math.max(116,h)-52;
-    c.translate(0,h-n-52);
-    paint(`M-72 3 C-61 -81 60 -75 76 -4 C79 ${n*.35} 157 ${n-43} 60 ${n} Q-4 ${n+24} -61 ${n} C-143 ${n-43} -83 ${n*.34} -72 3Z`);
-    if(outline) return;
-    path(`M-81 ${n*.22} Q-87 ${n*.63} -49 ${n-37} L-47 ${n*.52} Q-28 ${n-18} 39 ${n-9} Q83 ${n-11} 91 ${n-50} Q78 ${n+33} -56 ${n} Q-118 ${n-38} -81 ${n*.22}Z`,fold);
-    c.translate(0,n);
-    path('M-57 -3 Q-3 9 56 -4 L78 40 L38 32 L21 48 L0 36 L-59 50 L-52 32 L-79 31Z',white,seam,4);
-    path('M-51 2 L-25 4 L-42 34 L-39 19 L-63 26Z',fold);
-    line('M-55 -5 Q-2 9 52 -5', ink, 11);
-  });
-}
-
-function hand(p, a, prop, tip) {
-  const {c,path}=p;
-  if(prop) placeProp(c,prop,a.end,tip);
-  at(c,a.end,Math.atan2(a.elbow.x-a.end.x,a.end.y-a.elbow.y),()=>{
-    const d=prop ? 'M-18 -25 L18 -25 Q46 -16 40 5 L27 30 Q19 39 -8 32 L-34 13 L-36 -4Z'
-      : 'M-24 -23 L23 -23 Q18 8 26 23 L25 72 Q15 78 7 61 Q-16 57 -24 20 Q-42 28 -35 9Z';
-    path(d,'#fff0e7',ink,5);
-    path(prop ? 'M-33 -7 L-14 -22 L16 -20 L-9 -12 L-28 5Z M-12 7 L15 -6 L-5 10 L-1 25Z'
-      : 'M-23 -19 L21 -17 L-9 -9 L-11 42Z','#d6bdce');
-  });
+function dress(p,n,h,hem,front,side) {
+  const {c,path,wash,star}=p;
+  const {left:l,right:r,mid,drift}=hem;
+  const waist=-87, offset=drift*.21;
+  const d=`M${h.x-46} ${h.y+84} L${n.x-46} ${n.y+2}
+    C${n.x-154} ${n.y+38} ${n.x-202} ${n.y+22} ${n.x-190} ${n.y+119} Q${n.x-164} ${n.y+198} -126 ${waist}
+    C${l.hip} ${l.knee} ${l.x} ${l.y}
+    C${l.x*.56} ${l.y-19} ${offset-95} ${mid-53} ${offset+12} ${mid}
+    Q${r.x*.72} ${mid+28} ${r.x} ${r.y}
+    C${r.knee} ${r.hip} 126 ${waist}
+    Q${n.x+164} ${n.y+198} ${n.x+190} ${n.y+119}
+    C${n.x+202} ${n.y+22} ${n.x+154} ${n.y+38} ${n.x+46} ${n.y+2} L${h.x+46} ${h.y+84}Z`;
+  // One outline contains all three colour fields, even as the waist turns.
+  c.save();
+  c.clip(path(d,wash(0,waist,drift*.43,Math.max(l.y,r.y),ink,'#183995','#2851cc','#6c37c8')));
+  path('M-500 -651 H500 V-97 Q18 -58 -500 -109Z',paper);
+  path('M-252 -124 Q0 -88 252 -123 V-54 Q0 -21 -252 -57Z',ink);
+  path(`M-72 -37 Q${offset+85} ${mid*.81} ${r.x} ${r.y+36} L${offset+24} ${mid+24}Z`,'#58d6ff46');
+  c.translate(-75,-55);
+  const x=drift*.12;
+  p.line(`M0 0 Q${x*.25} 57 ${x} 130`,light,6);
+  star(x,131,45,light,.63);
+  if(front>0) {
+    c.translate(n.x*.8+74+side*71,n.y+150);
+    c.scale(ease(0,.58,front),1);
+    path('M0 0 Q-64 -38 -57 18 Q-49 28 -7 6 L-24 77 L-11 71 L0 13 L17 86 L24 74 L7 6 Q63 40 55 -18 Q48 -23 0 0Z',ink);
+  }
+  c.restore();
+  p.line(d,wash(0,n.y+58,0,n.y+135,'#131d3a00',ink),10);
 }
 
 export function figure(p,frame,r,cam,t,prop,wind) {
-  const {project,camera}=cam;
-  const map=part=>Object.fromEntries(Object.entries(part).map(([key,j])=>[key,project(j)]));
-  const h=project(r.crown),up=project(r.crown.clone().addScaledVector(r.up,.2));
-  const angle=Math.atan2(up.x-h.x,h.y-up.y);
-  const across=xyz(1,0,0).applyQuaternion(camera.quaternion);
-  const view=camera.position.clone().sub(r.crown).normalize();
-  const orientation=headView(r,camera);
-  const {front:facing,side}=orientation;
-  const chest=r.left.shoulder.clone().sub(r.right.shoulder).normalize()
-    .cross(r.neck.clone().sub(r.base).normalize());
-  const flow=-across.z;
-  const {pose}=frame;
-  const base=project(r.base),neck=project(r.neck);
-  const chestFront=chest.dot(view);
-  const right=map(r.right),left=map(r.left);
-  const arms=[right,left].sort((a,b)=>b.shoulder.depth-a.shoulder.depth);
-  const drawHand=a=>hand(p,a,a===right?prop:null,project(r.tip));
-  hair(p,h,flow,wind,t,facing,side);
-  const hidden=arms[0].end.depth>neck.depth+.04;
-  if(hidden) {
-    sleeve(p,arms[0],true);
-    sleeve(p,arms[0],false);
-    drawHand(arms[0]);
-  }
-  const legs=[r.lead,r.rear].map(part=>({...map(part),shoe:sole(part,cam)}))
-    .sort((a,b)=>b.knee.depth-a.knee.depth);
-  const pelvis=r.lead.thigh.clone().sub(r.rear.thigh).cross(xyz(0,1,0)).normalize();
-  const hem=cutSkirt(base,legs,flow,wind,t,r.base.y,pelvis.dot(view),pelvis.dot(across));
-  train(p,base,hem);
-  legs.forEach((part,i)=>leg(p,part,i===0,cam.tilt));
-  skirt(p,base,hem);
-
-  const visible=arms.slice(hidden ? 1 : 0);
-  const inFront=a=>facing>.12 && a.end.depth<h.depth-.06
-    && a.end.y<h.y+.23*h.scale && Math.abs(a.end.x-h.x)<.32*h.scale;
-  const body=outline=>blouse(p,base,neck,chest.dot(across),chestFront,wind,flow,t,outline);
-  body(true);
-  for(const a of visible) sleeve(p,a,true);
-  body(false);
-
-  const drawArm=a=>{
-    // A half-turned shoulder shares its upper edge with the blouse.
-    // Only the part crossing the torso needs a second outline.
-    const edge=inFront(a) ? .9 : ease(.5,-.22,chestFront);
-    if(edge) {
-      p.c.save();
-      p.c.globalAlpha=edge;
-      sleeve(p,a,'inner');
-      p.c.restore();
-    }
-    sleeve(p,a,false);
-    drawHand(a);
+  const {c}=p;
+  const {camera,project,tilt}=cam;
+  const base=project(r.base),u=base.scale/1000;
+  const j=joint=>{
+    const q=project(joint),x=(q.x-base.x)/u,y=(q.y-base.y)/u;
+    return {x:x*Math.cos(tilt)+y*Math.sin(tilt), y:y*Math.cos(tilt)-x*Math.sin(tilt),scale:q.scale/base.scale,depth:q.depth};
   };
-  for (const a of visible) if (!inFront(a)) drawArm(a);
-  if(facing<.54) hair(p,h,flow,wind,t,facing,side,true);
-  head(p,h,angle,orientation,pose,t);
-  for (const a of visible) if (inFront(a)) drawArm(a);
+  const h=j(r.crown),n=j(r.neck),top=j(r.crown.clone().addScaledVector(r.up,.2));
+  const view=headView(r,camera), towards=camera.position.clone().sub(r.base).normalize();
+  const across=xyz(1,0,0).applyQuaternion(camera.quaternion);
+  const facing=r.lead.thigh.clone().sub(r.rear.thigh).cross(xyz(0,1,0)).normalize();
+  const chest=r.left.shoulder.clone().sub(r.right.shoulder)
+    .cross(r.neck.clone().sub(r.base)).normalize();
+  const flow=across.x*(1-wind)*.86-across.z*wind;
+  const hem=cutSkirt({x:0,y:0,scale:1000},[r.lead,r.rear].map(l=>({knee:j(l.knee)})),
+    flow,wind,t,r.base.y,facing.dot(towards),facing.dot(across));
+  const arms=[r.left,r.right].sort((a,b)=>j(b.shoulder).depth-j(a.shoulder).depth);
+  const arm=(a,pass)=>{
+    const f=j(a.end);
+    if(pass!=='edge'&&a===r.right) {
+      // The stage transform already accounts for roll and perspective.
+      placeProp(c,prop,{...f,scale:f.scale*1000},j(r.tip));
+    }
+    sleeve(p,j(a.shoulder),j(a.elbow),f,pass);
+  };
+  c.save();
+  c.translate(base.x,base.y);
+  c.rotate(tilt);
+  c.scale(u,u);
+  const draft=across.x*786*(1-wind)-across.z*(170+905*wind)+24*Math.sin(t*3);
+  hair(p,h,draft,wind);
+  const behind=j(arms[0].end).depth>n.depth+.192;
+  if(behind) arm(arms[0]);
+  const near=behind ? [arms[1]] : arms;
+  step(p,r.rear,cam,j);
+  step(p,r.lead,cam,j);
+  near.forEach(a=>arm(a,'edge'));
+  dress(p,n,h,hem,chest.dot(towards),chest.dot(across));
+  near.forEach(a=>arm(a,'join'));
+  if(view.front<.32) {
+    // Reveal the near edge of the hair progressively over the shoulders.
+    c.save();
+    c.translate(h.x,h.y);
+    const s=view.side<0?-1:1;
+    const x=-s*1100*(view.front+.18);
+    c.clip(new Path2D(`M${-s*1800} -260 H${x} Q${x+s*43} 287 ${x+draft} 1120 H${-s*1800}Z`));
+    c.translate(-h.x,-h.y);
+    hair(p,h,draft,wind);
+    c.restore();
+  }
+  head(p,h,Math.atan2(top.x-h.x,h.y-top.y),view,frame.pose);
+  c.restore();
 }

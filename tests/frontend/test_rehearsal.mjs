@@ -7,7 +7,7 @@ import { bend, xyz, rig, framing, target } from '../../battle_ui/static/rehearsa
 import { placeProp } from '../../battle_ui/static/rehearsal/prop.js';
 import { cutSkirt, headView, sole } from '../../battle_ui/static/rehearsal/figure.js';
 
-test('the train turns with the hips and a raised knee crosses the centre without a hem jump', () => {
+test('the single hem turns with the hips and a raised knee crosses the centre without a jump', () => {
   const base={x:0,y:0,scale:1000};
   const hem=(x,front)=>cutSkirt(base,[{knee:{x,y:86}},{knee:{x:-147,y:404}}],
     0,.43,0,.91,front,0);
@@ -20,6 +20,22 @@ test('the train turns with the hips and a raised knee crosses the centre without
       assert.ok(Math.abs(hem(x,1)[edge].y-hem(x+1,1)[edge].y)<1);
     }
   }
+});
+
+test('the trailing edge changes sides with the draft while the leading edge clears the knee', () => {
+  const base={x:0,y:0,scale:1000};
+  const cut=(sign,flow)=>cutSkirt(base,[
+    {knee:{x:sign*435,y:99}},{knee:{x:-sign*184,y:352}},
+  ],flow,.78,0,1.21,1,0);
+  const left=cut(1,-1), right=cut(-1,1);
+  assert.ok(left.right.x>435 && right.left.x< -435);
+  assert.ok(left.left.y>left.right.y && right.right.y>right.left.y);
+  assert.equal(left.mid,right.mid);
+  assert.equal(left.left.x,-right.right.x);
+  assert.equal(left.right.y,right.left.y);
+  const quiet=cut(1,0);
+  assert.equal(quiet.right.x,left.right.x);
+  assert.ok(quiet.left.x>left.left.x);
 });
 
 test('facial landmarks follow the head across both profiles and hide before the rear view', () => {
