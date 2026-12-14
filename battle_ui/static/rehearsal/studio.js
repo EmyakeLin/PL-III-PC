@@ -15,7 +15,7 @@ const notes={
 const decisions={win:'胜',lose:'负',draw:'平'};
 const view={lens:'auto',pan:0,tilt:0,zoom:1};
 let take='win', score=stage(replays[take]), clock=0, speed=1, playing=false, waiting=false;
-let previous=0, request=null, idle=0;
+let previous=0, request=null, idle=0, spinning=false;
 const motion=matchMedia('(prefers-reduced-motion: reduce)');
 const time=find('#time'),toggle=find('#toggle'),stop=find('#interrupt');
 const cut=()=>score.cutTime !== undefined;
@@ -62,12 +62,13 @@ function step(now) {
   request=null;
   const dt=previous ? Math.min(100,now-previous) : 0;
   previous=now;
+  if(spinning) view.pan=(view.pan-.036*dt)%360;
   if(playing) {
     clock=Math.min(clock+dt*speed,score.time);
     if(clock===score.time) {playing=false;refresh();}
   } else if(waiting) idle+=dt/1000;
   draw();
-  if(playing || (waiting&&!motion.matches)) request=requestAnimationFrame(step);
+  if(playing || spinning || (waiting&&!motion.matches)) request=requestAnimationFrame(step);
 }
 function run(play,hold=false) {
   if(request!==null) cancelAnimationFrame(request);
@@ -125,15 +126,31 @@ for (const button of document.querySelectorAll('[data-take]')) {
 }
 
 const lenses=document.querySelectorAll('[data-view]');
+const spin=find('#spin');
+function orbit(active) {
+  spinning=active;
+  spin.setAttribute('aria-pressed',String(active));
+  spin.textContent=active?'停转':'环视';
+  if(active && request===null) {
+    previous=performance.now();
+    request=requestAnimationFrame(step);
+  }
+}
 function resetView(lens) {
+  orbit(false);
   Object.assign(view,{lens,pan:0,tilt:0,zoom:1});
   lenses.forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.view===lens)));
   draw();
 }
 lenses.forEach(el=>el.onclick=()=>resetView(el.dataset.view));
+spin.onclick=()=>{
+  if(view.lens!=='full'&&view.lens!=='face') resetView('full');
+  orbit(!spinning);
+};
 let drag=null;
 const viewport=find('main');
 viewport.onpointerdown=event=>{
+  orbit(false);
   canvas.setPointerCapture(event.pointerId);
   drag={x:event.clientX,y:event.clientY,pan:view.pan,tilt:view.tilt};
 };

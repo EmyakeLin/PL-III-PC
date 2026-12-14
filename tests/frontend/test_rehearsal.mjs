@@ -5,6 +5,73 @@ import { Score, stage, sample, cutAt } from '../../battle_ui/static/rehearsal/sc
 import { poses } from '../../battle_ui/static/rehearsal/poses.js';
 import { bend, xyz, rig, framing, target } from '../../battle_ui/static/rehearsal/rig.js';
 import { placeProp } from '../../battle_ui/static/rehearsal/prop.js';
+import { cutSkirt, headView, sole } from '../../battle_ui/static/rehearsal/figure.js';
+
+test('the train turns with the hips and a raised knee crosses the centre without a hem jump', () => {
+  const base={x:0,y:0,scale:1000};
+  const hem=(x,front)=>cutSkirt(base,[{knee:{x,y:86}},{knee:{x:-147,y:404}}],
+    0,.43,0,.91,front,0);
+  const front=hem(0,1), back=hem(0,-1);
+  assert.ok(back.mid>front.mid+250);
+  assert.ok(hem(110,1).right.y<front.right.y);
+  assert.ok(hem(-110,1).left.y<front.left.y);
+  for(let x=-130;x<130;x++) {
+    for(const edge of ['left','right']) {
+      assert.ok(Math.abs(hem(x,1)[edge].y-hem(x+1,1)[edge].y)<1);
+    }
+  }
+});
+
+test('facial landmarks follow the head across both profiles and hide before the rear view', () => {
+  for(const pose of [poses.set, poses.low, poses.suspend, poses.cut]) {
+    const r=rig(pose);
+    const right=r.up.clone().cross(r.gaze);
+    const at=(yaw,height=0)=>{
+      const a=yaw*Math.PI/180;
+      const position=r.crown.clone().addScaledVector(right,Math.sin(a))
+        .addScaledVector(r.gaze,Math.cos(a)).addScaledVector(r.up,height);
+      return headView(r,{position});
+    };
+    assert.equal(at(0).farEye,1);
+    assert.equal(at(0).profile,0);
+    assert.equal(at(90).profile,1);
+    assert.equal(at(-90).farEye,0);
+    assert.equal(at(180).away,1);
+    assert.ok(at(55).farEye>0 && at(55).farEye<1);
+    assert.ok(at(102).away>0 && at(102).away<1);
+    for(let yaw=1;yaw<=180;yaw++) {
+      const a=at(yaw), b=at(-yaw,.7), prev=at(yaw-1);
+      assert.ok(Math.abs(a.side+b.side)<1e-8);
+      assert.ok(Math.abs(a.farEye-b.farEye)<1e-8);
+      assert.ok(a.farEye<=prev.farEye && a.away>=prev.away);
+      assert.ok(prev.farEye-a.farEye<.08 && a.away-prev.away<.08);
+    }
+  }
+});
+
+test('projected soles keep the low contact point through a full turn, heel lift and camera roll', () => {
+  const score=stage(replays.win);
+  for(const t of [0,1830,2153,6584,7084]) {
+    const frame=sample(score,t), r=rig(frame.pose);
+    for(let pan=0;pan<360;pan+=5) {
+      const cam=framing(frame,r,{lens:'auto',pan,tilt:0,zoom:1},1280,720);
+      for(const leg of [r.lead,r.rear]) {
+        const shape=sole(leg,cam), ankle=cam.project(leg.heel);
+        const height=point=>{
+          const q=cam.project(point);
+          const dy=(q.y-ankle.y)*Math.cos(cam.tilt)-(q.x-ankle.x)*Math.sin(cam.tilt);
+          return dy*1000/ankle.scale;
+        };
+        const a=height(leg.heel.clone().add(xyz(0,-.086,0)));
+        const b=height(leg.toe.clone().add(xyz(0,-.043,0)));
+        assert.ok(Math.abs(Math.max(a,b)-Math.max(shape.heel,shape.toe))<1e-7);
+        if (shape.profile===1) {
+          assert.ok(Math.abs(shape.heel-a)<1e-7 && Math.abs(shape.toe-b)<1e-7);
+        }
+      }
+    }
+  }
+});
 
 test('waiting at the second roll reveals neither score nor branch, even with late results', () => {
   const common = stage(replays.win);

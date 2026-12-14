@@ -169,7 +169,11 @@ export async function theatre(canvas) {
     const show=!['portrait','full','end','face','break'].includes(cam.key);
     if(show) prism(p,project(target.clone().add(xyz(0,.06*kick,.23*kick))),t,kick);
     if(cam.key!=='full' && cam.key!=='face') trail(p,cam,score,frame);
-    figure(p,frame,r,cam,t,prop);
+    // Evaluate secondary motion from the score, never the previous draw.
+    // A scrubbed frame and a continuously played one must agree.
+    const wind=frame.pose.wind*.54 + sample(score,frame.ms-61).pose.wind*.32
+      + sample(score,frame.ms-137).pose.wind*.14;
+    figure(p,frame,r,cam,t,prop,wind);
     if(cam.key==='full') return;
     for(const e of frame.effects) {
       const point=['hit','final'].includes(e.kind)?center:
