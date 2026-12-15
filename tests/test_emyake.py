@@ -449,11 +449,13 @@ class EmyakeTests(unittest.TestCase):
 
     def test_stance_requires_an_actual_gain_and_does_not_transfer_to_the_next_slash(self):
         self.status(self.actor, "羽流·势", 5)
+        # A lower-ranked cancellation cannot block the first slash. Exercise
+        # a zero receipt independently of that authority comparison.
         self.ctx.register_entries(self.actor, [{
             "trigger": "BEFORE STATUS", "subject": "target",
             "when": [{"left": "$event.status", "op": "eq", "right": "羽流·制衡"},
                      {"left": "$event.die.position", "op": "eq", "right": 1}],
-            "operation": {"op": "cancel"},
+            "operation": {"op": "program", "code": [0, "MIN"]},
         }])
         self.fight("折影交织")
         self.assertEqual(self.actor.statuses["羽流·势"], 5)

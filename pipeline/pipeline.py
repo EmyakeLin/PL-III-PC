@@ -1428,6 +1428,16 @@ class Pipeline:
             p.push_pack(steps.result_section(result))
             stops[p] = f"on_clash_{result}"
             result_pipes.append(p)
+        # The verdict survives range suppression. Publish it once all lanes have
+        # recorded their final results, before either side runs its result effects.
+        ctx = self.game.context
+        if any(e.trigger == "on_clash_result_recorded" for e in ctx.entries):
+            for p in live:
+                if not self._die_live(p) or self.game.is_over:
+                    continue
+                ctx.dispatch_pipeline("on_clash_result_recorded", **self._event(p))
+                while self.game.special.decision_owner is not None and not self.game.is_over:
+                    yield tuple("clash_result_recorded" for _ in self.game.players)
         if result_pipes:
             yield from self._run_to(result_pipes, stops)
         active_winners = [w for w in winners if not w.die.win_branch_skipped]

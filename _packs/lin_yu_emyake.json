@@ -154,7 +154,7 @@
       "passive_skills": [
         {
           "name": "剑术·羽流",
-          "description": "回合开始时，获得2羽流·势。\n使用费用等同于羽流·势层数的技能时，该技能骰子的变动点数+3且第一枚斩击骰子获得效果：\n-【拼点胜利】获得1层羽流·延攻并获得羽流·势层数一半（向上取整）层强壮\n-【拼点失败】获得1层羽流·反制并抽取羽流·势层数一半（向上取整）数量的卡牌\n-不属于上述两种情况：获得1层羽流·制衡并获得羽流·势层数一半（向上取整）数量的护盾\n成功触发上述效果并获取了羽流剑术状态后，消耗全部羽流·势。\n-若上述状态在获得时超出上限，则改为获取1层羽流·终",
+          "description": "回合开始时，获得2羽流·势。\n使用费用等同于羽流·势层数的技能时，该技能骰子的变动点数+3且第一枚斩击骰子无条件触发以下效果（最高话语权）：\n-【拼点胜利】获得1层羽流·延攻并获得羽流·势层数一半（向上取整）层强壮\n-【拼点失败】获得1层羽流·反制并抽取羽流·势层数一半（向上取整）数量的卡牌\n-不属于上述两种情况：获得1层羽流·制衡并获得羽流·势层数一半（向上取整）数量的护盾\n成功触发上述效果并获取了羽流剑术状态后，消耗全部羽流·势。\n-若上述状态在获得时超出上限，则改为获取1层羽流·终",
           "entries": [
             {
               "description": "回合开始时，获得2羽流·势。",
@@ -165,8 +165,9 @@
               }
             },
             {
-              "description": "使用费用等同于羽流·势层数的技能时，该技能骰子的变动点数+3且第一枚斩击骰子获得效果：",
+              "description": "使用费用等同于羽流·势层数的技能时，该技能骰子的变动点数+3且第一枚斩击骰子无条件触发以下效果（最高话语权）：",
               "trigger": "on_skill_use",
+              "authority": "最高话语权",
               "operation": {
                 "op": "program",
                 "code": ["$event.card", "羽流用势", "$self", "羽流·势", "STATUS_COUNT", "SET_SKILL_STATE"]
@@ -185,7 +186,7 @@
               ]
             },
             {
-              "description": "使用费用等同于羽流·势层数的技能时，该技能骰子的变动点数+3且第一枚斩击骰子获得效果：",
+              "description": "使用费用等同于羽流·势层数的技能时，该技能骰子的变动点数+3且第一枚斩击骰子无条件触发以下效果（最高话语权）：",
               "trigger": "BEFORE RESOLVE_ROLL_VALUE",
               "operation": {
                 "op": "program",
@@ -201,12 +202,13 @@
               "subject": "source"
             },
             {
-              "description": "使用费用等同于羽流·势层数的技能时，该技能骰子的变动点数+3且第一枚斩击骰子获得效果：",
+              "description": "使用费用等同于羽流·势层数的技能时，该技能骰子的变动点数+3且第一枚斩击骰子无条件触发以下效果（最高话语权）：",
               "trigger": "before_dice_use",
+              "authority": "最高话语权",
               "when": [
                 {"left": "$event.card.use_state.羽流用势", "op": "gt", "right": 0},
                 {"left": "$event.card.use_state.羽流已结算", "op": "ne", "right": true},
-                {"left": "$event.die.type", "op": "eq", "right": "slash"}
+                {"left": "$event.die.data.type", "op": "eq", "right": "slash"}
               ],
               "operation": {
                 "op": "program",
@@ -218,31 +220,55 @@
             },
             {
               "description": "-【拼点胜利】获得1层羽流·延攻并获得羽流·势层数一半（向上取整）层强壮",
-              "trigger": "on_clash_win",
+              "trigger": "on_clash_result_recorded",
+              "authority": "最高话语权",
               "when": [
+                {"left": "$event.clash_result", "op": "eq", "right": "win"},
                 {"left": "$event.die.use_state.羽流首斩", "op": "eq", "right": true}
               ],
               "operation": {"op": "program", "code": ["羽流首斩结算（Emyake）", {"literal": {"剑术": "羽流·延攻"}}, "PUBLISH"]}
             },
             {
               "description": "-【拼点失败】获得1层羽流·反制并抽取羽流·势层数一半（向上取整）数量的卡牌",
-              "trigger": "on_clash_lose",
+              "trigger": "on_clash_result_recorded",
+              "authority": "最高话语权",
               "when": [
+                {"left": "$event.clash_result", "op": "eq", "right": "lose"},
                 {"left": "$event.die.use_state.羽流首斩", "op": "eq", "right": true}
               ],
               "operation": {"op": "program", "code": ["羽流首斩结算（Emyake）", {"literal": {"剑术": "羽流·反制"}}, "PUBLISH"]}
             },
             {
               "description": "-不属于上述两种情况：获得1层羽流·制衡并获得羽流·势层数一半（向上取整）数量的护盾",
-              "trigger": "on_clash_draw",
+              "trigger": "on_clash_result_recorded",
+              "authority": "最高话语权",
               "when": [
+                {"left": "$event.clash_result", "op": "eq", "right": "draw"},
                 {"left": "$event.die.use_state.羽流首斩", "op": "eq", "right": true}
               ],
               "operation": {"op": "program", "code": ["羽流首斩结算（Emyake）", {"literal": {"剑术": "羽流·制衡"}}, "PUBLISH"]}
             },
             {
               "description": "-不属于上述两种情况：获得1层羽流·制衡并获得羽流·势层数一半（向上取整）数量的护盾",
+              "trigger": "on_clash_skip",
+              "authority": "最高话语权",
+              "when": [
+                {"left": "$event.card.use_state.羽流用势", "op": "gt", "right": 0},
+                {"left": "$event.card.use_state.羽流已结算", "op": "ne", "right": true},
+                {"left": "$event.die.data.type", "op": "eq", "right": "slash"}
+              ],
+              "operation": {
+                "op": "program",
+                "code": [
+                  "$event.card.dice", ["$event.item.type", "slash", "EQ"], "FILTER", "FIRST", "$event.die.data", "IS",
+                  ["羽流首斩结算（Emyake）", {"literal": {"剑术": "羽流·制衡"}}, "PUBLISH"], "WHEN"
+                ]
+              }
+            },
+            {
+              "description": "-不属于上述两种情况：获得1层羽流·制衡并获得羽流·势层数一半（向上取整）数量的护盾",
               "trigger": "before_dice_hit",
+              "authority": "最高话语权",
               "when": [
                 {"left": "$event.die.use_state.羽流首斩", "op": "eq", "right": true},
                 {"left": "$event.one_sided", "op": "eq", "right": true},
@@ -254,6 +280,7 @@
             {
               "description": "-不属于上述两种情况：获得1层羽流·制衡并获得羽流·势层数一半（向上取整）数量的护盾",
               "trigger": "after_dice_use",
+              "authority": "最高话语权",
               "when": [
                 {"left": "$event.die.use_state.羽流首斩", "op": "eq", "right": true},
                 {"left": "$event.clash_result", "op": "eq", "right": null},
@@ -264,10 +291,11 @@
             {
               "description": "成功触发上述效果并获取了羽流剑术状态后，消耗全部羽流·势。",
               "trigger_type": "event",
+              "authority": "最高话语权",
               "trigger": "羽流首斩结算（Emyake）",
               "subject": "source",
               "when": [
-                {"left": "$event.die.type", "op": "eq", "right": "slash"},
+                {"left": "$event.die.data.type", "op": "eq", "right": "slash"},
                 {"left": "$event.card.use_state.羽流已结算", "op": "ne", "right": true}
               ],
               "operation": {

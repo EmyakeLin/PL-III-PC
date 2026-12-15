@@ -263,6 +263,91 @@ class LinYuEmyakeTests(unittest.TestCase):
         self.assertEqual(b.actor.turn_state["折影额度（Emyake）"], 0)
         self.assertNotIn("折影化铭刻", b.actor.statuses)
 
+    def test_first_printed_slash_uses_the_actual_result_even_under_range_suppression(self):
+        cases = (
+            ([-1] * 4, "win", ATTACK),
+            ([100] * 4, "lose", "羽流·反制"),
+            ([4] * 4, "draw", "羽流·制衡"),
+            ([-1], "skip", "羽流·制衡"),
+        )
+        for spec_id in ("emyake_lin_yu", "lin_yu_emyake"):
+            for level in (2, 3):
+                for scores, result, stance in cases:
+                    with self.subTest(character=spec_id, level=level, result=result):
+                        b = self.battle(spec_id)
+                        b.status(b.actor, "羽流·势", 2)
+                        with patch.object(b.game.rng, "randint", return_value=1):
+                            card = b.fight("虚空障壁", scores, range_level=level)
+                        slash = card.instantiated_dice[3]
+                        self.assertEqual(slash.clash_result, result)
+                        self.assertEqual(slash.win_branch_skipped, result == "win")
+                        self.assertEqual(slash.blanked, level == 3 or result == "skip")
+                        self.assertEqual(slash.landed_hits, 0)
+                        self.assertNotIn(WOUND, b.enemy.statuses)
+                        self.assertEqual(b.actor.statuses.get(stance), 1)
+                        self.assertEqual(b.actor.statuses.get("强壮", 0), int(result == "win"))
+                        self.assertEqual(len(b.left.cardspace.hand.content), int(result == "lose"))
+                        self.assertEqual(b.actor.shield, int(stance == "羽流·制衡"))
+                        self.assertEqual([e["amount"] for k, e in b.events
+                                          if k == "status_spent" and e["name"] == "羽流·势"], [2])
+
+    def test_first_slash_settles_before_opposing_loss_effects_and_only_once(self):
+        for spec_id in ("emyake_lin_yu", "lin_yu_emyake"):
+            with self.subTest(character=spec_id):
+                b = self.battle(spec_id)
+                b.game.first_player = b.right
+                b.status(b.actor, "羽流·势", 3)
+                seen = []
+                b.ctx.register_entries(b.enemy, [dict(
+                    trigger="on_clash_lose", subject="source",
+                    operation=lambda ctx: seen.append(b.actor.statuses.get(ATTACK, 0)))])
+                card = b.fight("羽流剑反", [100] * 3, range_level=3)
+                self.assertTrue(all(d.win_branch_skipped for d in card.instantiated_dice))
+                self.assertEqual(seen, [1, 1, 1])
+                self.assertEqual((b.actor.statuses[ATTACK], b.actor.statuses["强壮"]), (1, 2))
+                self.assertNotIn("羽流·势", b.actor.statuses)
+                self.assertEqual(b.enemy.hp, 100)
+
+    def test_high_authority_cannot_suppress_the_first_slash_or_its_rewards(self):
+        for spec_id in ("emyake_lin_yu", "lin_yu_emyake"):
+            for matched in (True, False):
+                with self.subTest(character=spec_id, matched=matched):
+                    b = self.battle(spec_id)
+                    b.game.first_player = b.right
+                    b.status(b.actor, "羽流·势", 2 if matched else 1)
+                    b.ctx.register_entries(b.enemy, [
+                        dict(trigger="BEFORE ENTRY", subject="any", authority="high",
+                             when=[dict(left="$event.entry_trigger", op="eq", right=trigger)],
+                             operation={"op": "cancel"})
+                        for trigger in ("on_skill_use", "before_dice_use", "on_clash_result_recorded",
+                                        "羽流首斩结算", "羽流首斩结算（Emyake）")
+                    ])
+                    b.ctx.register_entries(b.enemy, [
+                        dict(trigger="BEFORE STATUS", subject="any", authority="high",
+                             when=[dict(left="$event.status", op="eq", right=status)],
+                             operation={"op": "cancel"}) for status in (ATTACK, "强壮")
+                    ])
+                    b.fight("虚空障壁", [-1] * 4)
+                    self.assertEqual(b.actor.statuses.get(ATTACK, 0), int(matched))
+                    self.assertEqual(b.actor.statuses.get("强壮", 0), int(matched))
+                    self.assertEqual(b.actor.statuses.get("羽流·势", 0), 0 if matched else 1)
+
+    def test_skipping_the_first_slash_awards_balance_without_transferring_to_the_next(self):
+        for spec_id in ("emyake_lin_yu", "lin_yu_emyake"):
+            with self.subTest(character=spec_id):
+                b = self.battle(spec_id)
+                b.status(b.actor, "羽流·势", 1)
+                foe = b.opposition([0, -1, -1], ignore_range=3)
+                foe.dice[0] = {"type": "skip", "entries": []}
+                card = b.cards["刻刃护卫"]
+                self.assertTrue(b.game.place_in_duel(1, card, 0))
+                self.assertTrue(b.game.place_in_duel(2, foe, 0))
+                b.start_duel()
+                self.assertEqual([d.clash_result for d in card.instantiated_dice], ["skip", "win", "win"])
+                self.assertEqual((b.actor.statuses["羽流·制衡"], b.actor.shield), (1, 1))
+                self.assertNotIn(ATTACK, b.actor.statuses)
+                self.assertNotIn("羽流·势", b.actor.statuses)
+
     def test_marks_are_spent_before_checking_the_eight_mark_wound_bonus(self):
         for spec_id in ("emyake_lin_yu", "lin_yu_emyake"):
             for choice in ("pay", None):
