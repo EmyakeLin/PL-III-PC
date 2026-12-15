@@ -1,5 +1,26 @@
 # 林羽造型稿
 
+## 04 · 虚空障壁
+
+![林羽落脚后用空手挡住来光](04/LinYu-Guard.png)
+
+取自[虚空障壁](../../_packs/emyake_lin_yu.json)（`emyake_barrier`）的第一枚招架骰。这五秒只画招架成功的一次接触。林羽看向左侧，前脚向来光迈出，后脚留在原处。前脚踏稳，空手展开光幕。光点抵达时，重心稍向后移，发梢和腰带晚一拍停下。光幕消散后收手、收步，回到凝神。
+
+[接触瞬间的矢量稿](04/LinYu-Guard.svg)取自第 123 帧（从 0 计），即 2.05 秒。[动作时序](04/scene.mjs)和[人物曲线](04/figure.mjs)分别控制时间和造型。原剑整组沿用，站姿和动作共用[同一张脸](04/face.mjs)。这是独立造型稿，尚未接入战桌或排练场。
+
+![原站姿闭眼和睁眼对照](04/LinYu-Standing.png)
+
+上图专门固定原来的闭眼站姿，只有眼部变化。蓝瞳藏在上眼睑下，开合时瞳心不随眼皮移动。全身动作里先睁眼，再把视线移向来光。
+
+在 `04` 目录用 Node.js 运行专测。导出静帧需要 Python 3.10 及以上版本和 CairoSVG，两段 1080p、60 帧每秒的短片还需要 FFmpeg。
+
+```powershell
+node --test scene.test.mjs
+python render.py
+python render.py --movie LinYu-Barrier-04.mp4
+python render.py --standing --movie LinYu-Gaze-04.mp4
+```
+
 ## 03b · 固定站姿看睁眼
 
 ![同一站姿的闭眼与睁眼对照](03/LinYu-Standing.png)
