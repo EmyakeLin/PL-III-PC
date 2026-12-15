@@ -125,9 +125,17 @@ class MatchTests(unittest.TestCase):
         self.assertEqual(duelist.used_independent_cost + duelist.player.used_cost, 4)
         self.assertEqual(vanguard.hp, vanguard.max_hp - 4)
 
+    def damage_pair(self):
+        slash = dict(type="slash", level=1, entries=["1物理"])
+        hit = dict(id="hit", name="斩击", cost=0, dice=[slash])
+        source = dict(id="source", name="攻", rank="NORMAL", max_hp=15, skills=[hit])
+        target = dict(id="target", name="守", rank="NORMAL", max_hp=15, skills=[])
+        self.game.deploy_rosters([[source], [target]])
+        return tuple(p.characters[0] for p in self.game.players)
+
     def test_damage_tiers_and_fatal_stagger_once_per_round(self):
-        self.roster(1)
-        actor = self.game.players[0].characters[0]
+        source, actor = self.damage_pair()
+        die = source.skills[0].get_current_die(self.game)
         actor.add_shield("normal", 3)
         actor.add_shield("reinforced", 2)
         actor.add_shield("concept", 1)
@@ -137,11 +145,11 @@ class MatchTests(unittest.TestCase):
         self.assertEqual(actor.take_damage(2, "concept"), 2)
         self.assertEqual(actor.hp, actor.max_hp - 2)
         actor.add_status("致命失衡", 2)
-        self.assertEqual(actor.take_damage(1), 2)
-        self.assertEqual(actor.take_damage(1), 2)
+        self.assertEqual(self.game.context.deal_damage(source, actor, 1, damage_die=die), 2)
+        self.assertEqual(self.game.context.deal_damage(source, actor, 1, damage_die=die), 2)
         self.assertEqual(actor.statuses["致命失衡"], 1)
         actor.begin_dice_round()
-        self.assertEqual(actor.take_damage(1), 2)
+        self.assertEqual(self.game.context.deal_damage(source, actor, 1, damage_die=die), 2)
         self.assertNotIn("致命失衡", actor.statuses)
 
     def test_burn_bleed_breath_and_stagger(self):
@@ -163,21 +171,22 @@ class MatchTests(unittest.TestCase):
         self.assertTrue(actor.trigger_stagger())
         self.assertEqual((actor.statuses["失衡"],actor.statuses["致命失衡"]), (15, 1))
 
-    def test_burn_loses_stacks_at_zero_damage_while_fatal_stagger_requires_positive_damage(self):
-        self.roster(1)
-        actor = self.game.players[0].characters[0]
+    def test_burn_loses_stacks_without_triggering_fatal_stagger(self):
+        _, actor = self.damage_pair()
         actor.add_status("烧伤", 20)
         actor.add_status("致命失衡", 2)
         actor.add_shield("normal", 6)
         actor.on_turn_end()
-        self.assertEqual((actor.hp, actor.shield), (actor.max_hp, 0))
-        self.assertEqual((actor.statuses["烧伤"], actor.statuses["致命失衡"]), (13, 1))
+        self.assertEqual((actor.hp, actor.shield), (actor.max_hp, 3))
+        self.assertEqual((actor.statuses["烧伤"], actor.statuses["致命失衡"]), (13, 2))
 
         actor.begin_dice_round()
-        self.game.context.register_entries(actor, [{"trigger": "BEFORE DAMAGE", "operation": "Armor: 6"}])
+        self.game.context.register_entries(actor, [{"trigger": "BEFORE DAMAGE", "subject": "target",
+            "operation": {"op": "program", "code": [
+                "$self", "$event.incoming_modifiers", "armor", 6, "normal", "ADD_DAMAGE_MODIFIER"]}}])
         actor.on_turn_end()
-        self.assertEqual(actor.hp, actor.max_hp)
-        self.assertEqual((actor.statuses["烧伤"], actor.statuses["致命失衡"]), (8, 1))
+        self.assertEqual((actor.hp, actor.shield), (actor.max_hp, 3))
+        self.assertEqual((actor.statuses["烧伤"], actor.statuses["致命失衡"]), (8, 2))
 
     def test_pack_levels_formula_and_guard_alias(self):
         known_roster = {"铁壁先锋", "绯红决斗者", "演练斥候", "演练医护", "演练队长", "演练重装机",

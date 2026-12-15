@@ -5,6 +5,7 @@ from displayer import Displayer
 from game import Game
 from loader import EffectDefinitions, _add_effects, base_effects
 from models.card import Card
+from models.dice import Dice
 from models.opcode import OpCode
 from player.player import Player
 from tests.test_entry_execution_paths import TraceContext, actor_for, resolve_entry
@@ -218,19 +219,57 @@ class SharedStatusTests(unittest.TestCase):
             self.assertEqual(ctx.operations.count(OpCode.DAMAGE), int(stacks >= 3))
             self.assertEqual(actor.hp, actor.max_hp - int(stacks >= 3))
 
+    def test_only_dice_damage_triggers_fatal_stagger_inside_a_hit(self):
+        left, right = Player(1, "甲"), Player(2, "乙")
+        game = Game([left, right])
+        game.deploy_rosters([[dict(id=name, name=name, rank="NORMAL", max_hp=30, skills=[])]
+                             for name in ("攻", "守")])
+        source, target = left.characters[0], right.characters[0]
+        target.add_status("致命失衡", 2)
+        target.add_status("烧伤", 8)
+        target.add_status("裂血", 6)
+        card = Card(left, dict(id="mix", name="混合", cost=0, dice=[dict(
+            type="slash", level=1, entries=["引燃", "2物理", "1穿甲"])]), source)
+        die = card.get_current_die(game)
+        segments = []
+
+        def observe(ctx):
+            e = ctx.event
+            segments.append((e["damage_die"] is die, e["damage_cause"], e["damage_amount"],
+                             target.statuses.get("致命失衡", 0)))
+
+        game.context.register_entries(target, [dict(trigger="AFTER DAMAGE", subject="target", operation=observe)])
+        game.context.resolve_hit(die, target)
+        # 引燃归功于骰子。裂血嵌套在骰子的 DAMAGE 里。两者均为状态伤害。
+        self.assertEqual(segments, [(True, "烧伤", 2, 2),
+                                    (False, "裂血爆发", 1, 1), (True, None, 4, 1),
+                                    (False, "裂血爆发", 1, 1), (True, None, 2, 1)])
+        self.assertEqual(target.hp, 20)
+
+    def test_fatal_stagger_ignores_independent_damage_and_bleed(self):
+        ctx, actor = holder()
+        actor.add_status("致命失衡", 1)
+        actor.add_status("裂血", 3)
+        actor.on_duel_start()
+        actor.take_damage(1)
+        self.assertEqual((actor.hp, actor.statuses.get("致命失衡")), (actor.max_hp - 2, 1))
+        self.assertNotIn(OpCode.RECORD_ROUND_TRIGGER, ctx.operations)
+
     def test_fatal_stagger_charges_only_once_per_round_even_on_full_absorption(self):
         ctx, actor = holder()
+        die = Dice(dict(type="slash", level=1))
+        die.card = Card(actor.player, dict(id="hit", name="伤害", cost=0, dice=[die.data]), actor)
         actor.shield = 20
         actor.add_status("致命失衡", 2)
         ctx.operations.clear()
         for amount in (0, 1, 1):
-            actor.take_damage(amount)
+            ctx.deal_damage(actor, actor, amount, damage_die=die)
         self.assertEqual(actor.shield, 16)
         self.assertEqual(actor.hp, actor.max_hp)
         self.assertEqual(actor.statuses["致命失衡"], 1)
         self.assertEqual(ctx.operations.count(OpCode.ROUND_TRIGGER_COUNT), 2)
         self.assertEqual(ctx.operations.count(OpCode.RECORD_ROUND_TRIGGER), 1)
         actor.begin_dice_round()
-        actor.take_damage(1)
+        ctx.deal_damage(actor, actor, 1, damage_die=die)
         self.assertNotIn("致命失衡", actor.statuses)
         self.assertEqual(ctx.operations.count(OpCode.RECORD_ROUND_TRIGGER), 2)

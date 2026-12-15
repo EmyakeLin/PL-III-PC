@@ -6,6 +6,7 @@ MODULES = (
     "tests.test_angel",
     "tests.test_empire_first_sequence",
     "tests.test_emyake",
+    "tests.test_lin_yu_emyake",
     "tests.test_liu_yin",
     "tests.test_plan_b_sa",
     "tests.test_waa_east_four",

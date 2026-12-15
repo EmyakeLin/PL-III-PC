@@ -66,16 +66,21 @@
       {
         "trigger": "BEFORE RESOLVE_DAMAGE_STATUS",
         "subject": "target",
-        "when": [
-          {"left": "$event.status", "op": "eq", "right": "致命失衡"},
-          {"left": "$event.damage_cause", "op": "eq", "right": "烧伤"}
-        ],
-        "description": "烧伤与引燃伤害不触发亦不消耗致命失衡。",
-        "operation": {"op": "cancel"}
+        "when": [{"left": "$event.status", "op": "eq", "right": "致命失衡"}],
+        "description": "仅骰子造成的直伤翻倍，多层仍为两倍。状态伤害即使由骰子触发，也不翻倍、不消耗层数。",
+        "protection": true,
+        "operation": {"op": "program", "code": [
+          "$event.damage_die", null, "IS",
+          "$event.damage_status", null, "IS", "NOT", "OR",
+          "$event.activation_entry", null, "IS", "NOT",
+          "$event.issuer", "$event.activation_entry", "IS", "AND", "OR",
+          [{"op": "cancel"}], "WHEN"
+        ]}
       },
       {
         "trigger": "on_direct_damage_applied",
-        "description": "持有至少 1 层时，所受直伤翻倍，多层共用这一倍率。受到至少 1 点直伤后减少 1 层，每轮用骰至多因此减少 1 层。即使护盾挡下全部伤害，也会消耗层数。",
+        "when": [{"left": "$event.damage_die", "op": "ne", "right": null}],
+        "description": "受到至少 1 点骰子直伤后减少 1 层，每轮用骰至多减少 1 层。护盾全部挡下时仍消耗层数。",
         "operation": {"op": "program", "code": [
           "$event.suppressed_damage_statuses", "致命失衡", "CONTAINS", "NOT",
           "$self", "致命失衡损耗", "ROUND_TRIGGER_COUNT", 1, "LT", "AND",

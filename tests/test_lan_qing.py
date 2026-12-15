@@ -173,6 +173,7 @@ class LanQingTests(unittest.TestCase):
 
     def test_fatal_stagger_uses_the_current_segment_before_shields(self):
         ctx = self.game.context
+        die = self.training(self.actor, 1).get_current_die(self.game)
         for base, bonus, stacks, expected, grade in (
                 (1, 0, 2, 1, "normal"), (2, 0, 1, 4, "pierce"), (1, 1, 1, 3, "pierce")):
             with self.subTest(base=base, bonus=bonus):
@@ -181,7 +182,7 @@ class LanQingTests(unittest.TestCase):
                 self.enemy.begin_dice_round()
                 self.enemy.shield = 15
                 with ctx.collect_facts() as facts, ctx.binding(hit_modifiers=[("damage_add", bonus, "normal")]):
-                    actual = ctx.deal_damage(self.actor, self.enemy, base, damage_part=True)
+                    actual = ctx.deal_damage(self.actor, self.enemy, base, damage_part=True, damage_die=die)
                 self.assertEqual((actual, self.enemy.statuses["致命失衡"]), (expected, stacks))
                 segment = next(data for kind, data in facts if kind == "direct_damage")
                 self.assertEqual((segment["grade"], segment["lost"]), (grade, 0 if grade == "normal" else expected))

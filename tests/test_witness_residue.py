@@ -118,8 +118,9 @@ class ResidueTests(unittest.TestCase):
             with self.subTest(status=status, amount=amount):
                 self.deploy()
                 self.enemy.add_status(status, stacks)
+                die = self.cards["倾身"].get_current_die(self.game)
                 with self.ctx.collect_facts() as facts:
-                    self.ctx.deal_damage(self.actor, self.enemy, amount)
+                    self.ctx.deal_damage(self.actor, self.enemy, amount, damage_die=die)
                 self.assertEqual([(v["outgoing_amount"], v["amount"]) for k,v in facts if k == "direct_damage"],
                                  [(amount, direct)])
                 self.assertEqual([v["amount"] for k,v in facts if k == "lightcore_damage"], [amount * 2])
