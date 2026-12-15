@@ -13,12 +13,12 @@ export function poseAt(t) {
   return {...pose, lift, focus, turn, carry, arm}
 }
 
-export function frame(t, shot = "full") {
+export function frame(t, shot = "full", portrait) {
   const pose = poseAt(t)
   const [x,y] = headAnchor(pose)
   const center = [x+pose.dx,y+pose.dy]
   const box = (w,h) => [n(center[0]-.51*w),n(center[1]-.46*h),w,h].join(' ')
   const view = shot==='face' ? box(512,432) : shot==='close' ? box(864,486) : '-950 -86 2496 1404'
-  const drawing = stage(t,pose) + guard(t,pose,wrist(pose)) + figure(pose)
+  const drawing = stage(t,pose) + guard(t,pose,wrist(pose)) + figure(pose, portrait)
   return svg('虚空障壁',view,drawing)
 }

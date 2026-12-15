@@ -9,7 +9,7 @@ export function headAnchor({load, turn, breath}) {
   return [427 - 48*load-11*rest-10*turn, 150 + 14*load+19*rest+8*turn-breath]
 }
 
-function hair({turn,load,wind,breath,lift,focus}) {
+function hair({turn,load,wind,breath,lift,focus}, portrait) {
   const [x,y]=headAnchor({turn,load,breath})
   const lead = rest + (1-rest)*turn
   const tilt = 4*rest-1.5*turn+4*load
@@ -43,7 +43,8 @@ function hair({turn,load,wind,breath,lift,focus}) {
     locks(ink,
       'M506 195 C506 335 699 333 721 563 C638 368 460 366 506 195Z',
       'M521 173 C608 298 746 220 880 320 C752 262 541 344 521 173Z')
-  return { back: group(anchor,back), front: group(anchor,face(lift,turn,focus) + strand) }
+  const head = portrait ? portrait(lift,turn,focus) : face(lift,turn,focus) + strand
+  return { back: group(anchor,back), front: group(anchor,head) }
 }
 
 
@@ -106,9 +107,9 @@ function leftArm(pose) {
     <g clip-path="url(#sleeve)">${fill('shade',shadow)}</g>`
 }
 
-export function figure(pose) {
+export function figure(pose, portrait) {
   const cloth=skirt(pose)
-  const locks=hair(pose)
+  const locks=hair(pose, portrait)
   const root=move(pose.dx,pose.dy)
   return group(root,locks.back+rightArm(pose)+cloth.back) + legs(pose) +
     group(root,cloth.top + body(pose) + locks.front + leftArm(pose))
