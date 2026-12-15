@@ -1,5 +1,11 @@
 # 当前设计与工作记录
 
+## 林羽 07 · 闭眼凝神与轻微呼吸（2026-12-16）
+
+`eca18be` 回到作者选定的 02/03 闭眼站姿。保留细刘海、舒展的发尾、交叠的双脚和领口手势，只去掉颊色。当前造型采用[静态透明立绘](design-ui/lin-yu/07/LinYu-Pause.svg)和[八秒微动循环](design-ui/lin-yu/07/LinYu-Idle.svg)。闭眼、固定机位，头部、衣领和手随呼吸同步升降，发梢与裙角错开摆动。脚、腰带、持剑的手和原剑固定。旧稿、战桌及排练场均保持原样。
+
+运行 `node --test design-ui/lin-yu/03/motion.test.mjs design-ui/lin-yu/04/scene.test.mjs design-ui/lin-yu/05/scene.test.mjs design-ui/lin-yu/06/scene.test.mjs design-ui/lin-yu/07/idle.test.mjs`，23 项通过。检查 480 帧的头部、持剑手和落脚点，在 Chromium 打开独立 SVG 并核对首尾及中间取样。透明 PNG 为 2180 × 2420，八秒 MP4 和循环 WebP 均已完整解码。
+
 ## 林羽 06b · 收回转头时前伸的头部（2026-12-16）
 
 `51c7194` 更新[转头对照](design-ui/lin-yu/06/LinYu-Turn.png)和[全身招架](design-ui/lin-yu/06/LinYu-Guard.png)。按标注将整颗头和后发一起向右移。第 51 帧正面位移为零，第 72 帧斜侧约 17 个绘图单位，第 123 帧侧面 40 个绘图单位，回身时随转角归零。保留 06 的脸型、眼鼻、颈肩、原剑和取景。仍为独立演出预览。
