@@ -186,3 +186,6 @@ export function figure(pose) {
   return group(root,hair.back + cloth.back) + legs(pose) +
     group(root,cloth.top + hangingArm(pose) + body(pose) + hair.front + openArm(pose))
 }
+
+// 后续造型稿沿用同一组衣料、站位及原始道具图层。
+export { draw, trace, lerp, arc, originalProp, skirt, legs, body }

@@ -78,8 +78,7 @@ function stage(t,{step,foot,dx}) {
 
 
 // 光幕跟随掌心。光点到达左缘才开始散开，接触后和手一起回弹。
-function guard(t,{dx,dy,arm,recoil}) {
-  const [x,y] = wrist(arm)
+function guard(t,{dx,dy,arm,recoil}, [x,y] = wrist(arm)) {
   const radius = pulse(t,1.48,1.84,2.57,3.02)
   const hit = pulse(t,contact-.012,contact+.045,contact+.075,contact+.38)
   const scaleX = radius*(1-.21*recoil)
@@ -149,3 +148,5 @@ export function standingFrame(t) {
   const body = still.slice(still.indexOf('<g id="hair-flow">'),still.indexOf('</svg>'))
   return svg('凝神','34 -45 800 450',fill('air','M-100 -50H960V485H-100Z') + body.replace(base,face(lift)))
 }
+
+export { svg, stage, guard, pulse }
