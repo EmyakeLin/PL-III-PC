@@ -1,5 +1,11 @@
 # 当前设计与工作记录
 
+## 林羽 06b · 收回转头时前伸的头部（2026-12-16）
+
+`51c7194` 更新[转头对照](design-ui/lin-yu/06/LinYu-Turn.png)和[全身招架](design-ui/lin-yu/06/LinYu-Guard.png)。按标注将整颗头和后发一起向右移。第 51 帧正面位移为零，第 72 帧斜侧约 17 个绘图单位，第 123 帧侧面 40 个绘图单位，回身时随转角归零。保留 06 的脸型、眼鼻、颈肩、原剑和取景。仍为独立演出预览。
+
+运行 `node --test design-ui/lin-yu/03/motion.test.mjs design-ui/lin-yu/04/scene.test.mjs design-ui/lin-yu/05/scene.test.mjs design-ui/lin-yu/06/scene.test.mjs`，19 项通过。逐帧对照原轨迹，只有头部前后两层的水平位置改变。近景和全身短片均为 1080p、每秒 60 帧、五秒，已完整解码并抽帧检查。
+
 ## 林羽 06 · 正面与侧面的脸型（2026-12-16）
 
 `fae0a44` 保存[正面、转头中途和侧面的等比例对照](design-ui/lin-yu/06/LinYu-Turn.png)、[侧面矢量稿](design-ui/lin-yu/06/LinYu-Profile.svg)和[全身招架](design-ui/lin-yu/06/LinYu-Guard.png)。05 的转头止在双眼可见的斜侧面。06 分别绘制三个朝向的脸颊、下颌、耳根和发际线，正面将眼间中点与下巴对齐，转头时让远眼从鬓发后退出，鼻尖进入侧面外轮廓。05 的绘制入口允许替换头部与鬓发，沿用原先的身体动作和原剑。这次只做独立造型预览，未修改游戏与结算。
