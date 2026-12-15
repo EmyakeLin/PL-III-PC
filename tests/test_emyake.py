@@ -20,12 +20,12 @@ class EmyakeTests(unittest.TestCase):
     def setUpClass(cls):
         cls.spec = next(s for s in load_characters_from_packs() if s["id"] == "emyake_lin_yu")
 
-    def setUp(self):
+    def setUp(self, *, allies=()):
         self.left, self.right = Player(1, "林羽方"), Player(2, "陪练方")
         self.game = Game([self.left, self.right], rng=random.Random(151))
         self.game.first_player = self.left
         dummy = dict(id="dummy", name="陪练", rank="NORMAL", max_hp=100, skills=[])
-        self.game.deploy_rosters([[self.spec], [dummy]])
+        self.game.deploy_rosters([[self.spec, *allies], [dummy]])
         self.actor, self.enemy = self.left.characters[0], self.right.characters[0]
         self.ctx = self.game.context
         self.game.start_turn()

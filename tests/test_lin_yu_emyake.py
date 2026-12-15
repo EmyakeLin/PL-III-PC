@@ -10,9 +10,9 @@ from models.opcode import OpCode
 from tests import test_emyake
 
 
-WOUND = "裂伤（Emyake）"
-RESTRAINT = "裂伤拘束（Emyake）"
-ATTACK = "羽流·延攻（Emyake）"
+WOUND = "裂伤"
+RESTRAINT = "裂伤拘束"
+ATTACK = "羽流·延攻"
 END = "羽流·终（Emyake）"
 FOLDED = "折影化铭刻（Emyake）"
 
@@ -22,12 +22,61 @@ class LinYuEmyakeTests(unittest.TestCase):
     def setUpClass(cls):
         cls.pool = {s["id"]: s for s in load_characters_from_packs()}
 
-    def battle(self):
+    def battle(self, spec_id="lin_yu_emyake", *, allies=()):
         # Reuse the same real duel and choice driver as the other printing.
         b = test_emyake.EmyakeTests()
-        b.spec = self.pool["lin_yu_emyake"]
-        b.setUp()
+        b.spec = self.pool[spec_id]
+        b.setUp(allies=[self.pool[key] for key in allies])
         return b
+
+    def test_pure_heart_keeps_the_free_response_after_regular_flashbacks(self):
+        cases = (
+            (4, ["normal", "counter", "free"], 1),
+            (8, ["normal", "counter", "normal", "counter", "free"], 2),
+            (13, ["normal", "free", "counter"], 2),
+            (4, ["normal", None, "free", "counter"], 1),
+            (4, ["free", "counter"], 1),
+        )
+        for spec_id in ("emyake_lin_yu", "lin_yu_emyake"):
+            for marks, choices, paid in cases:
+                with self.subTest(character=spec_id, marks=marks, choices=choices):
+                    b = self.battle(spec_id)
+                    b.status(b.actor, "铭刻", marks)
+                    actions = iter(choices)
+                    offered = []
+
+                    def choose(prompt):
+                        action = next(actions, "unexpected")
+                        offered.append(action)
+                        self.assertNotEqual(action, "unexpected")
+                        if action in ("normal", "free"):
+                            self.assertIn("额外", prompt.title)
+                            self.assertTrue(b.actor.turn_state["纯粹之心迎击"])
+                        else:
+                            self.assertIn("消耗4铭刻", prompt.title)
+                        return action
+
+                    b.fight("纯粹之心", [-1] * 10, ignore_range=3, choose=choose)
+                    self.assertEqual(offered, choices)
+                    flashes = [e for k, e in b.events if k == "skill_used" and e["card"] == "闪回识破"]
+                    self.assertEqual(len(flashes), paid + 1)
+                    self.assertEqual(b.actor.turn_state["闪回识破次数"], paid)
+                    self.assertEqual(b.actor.statuses.get("铭刻", 0), marks - 4 * paid)
+                    self.assertFalse(b.actor.turn_state["纯粹之心迎击"])
+
+    def test_pure_heart_requires_a_successful_insertion_and_expires_at_turn_end(self):
+        for spec_id in ("emyake_lin_yu", "lin_yu_emyake"):
+            with self.subTest(character=spec_id):
+                b = self.battle(spec_id)
+                b.status(b.actor, "铭刻", 0)
+                with patch.object(b.game.pipeline, "insert_skill", return_value=False) as insert:
+                    b.fight("纯粹之心", [-1] * 3, ignore_range=3, choose=lambda _: "free")
+                    insert.assert_called_once()
+                self.assertTrue(b.actor.turn_state["纯粹之心迎击"])
+                self.assertFalse(any(k == "skill_used" and e["card"] == "闪回识破" for k, e in b.events))
+                b.game.finish_turn()
+                b.game.start_turn()
+                self.assertFalse(b.actor.turn_state.get("纯粹之心迎击"))
 
     def test_both_printings_can_deploy_and_have_disjoint_cards(self):
         match = BattleMatch(["emyake_lin_yu", "lin_yu_emyake"], seed=37)
@@ -66,30 +115,57 @@ class LinYuEmyakeTests(unittest.TestCase):
         special = lines[lines.index("特殊技能 -闪回识破- 0费"):lines.index("【状态效果声明】")]
         self.assertEqual(cards, special + lines[lines.index("【技能组】") + 1:])
 
-    def test_wounds_record_fractional_damage_and_burst_independently(self):
+    def test_wounds_record_fractional_damage_and_round_once_at_burst(self):
         for stacks, attack, stored in ((4, 0, 0), (5, 0, 50), (8, 2, 100), (24, 3, 500)):
             with self.subTest(stacks=stacks, attack=attack):
                 b = self.battle()
                 b.status(b.actor, ATTACK, attack)
                 b.status(b.enemy, WOUND, stacks)
-                b.status(b.enemy, "裂伤", 8)
                 die = b.cards["流华幻影"].get_current_die(b.game)
                 b.ctx.stack.extend([b.enemy, 5, "normal", "slash"])
                 b.ctx.execute_op(OpCode.DAMAGE, damage_die=die)
-                self.assertEqual(b.enemy.rule_state["裂伤存伤（Emyake）"], stored)
-                self.assertEqual(b.enemy.rule_state["裂伤存伤"], 50)
+                self.assertEqual(b.enemy.rule_state["裂伤存伤"], stored)
                 b.status(b.enemy, WOUND, 25)
                 self.assertEqual(b.enemy.hp, 95 - (stored + 99) // 100)
                 self.assertNotIn(WOUND, b.enemy.statuses)
-                self.assertEqual(b.enemy.rule_state["裂伤存伤（Emyake）"], 0)
-                self.assertEqual((b.enemy.statuses["裂伤"], b.enemy.rule_state["裂伤存伤"]), (8, 50))
+                self.assertEqual(b.enemy.rule_state["裂伤存伤"], 0)
 
-    def test_restraint_limits_only_the_matching_wound_and_spends_once_per_round(self):
+    def test_both_printings_use_the_same_sixteen_wounds_for_flicker(self):
+        for first, second in (("emyake_lin_yu", "lin_yu_emyake"), ("lin_yu_emyake", "emyake_lin_yu")):
+            with self.subTest(first=first):
+                b = self.battle(first, allies=[second])
+                other = b.left.characters[1]
+                flicker = next(c for c in other.skills if c.name == "铭刻闪动")
+                self.assertTrue(b.game.place_in_duel(1, b.cards["折影交织"], 0))
+                self.assertTrue(b.game.place_in_duel(1, flicker, 1))
+                with patch.object(b.game.rng, "randint", side_effect=lambda low, high: low):
+                    b.start_duel()
+                self.assertEqual(b.enemy.statuses[WOUND], 16)
+                self.assertEqual(b.enemy.rule_state["裂伤存伤"], 30)
+                self.assertEqual([d.final_score for d in flicker.instantiated_dice], [4, 4])
+                self.assertEqual(len(b.left.cardspace.hand.content), 2)
+                self.assertEqual((b.actor.statuses["铭刻"], other.statuses["铭刻"]), (3, 5))
+
+    def test_shared_wounds_use_each_attacker_stance_then_burst_only_once(self):
+        b = self.battle(allies=["emyake_lin_yu"])
+        old = b.left.characters[1]
+        b.status(b.enemy, WOUND, 8)
+        for source, layers, stored in ((b.actor, 2, 100), (old, 1, 175)):
+            b.status(source, ATTACK, layers)
+            card = next(c for c in source.skills if c.name == "流华幻影")
+            b.ctx.stack.extend([b.enemy, 5, "normal", "slash"])
+            b.ctx.execute_op(OpCode.DAMAGE, damage_die=card.get_current_die(b.game))
+            self.assertEqual(b.enemy.rule_state["裂伤存伤"], stored)
+        self.assertEqual((b.actor.statuses[ATTACK], old.statuses[ATTACK]), (2, 1))
+        b.status(b.enemy, WOUND, 24)
+        b.fight("刻刃护卫", choose=lambda _: "allow")
+        bursts = [e["amount"] for k, e in b.events if k == "direct_damage" and e["source"] == "裂伤爆发"]
+        self.assertEqual(bursts, [2])
+        self.assertEqual((b.enemy.statuses[WOUND], b.enemy.rule_state["裂伤存伤"]), (1, 0))
+
+    def test_restraint_limits_shared_wounds_and_spends_once_per_round(self):
         b = self.battle()
         b.status(b.enemy, RESTRAINT, 2)
-        b.status(b.enemy, "裂伤", 25)
-        self.assertNotIn("裂伤", b.enemy.statuses)
-        self.assertEqual(b.enemy.statuses[RESTRAINT], 2)
         for _ in range(2):
             b.status(b.enemy, WOUND, 25)
             self.assertEqual((b.enemy.statuses[WOUND], b.enemy.statuses[RESTRAINT]), (24, 1))
@@ -103,14 +179,14 @@ class LinYuEmyakeTests(unittest.TestCase):
             with self.subTest(choice=choice):
                 b = self.battle()
                 b.status(b.enemy, WOUND, 24)
-                b.enemy.rule_state["裂伤存伤（Emyake）"] = 120
+                b.enemy.rule_state["裂伤存伤"] = 120
                 b.status(b.enemy, "致命失衡", 1)
                 b.fight("刻刃护卫", choose=lambda _: choice)
                 segments = [(e["source"], e["amount"]) for k, e in b.events if k == "direct_damage"]
                 self.assertEqual(segments, [("裂伤爆发", 2), (b.actor.name, damage)])
                 self.assertEqual(b.enemy.statuses.get("致命失衡", 0), left)
 
-    def test_storm_is_usable_without_marks_and_enhances_only_its_own_wound(self):
+    def test_storm_is_usable_without_marks_and_enhances_the_next_shared_burst(self):
         for marks, choice, enhanced in ((2, "pay", False), (3, None, False), (3, "pay", True),
                                         (12, None, False), (13, None, True)):
             with self.subTest(marks=marks, choice=choice):
@@ -127,11 +203,11 @@ class LinYuEmyakeTests(unittest.TestCase):
                     self.assertEqual(target.hp, 97 if enhanced else 99)
                     self.assertNotIn(RESTRAINT, target.statuses)
                     self.assertNotIn(WOUND, target.statuses)
-                    self.assertNotIn("裂伤爆发增幅", target.rule_state)
-                    target.rule_state["裂伤存伤（Emyake）"] = 300
+                    self.assertEqual(target.rule_state.get("裂伤爆发增幅", 0), 2 if enhanced else 0)
+                    target.rule_state["裂伤存伤"] = 300
                     b.status(target, WOUND, 25)
                     self.assertEqual(target.hp, 93 if enhanced else 96)
-                    self.assertEqual(target.rule_state["裂伤爆发增幅（Emyake）"], 0)
+                    self.assertEqual(target.rule_state["裂伤爆发增幅"], 0)
 
     def test_storm_quarters_once_and_rewards_only_a_successful_negation(self):
         for occupied in (False, True):
@@ -150,11 +226,10 @@ class LinYuEmyakeTests(unittest.TestCase):
                 if occupied:
                     self.assertEqual(later.state, later.state.NEGATED)
 
-    def test_flicker_reads_only_its_own_wound_stacks(self):
+    def test_flicker_reads_the_targets_wound_stacks(self):
         for wounds, bonus, draws in ((7, 0, 1), (8, 1, 1), (15, 1, 1), (16, 2, 2), (24, 3, 2)):
             with self.subTest(wounds=wounds):
                 b = self.battle()
-                b.status(b.enemy, "裂伤", 24 - wounds)
                 b.status(b.enemy, WOUND, wounds)
                 hand = len(b.left.cardspace.hand.content)
                 with patch.object(b.game.rng, "randint", return_value=2):
@@ -188,7 +263,32 @@ class LinYuEmyakeTests(unittest.TestCase):
         self.assertEqual(b.actor.turn_state["折影额度（Emyake）"], 0)
         self.assertNotIn("折影化铭刻", b.actor.statuses)
 
-    def test_weave_replacement_and_burst_only_use_the_new_skills_and_wounds(self):
+    def test_marks_are_spent_before_checking_the_eight_mark_wound_bonus(self):
+        for spec_id in ("emyake_lin_yu", "lin_yu_emyake"):
+            for choice in ("pay", None):
+                with self.subTest(character=spec_id, choice=choice):
+                    b = self.battle(spec_id)
+                    b.status(b.enemy, WOUND, 1)
+                    b.status(b.actor, "铭刻", 8)
+                    b.status(b.actor, END if spec_id == "lin_yu_emyake" else "羽流·终", 1)
+                    b.fight("折影交织", choose=lambda _: choice)
+                    stacks = [e["total"] for k, e in b.events if k == "status_changed" and e["name"] == WOUND]
+                    self.assertEqual(stacks, [1, 6, 11, 14, 17, 23 if choice else 24])
+                    self.assertEqual(b.actor.statuses["铭刻"], 5 if choice else 8)
+                    self.assertEqual(b.enemy.statuses.get(WOUND, 0), 23 if choice else 0)
+                    self.assertEqual(b.enemy.rule_state["裂伤存伤"], 150 if choice else 0)
+                    bursts = [e["amount"] for k, e in b.events if k == "direct_damage" and e["source"] == "裂伤爆发"]
+                    self.assertEqual(bursts, [] if choice else [1])
+                    self.assertEqual(b.enemy.hp, 91 if choice else 92)
+
+                    b = self.battle(spec_id)
+                    b.actor.hp = 9
+                    b.status(b.actor, "铭刻", 8)
+                    b.fight("虚空障壁", choose=lambda _: choice)
+                    self.assertEqual((b.actor.hp, b.actor.statuses["铭刻"]), (10, 7 if choice else 8))
+                    self.assertEqual((b.enemy.hp, b.enemy.statuses[WOUND]), (99, 2) if choice else (100, 3))
+
+    def test_weave_replacement_and_super_piercing_burst(self):
         b = self.battle()
         b.fight("折影交织", [-1, -1], range_level=1)
         self.assertEqual((b.enemy.hp, b.enemy.statuses[WOUND], b.left.turn_cost_adjustment), (97, 2, 3))
@@ -196,9 +296,8 @@ class LinYuEmyakeTests(unittest.TestCase):
         self.assertEqual([e["card"] for k, e in b.events if k == "skill_used"].count("闪回识破"), 1)
         b = self.battle()
         b.status(b.enemy, WOUND, 23)
-        b.status(b.enemy, "裂伤", 24)
         b.fight("折影交织")
         self.assertEqual([e["grade"] for k, e in b.events
                           if k == "direct_damage" and e.get("source") == "裂伤爆发"], ["concept"])
         self.assertNotIn(WOUND, b.enemy.statuses)
-        self.assertEqual(b.enemy.statuses["裂伤"], 24)
+        self.assertEqual(b.enemy.rule_state["裂伤存伤"], 0)

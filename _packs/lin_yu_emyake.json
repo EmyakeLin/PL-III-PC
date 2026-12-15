@@ -1,12 +1,5 @@
 {
   "status_rules": {
-    "羽流·延攻（Emyake）": {
-      "description": "羽流剑术状态，最大3；\n进攻型骰子最终点数+X；\n存储裂伤伤害时，存储的数额增加X*50%。",
-      "cap": 3,
-      "icon_svg": "羽流·延攻.svg",
-      "polarity": "positive",
-      "color": "#2563eb"
-    },
     "羽流·终（Emyake）": {
       "description": "羽流剑术状态；\n每回合开始时，使X层铭刻折影化（至多持有8层折影化铭刻）；",
       "icon_svg": "羽流·终.svg",
@@ -53,133 +46,9 @@
       "icon_svg": "折影化铭刻.svg",
       "polarity": "positive",
       "color": "#1A825E"
-    },
-    "裂伤（Emyake）": {
-      "description": "裂伤X：至多25层；存储裂伤伤害（以小数伤害存储）；受到骰子造成的伤害时，裂伤伤害增加X/5（向下取整）*10%的伤害量。当裂伤达到25层时，承受等同于裂伤伤害向上取整数量的穿甲伤害，随后清空裂伤伤害并解除此效果。",
-      "cap": 25,
-      "polarity": "negative",
-      "color": "#dc2626",
-      "icon_svg": "裂伤.svg",
-      "display_fields": [
-        {
-          "label": "已存储伤害",
-          "value": {"field": "$self.rule_state", "key": "裂伤显示存伤（Emyake）", "default": 0}
-        },
-        {
-          "label": "下次爆发增幅(%)",
-          "value": {"field": "$self.rule_state", "key": "裂伤显示增幅（Emyake）", "default": null}
-        },
-        {
-          "label": "预计爆发伤害",
-          "value": {
-            "op": "floor_div",
-            "left": {
-              "op": "add",
-              "left": {
-                "op": "mul",
-                "left": {"field": "$self.rule_state", "key": "裂伤存伤（Emyake）", "default": 0},
-                "right": {
-                  "op": "add",
-                  "left": 10,
-                  "right": {"field": "$self.rule_state", "key": "裂伤爆发增幅（Emyake）", "default": 0}
-                }
-              },
-              "right": 999
-            },
-            "right": 1000
-          }
-        }
-      ],
-      "activation": {
-        "label": "裂伤爆发",
-        "remove_after": true,
-        "operation": {
-          "op": "program",
-          "code": [
-            "$event.target",
-            "$event.target.rule_state", "裂伤存伤（Emyake）", 0, "LOOKUP",
-            10, "$event.target.rule_state", "裂伤爆发增幅（Emyake）", 0, "LOOKUP", "ADD", "MUL",
-            999, "ADD", 1000, "FLOOR_DIV",
-            "$event.burst_grade", "pierce", "COALESCE", "none", "DAMAGE",
-            "$event.target", "裂伤存伤（Emyake）", 0, "SET_CHARACTER_STATE",
-            "$event.target", "裂伤显示存伤（Emyake）", 0, "SET_CHARACTER_STATE",
-            "$event.target", "裂伤爆发增幅（Emyake）", 0, "SET_CHARACTER_STATE",
-            "$event.target", "裂伤显示增幅（Emyake）", null, "SET_CHARACTER_STATE"
-          ]
-        }
-      },
-      "global_entries": [
-        {
-          "description": "裂伤X：至多25层；存储裂伤伤害（以小数伤害存储）；受到骰子造成的伤害时，裂伤伤害增加X/5（向下取整）*10%的伤害量。当裂伤达到25层时，承受等同于裂伤伤害向上取整数量的穿甲伤害，随后清空裂伤伤害并解除此效果。",
-          "trigger": "on_status_changed",
-          "operation": {
-            "op": "program",
-            "code": [
-              "$event.target", "裂伤存伤（Emyake）", 0, "SET_CHARACTER_STATE",
-              "$event.target", "裂伤显示存伤（Emyake）", 0, "SET_CHARACTER_STATE"
-            ]
-          },
-          "when": [
-            {"left": "$event.status", "op": "eq", "right": "裂伤（Emyake）"},
-            {"left": "$event.current_stacks", "op": "eq", "right": 0}
-          ]
-        },
-        {
-          "description": "裂伤X：至多25层；存储裂伤伤害（以小数伤害存储）；受到骰子造成的伤害时，裂伤伤害增加X/5（向下取整）*10%的伤害量。当裂伤达到25层时，承受等同于裂伤伤害向上取整数量的穿甲伤害，随后清空裂伤伤害并解除此效果。",
-          "trigger": "AFTER STATUS",
-          "operation": {
-            "op": "program",
-            "code": [
-              "$event.target",
-              {
-                "literal": ["holder"]
-              },
-              ["lin_yu_emyake_after_wound_applied", "$event.bindings", "PUBLISH"],
-              "WITH_BINDINGS"
-            ]
-          },
-          "when": [
-            {"left": "$event.status", "op": "eq", "right": "裂伤（Emyake）"},
-            {"left": "$event.current_stacks", "op": "eq", "right": 24}
-          ],
-          "subject": "any"
-        },
-        {
-          "hidden": true,
-          "trigger": "BEFORE RESOLVE_FINAL_SCORE",
-          "subject": "any",
-          "when": [
-            {"left": {"field": "$event.die.use_state", "key": "刻刃除四次数（Emyake）", "default": 0}, "op": "gt", "right": 0}
-          ],
-          "operation": {
-            "op": "program",
-            "code": [
-              "$event.die.use_state", "刻刃除四次数（Emyake）", 0, "LOOKUP",
-              [true],
-              [4, "FLOOR_DIV"],
-              "REPEAT_WHILE"
-            ]
-          }
-        }
-      ]
-    },
-    "裂伤拘束（Emyake）": {
-      "description": "裂伤拘束X：在裂伤即将达到25层时，限制为24层，随后消耗一层裂伤拘束；一轮内至多消耗一层裂伤拘束。",
-      "icon_svg": "裂伤拘束.svg",
-      "polarity": "neutral",
-      "color": "#d97706"
     }
   },
   "status_entries": {
-    "羽流·延攻（Emyake）": [
-      {
-        "description": "进攻型骰子最终点数+X；",
-        "trigger": "BEFORE RESOLVE_FINAL_SCORE",
-        "operation": {"op": "program", "code": ["$self", "羽流·延攻（Emyake）", "STATUS_COUNT", "ADD"]},
-        "when": [{"left": "$event.die.is_attack", "op": "eq", "right": true}],
-        "subject": "source"
-      }
-    ],
     "羽流·终（Emyake）": [
       {
         "description": "每回合开始时，使X层铭刻折影化（至多持有8层折影化铭刻）；",
@@ -271,87 +140,6 @@
           ]
         }
       }
-    ],
-    "裂伤（Emyake）": [
-      {
-        "description": "裂伤X：至多25层；存储裂伤伤害（以小数伤害存储）；受到骰子造成的伤害时，裂伤伤害增加X/5（向下取整）*10%的伤害量。当裂伤达到25层时，承受等同于裂伤伤害向上取整数量的穿甲伤害，随后清空裂伤伤害并解除此效果。",
-        "trigger": "AFTER DAMAGE",
-        "operation": {
-          "op": "program",
-          "code": [
-            "$self.rule_state", "裂伤存伤（Emyake）", 0, "LOOKUP", "$event.damage_amount", "$self", "裂伤（Emyake）",
-            "STATUS_COUNT", 5, "FLOOR_DIV", "MUL", 10, "$event.damage_die.card.character", "羽流·延攻（Emyake）", "STATUS_COUNT", 5,
-            "MUL", "ADD", "MUL", "ADD", "存伤", "STORE",
-            "$self", "裂伤存伤（Emyake）", "$local.存伤", "SET_CHARACTER_STATE",
-            "$self", "裂伤显示存伤（Emyake）",
-            "$local.存伤", 100, "FLOOR_DIV", 100, "MUL", "$local.存伤", "EQ",
-            ["$local.存伤", 100, "FLOOR_DIV"],
-            ["$local.存伤", 100, "DIVIDE"],
-            "IF_ELSE",
-            "SET_CHARACTER_STATE"
-          ]
-        },
-        "when": [
-          {"left": "$event.damage_received", "op": "eq", "right": true},
-          {"left": "$event.damage_die", "op": "ne", "right": null}
-        ],
-        "subject": "target"
-      },
-      {
-        "description": "裂伤X：至多25层；存储裂伤伤害（以小数伤害存储）；受到骰子造成的伤害时，裂伤伤害增加X/5（向下取整）*10%的伤害量。当裂伤达到25层时，承受等同于裂伤伤害向上取整数量的穿甲伤害，随后清空裂伤伤害并解除此效果。",
-        "trigger": "on_status_changed",
-        "operation": {
-          "op": "program",
-          "code": ["$event.target", "裂伤（Emyake）", "ACTIVATE_STATUS"]
-        },
-        "when": [
-          {"left": "$event.status", "op": "eq", "right": "裂伤（Emyake）"},
-          {"left": "$event.current_stacks", "op": "ge", "right": 25}
-        ]
-      }
-    ],
-    "裂伤拘束（Emyake）": [
-      {
-        "description": "裂伤拘束X：在裂伤即将达到25层时，限制为24层，随后消耗一层裂伤拘束；一轮内至多消耗一层裂伤拘束。",
-        "trigger": "BEFORE RESOLVE_STATUS_AMOUNT",
-        "operation": {
-          "op": "program",
-          "code": [
-            "DUP", "$event.value_ref.maximum", "MIN", "$self", "裂伤（Emyake）", "STATUS_COUNT", "ADD", 25, "GE",
-            [
-              "$event.value_ref", 24, "$self", "裂伤（Emyake）", "STATUS_COUNT", "SUB", 0, "MAX", "VALUE_CEILING",
-              {
-                "schedule": {
-                  "event": "lin_yu_emyake_after_wound_applied",
-                  "source": "$self",
-                  "target": "$self",
-                  "after_turns": 0,
-                  "through_turns": 0,
-                  "uses": 1,
-                  "require_source_alive": false,
-                  "require_target_alive": false,
-                  "then": [
-                    "$event.scheduled.target", "裂伤拘束（Emyake）", "ROUND_TRIGGER_COUNT", 1, "LT",
-                    [
-                      "$event.scheduled.target", "裂伤拘束（Emyake）", "RECORD_ROUND_TRIGGER", "$event.scheduled.target",
-                      "裂伤拘束（Emyake）", 1, "SPEND_STATUS"
-                    ],
-                    "WHEN"
-                  ],
-                  "when": [{"left": "$event.holder", "op": "eq", "right": "$event.scheduled.target"}],
-                  "event_type": "event"
-                }
-              }
-            ],
-            "WHEN"
-          ]
-        },
-        "when": [
-          {"left": "$event.status", "op": "eq", "right": "裂伤（Emyake）"},
-          {"left": "$pending.amount", "op": "gt", "right": 0}
-        ],
-        "subject": "target"
-      }
     ]
   },
   "characters": [
@@ -434,7 +222,7 @@
               "when": [
                 {"left": "$event.die.use_state.羽流首斩", "op": "eq", "right": true}
               ],
-              "operation": {"op": "program", "code": ["羽流首斩结算（Emyake）", {"literal": {"剑术": "羽流·延攻（Emyake）"}}, "PUBLISH"]}
+              "operation": {"op": "program", "code": ["羽流首斩结算（Emyake）", {"literal": {"剑术": "羽流·延攻"}}, "PUBLISH"]}
             },
             {
               "description": "-【拼点失败】获得1层羽流·反制并抽取羽流·势层数一半（向上取整）数量的卡牌",
@@ -492,7 +280,7 @@
                     "$self.statuses", "羽流·势", null, "LOOKUP", "势", "STORE", "$local.势",
                     [
                       "$local.势", 1, "ADD", 2, "FLOOR_DIV", "份数", "STORE",
-                      "$event.剑术", "羽流·延攻（Emyake）", "EQ", ["$self", "强壮", "$local.份数", "STATUS"],
+                      "$event.剑术", "羽流·延攻", "EQ", ["$self", "强壮", "$local.份数", "STATUS"],
                       [
                         "$event.剑术", "羽流·反制", "EQ", ["$player", "$local.份数", "DRAW"],
                         ["$self", "normal", "$local.份数", "SHIELD"], "IF_ELSE"
@@ -509,7 +297,7 @@
                 "op": "program",
                 "code": [
                   {
-                    "literal": ["羽流·延攻（Emyake）", "羽流·反制", "羽流·制衡"]
+                    "literal": ["羽流·延攻", "羽流·反制", "羽流·制衡"]
                   },
                   "$event.status", "CONTAINS",
                   ["$self", "羽流·终（Emyake）", 1, "STATUS"],
@@ -541,7 +329,7 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "铭刻", "$self", "羽流·延攻（Emyake）", "STATUS_COUNT", 3, "GE",
+                  "$self", "铭刻", "$self", "羽流·延攻", "STATUS_COUNT", 3, "GE",
                   [1],
                   [0],
                   "IF_ELSE", "$self", "羽流·反制", "STATUS_COUNT", 3, "GE",
@@ -577,7 +365,6 @@
                 "code": [
                   "$self.turn_state", "纯粹之心迎击", false, "LOOKUP",
                   [
-                    "$self", "纯粹之心迎击", false, "SET_TURN_STATE",
                     {
                       "literal": {
                         "title": "【使用时】本回合下一次受到单方面攻击时可使用一次无消耗的不计次的额外的-闪回识破-迎击",
@@ -593,7 +380,8 @@
                                 ["$event.item.id", "lin_yu_emyake_flash", "EQ"],
                                 "FILTER", "FIRST", "SKILL_COPY", "respond_to_die",
                                 {"call": "INSERT_SKILL", "result": "result", "default": false},
-                                "POP"
+                                ["$self", "纯粹之心迎击", false, "SET_TURN_STATE"],
+                                "WHEN"
                               ]
                             }
                           },
@@ -764,7 +552,7 @@
                 "code": [1, "ADD"]
               },
               "when": [
-                {"left": "$event.status", "op": "eq", "right": "裂伤（Emyake）"},
+                {"left": "$event.status", "op": "eq", "right": "裂伤"},
                 {"left": "$pending.amount", "op": "gt", "right": 0},
                 {
                   "left": {"field": "$self.statuses", "key": "铭刻", "default": 0},
@@ -781,7 +569,7 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "DUP", "$event.value_ref.maximum", "MIN", "$event.target", "裂伤（Emyake）", "STATUS_COUNT", "ADD", 25, "GE",
+                  "DUP", "$event.value_ref.maximum", "MIN", "$event.target", "裂伤", "STATUS_COUNT", "ADD", 25, "GE",
                   [
                     "DUP", "裂伤增量", "STORE",
                     {
@@ -796,7 +584,7 @@
                               "op": "program",
                               "code": [
                                 "$event.die", "锋破间之心命中", "$event.hit_index", 0, "COALESCE", "SET_DIE_STATE", "$event.die", "锋破间之心目标",
-                                "$event.target", "SET_DIE_STATE", "$event.target", "裂伤（Emyake）", 24, "$event.target", "裂伤（Emyake）", "STATUS_COUNT", "SUB",
+                                "$event.target", "SET_DIE_STATE", "$event.target", "裂伤", 24, "$event.target", "裂伤", "STATUS_COUNT", "SUB",
                                 0, "MAX",
                                 {
                                   "call": "STATUS",
@@ -812,7 +600,7 @@
                             "then": {
                               "op": "program",
                               "code": [
-                                "$event.target", "裂伤（Emyake）", "$local.裂伤增量",
+                                "$event.target", "裂伤", "$local.裂伤增量",
                                 {
                                   "call": "STATUS",
                                   "with": {"wound_adjusted": true}
@@ -831,7 +619,7 @@
               },
               "subject": "source",
               "when": [
-                {"left": "$event.status", "op": "eq", "right": "裂伤（Emyake）"},
+                {"left": "$event.status", "op": "eq", "right": "裂伤"},
                 {"left": "$event.die.is_attack", "op": "eq", "right": true},
                 {"left": "$event.wound_adjusted", "op": "ne", "right": true},
                 {"left": "$event.die.card.character", "op": "eq", "right": "$self"},
@@ -847,11 +635,11 @@
               "trigger": "BEFORE RESOLVE_STATUS_AMOUNT",
               "operation": {
                 "op": "program",
-                "code": ["$event.value_ref", 24, "$event.target", "裂伤（Emyake）", "STATUS_COUNT", "SUB", 0, "MAX", "VALUE_CEILING"]
+                "code": ["$event.value_ref", 24, "$event.target", "裂伤", "STATUS_COUNT", "SUB", 0, "MAX", "VALUE_CEILING"]
               },
               "subject": "source",
               "when": [
-                {"left": "$event.status", "op": "eq", "right": "裂伤（Emyake）"},
+                {"left": "$event.status", "op": "eq", "right": "裂伤"},
                 {"left": "$event.die.is_attack", "op": "eq", "right": true},
                 {
                   "left": {"field": "$event.die.use_state", "key": "锋破间之心目标", "default": null},
@@ -1018,7 +806,7 @@
                   "trigger": "on_dice_hit",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target", "裂伤（Emyake）", 2, "STATUS"]
+                    "code": ["$event.target", "裂伤", 2, "STATUS"]
                   }
                 },
                 {
@@ -1026,7 +814,7 @@
                   "trigger": "on_clash_win",
                   "operation": {
                     "op": "program",
-                    "code": ["$self", "羽流·延攻（Emyake）", 1, "STATUS"]
+                    "code": ["$self", "羽流·延攻", 1, "STATUS"]
                   }
                 },
                 {
@@ -1129,7 +917,7 @@
                 "code": [
                   "$event", {"field": "card", "default": null}, "$owner", "IS",
                   "$event", {"field": "target", "default": null}, "AND",
-                  ["$event.target", "裂伤（Emyake）", "STATUS_COUNT", 8, "FLOOR_DIV", 3, "MIN", "ADD"],
+                  ["$event.target", "裂伤", "STATUS_COUNT", 8, "FLOOR_DIV", 3, "MIN", "ADD"],
                   "WHEN"
                 ]
               }
@@ -1166,7 +954,7 @@
                     "code": [
                       "$self", "铭刻", 1, "STATUS",
                       "$event.target", "虚弱", 1, "STATUS",
-                      "$event.target", "裂伤（Emyake）", "STATUS_COUNT", 16, "GE",
+                      "$event.target", "裂伤", "STATUS_COUNT", 16, "GE",
                       ["$player", 1, "DRAW"],
                       "WHEN"
                     ]
@@ -1191,7 +979,7 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$event.card", "$self", "羽流·延攻（Emyake）", "STATUS_COUNT", "$self", "羽流·反制", "STATUS_COUNT", "ADD", "$self", "羽流·制衡",
+                  "$event.card", "$self", "羽流·延攻", "STATUS_COUNT", "$self", "羽流·反制", "STATUS_COUNT", "ADD", "$self", "羽流·制衡",
                   "STATUS_COUNT", "ADD", "$self", "羽流·终（Emyake）", "STATUS_COUNT", "ADD", 3, "FLOOR_DIV", 3, "MIN", "SKILL_LEVEL_ADD"
                 ]
               }
@@ -1209,8 +997,8 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "裂伤（Emyake）", 1, "STATUS",
-                      "$event.target", "裂伤（Emyake）", "STATUS_COUNT", 8, "GE",
+                      "$event.target", "裂伤", 1, "STATUS",
+                      "$event.target", "裂伤", "STATUS_COUNT", 8, "GE",
                       ["$self", "normal", 1, "SHIELD"],
                       "WHEN"
                     ]
@@ -1231,8 +1019,8 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "裂伤（Emyake）", 1, "STATUS",
-                      "$event.target", "裂伤（Emyake）", "STATUS_COUNT", 8, "GE",
+                      "$event.target", "裂伤", 1, "STATUS",
+                      "$event.target", "裂伤", "STATUS_COUNT", 8, "GE",
                       ["$self", "normal", 1, "SHIELD"],
                       "WHEN"
                     ]
@@ -1308,7 +1096,7 @@
                       "IF_ELSE", "实付", "STORE",
                       "$event.target",
                       0, "$local.实付", "ADD",
-                      "$event.target", "裂伤（Emyake）", "STATUS_COUNT", 12, "FLOOR_DIV", 2, "MIN", "ADD",
+                      "$event.target", "裂伤", "STATUS_COUNT", 12, "FLOOR_DIV", 2, "MIN", "ADD",
                       "pierce", "$event.die.type", "DAMAGE"
                     ],
                     "damage_part": true
@@ -1541,7 +1329,7 @@
                   "trigger": "on_dice_hit",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target", "裂伤（Emyake）", 2, "STATUS", "$self", 1, "HEAL"]
+                    "code": ["$event.target", "裂伤", 2, "STATUS", "$self", 1, "HEAL"]
                   }
                 }
               ],
@@ -1652,7 +1440,7 @@
                   "trigger": "on_dice_hit",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target", "裂伤（Emyake）", 3, "STATUS"]
+                    "code": ["$event.target", "裂伤", 3, "STATUS"]
                   }
                 }
               ],
@@ -1822,7 +1610,7 @@
                   "trigger": "on_dice_hit",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target", "裂伤（Emyake）", 2, "STATUS"]
+                    "code": ["$event.target", "裂伤", 2, "STATUS"]
                   }
                 },
                 {
@@ -1848,7 +1636,7 @@
                   "trigger": "on_dice_hit",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target", "裂伤（Emyake）", 2, "STATUS"]
+                    "code": ["$event.target", "裂伤", 2, "STATUS"]
                   }
                 },
                 {
@@ -1970,9 +1758,9 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$player", 1, "DRAW", "$event.target", "裂伤（Emyake）", 2, "STATUS", "$event.die.use_state", "末骰实付", 0, "LOOKUP", 0,
+                      "$player", 1, "DRAW", "$event.target", "裂伤", 2, "STATUS", "$event.die.use_state", "末骰实付", 0, "LOOKUP", 0,
                       "GT",
-                      ["$event.target", "裂伤（Emyake）", "$event.die.use_state", "末骰实付", 0, "LOOKUP", "STATUS"],
+                      ["$event.target", "裂伤", "$event.die.use_state", "末骰实付", 0, "LOOKUP", "STATUS"],
                       "WHEN"
                     ]
                   }
@@ -2021,7 +1809,7 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "裂伤（Emyake）", 4, "STATUS",
+                      "$event.target", "裂伤", 4, "STATUS",
                       {
                         "schedule": {
                           "event": "on_turn_prepared",
@@ -2105,7 +1893,7 @@
                       "operation": {
                         "op": "program",
                         "code": [
-                          "$event.target", "裂伤（Emyake）", 4, "STATUS",
+                          "$event.target", "裂伤", 4, "STATUS",
                           {
                             "schedule": {
                               "event": "on_turn_prepared",
@@ -2348,8 +2136,8 @@
                             0, "DUEL_OFFSET", "$event.scheduled.capture.pos", "EQ",
                             "$event.observed.side", "$event.scheduled.capture.enemy_side", "EQ", "AND",
                             [
-                              "$event.die", "刻刃除四次数（Emyake）",
-                              "$event.die.use_state", "刻刃除四次数（Emyake）", 0, "LOOKUP", 1, "ADD",
+                              "$event.die", "刻刃除四次数",
+                              "$event.die.use_state", "刻刃除四次数", 0, "LOOKUP", 1, "ADD",
                               "SET_DIE_STATE"
                             ],
                             "WHEN"
@@ -2504,9 +2292,9 @@
                       ["$event.item.is_alive"],
                       "FILTER", "$event.target", "FIRST_IN_ORDER",
                       [
-                        "$event.target.rule_state", "裂伤爆发增幅（Emyake）", 0, "LOOKUP", 2, "ADD", "amp", "STORE",
-                        "$event.target", "裂伤爆发增幅（Emyake）", "$local.amp", "SET_CHARACTER_STATE",
-                        "$event.target", "裂伤显示增幅（Emyake）", "$local.amp", 10, "MUL", "SET_CHARACTER_STATE"
+                        "$event.target.rule_state", "裂伤爆发增幅", 0, "LOOKUP", 2, "ADD", "amp", "STORE",
+                        "$event.target", "裂伤爆发增幅", "$local.amp", "SET_CHARACTER_STATE",
+                        "$event.target", "裂伤显示增幅", "$local.amp", 10, "MUL", "SET_CHARACTER_STATE"
                       ],
                       "FOR_EACH_TARGET"
                     ]
@@ -2613,10 +2401,10 @@
               "trigger": "BEFORE RESOLVE_STATUS_AMOUNT",
               "operation": {
                 "op": "program",
-                "code": ["$event.value_ref", 24, "$event.target", "裂伤（Emyake）", "STATUS_COUNT", "SUB", 0, "MAX", "VALUE_CEILING"]
+                "code": ["$event.value_ref", 24, "$event.target", "裂伤", "STATUS_COUNT", "SUB", 0, "MAX", "VALUE_CEILING"]
               },
               "when": [
-                {"left": "$event.status", "op": "eq", "right": "裂伤（Emyake）"},
+                {"left": "$event.status", "op": "eq", "right": "裂伤"},
                 {"left": "$pending.amount", "op": "gt", "right": 0}
               ],
               "subject": "any",
@@ -2628,7 +2416,7 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$event.target", "裂伤（Emyake）",
+                  "$event.target", "裂伤",
                   {
                     "call": "ACTIVATE_STATUS",
                     "with": {"burst_grade": "concept"}
@@ -2637,7 +2425,7 @@
               },
               "when": [
                 {
-                  "left": {"field": "$event.target.statuses", "key": "裂伤（Emyake）", "default": 0},
+                  "left": {"field": "$event.target.statuses", "key": "裂伤", "default": 0},
                   "op": "eq",
                   "right": 24
                 }
@@ -2656,7 +2444,7 @@
                   "trigger": "on_dice_hit",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target", "裂伤（Emyake）", 4, "STATUS"]
+                    "code": ["$event.target", "裂伤", 4, "STATUS"]
                   }
                 }
               ],
@@ -2674,7 +2462,7 @@
                   "trigger": "on_dice_hit",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target", "裂伤（Emyake）", 4, "STATUS"]
+                    "code": ["$event.target", "裂伤", 4, "STATUS"]
                   }
                 }
               ],
@@ -2692,7 +2480,7 @@
                   "trigger": "on_dice_hit",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target", "裂伤（Emyake）", 2, "STATUS"]
+                    "code": ["$event.target", "裂伤", 2, "STATUS"]
                   }
                 },
                 {
@@ -2792,8 +2580,8 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "裂伤（Emyake）", 6, "STATUS", "$self", "羽流·终（Emyake）", "STATUS_COUNT", 0, "GT",
-                      ["$event.target", "裂伤拘束（Emyake）", "$self", "羽流·终（Emyake）", "STATUS_COUNT", "STATUS"],
+                      "$event.target", "裂伤", 6, "STATUS", "$self", "羽流·终（Emyake）", "STATUS_COUNT", 0, "GT",
+                      ["$event.target", "裂伤拘束", "$self", "羽流·终（Emyake）", "STATUS_COUNT", "STATUS"],
                       "WHEN"
                     ]
                   }

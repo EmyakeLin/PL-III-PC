@@ -773,7 +773,6 @@
                 "code": [
                   "$self.turn_state", "纯粹之心迎击", false, "LOOKUP",
                   [
-                    "$self", "纯粹之心迎击", false, "SET_TURN_STATE",
                     {
                       "literal": {
                         "title": "【使用时】本回合下一次受到单方面攻击时可使用一次无消耗的不计次的额外的-闪回识破-迎击",
@@ -789,7 +788,8 @@
                                 ["$event.item.id", "emyake_flash", "EQ"],
                                 "FILTER", "FIRST", "SKILL_COPY", "respond_to_die",
                                 {"call": "INSERT_SKILL", "result": "result", "default": false},
-                                "POP"
+                                ["$self", "纯粹之心迎击", false, "SET_TURN_STATE"],
+                                "WHEN"
                               ]
                             }
                           },
