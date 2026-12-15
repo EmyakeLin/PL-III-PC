@@ -13,8 +13,7 @@ export function poseAt(t) {
   return {...pose, lift, focus, turn, carry, arm}
 }
 
-export function frame(t, shot = "full", portrait) {
-  const pose = poseAt(t)
+export function frame(t, shot = "full", portrait, pose = poseAt(t)) {
   const [x,y] = headAnchor(pose)
   const center = [x+pose.dx,y+pose.dy]
   const box = (w,h) => [n(center[0]-.51*w),n(center[1]-.46*h),w,h].join(' ')

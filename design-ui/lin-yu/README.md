@@ -8,15 +8,15 @@
 
 [头部原画](06/face.mjs)用三组曲线画正面、斜侧和侧面。正面把双眼中点和下巴放在同一条中线上。转头时，远眼逐渐被鬓发和面颊遮住，鼻尖从脸内的小块阴影过渡到侧面轮廓。眼睑开合单独控制。调整脸型时，依次检查 `outline` 的轮廓、`sideShade` 的颌下阴影，再看 `features` 中的眼鼻位置。
 
-[演出](06/scene.mjs)沿用 05 的时间轴、长发、身体和原剑，仅替换头部和贴脸的发束。05 的默认画面不变。本稿仍是一次招架成功的独立预览。
+[演出](06/scene.mjs)沿用 05 的时间轴、长发、身体和原剑。06b 调整了头和肩膀的相对位置。转头时，头部和后发一起向画面右侧移动，正面、斜侧和侧面三格的位移分别约为 0、17 和 40 个绘图单位。颈部、肩膀和镜头保持原轨迹。05 的默认画面不变。本稿仍是一次招架成功的独立预览。
 
 在 `06` 目录运行以下命令。工具和依赖与 04 相同。
 
 ```powershell
 python render.py
 node --test scene.test.mjs
-python render.py --close --movie LinYu-Turn-06.mp4
-python render.py --movie LinYu-Barrier-06.mp4
+python render.py --close --movie LinYu-Turn-06b.mp4
+python render.py --movie LinYu-Barrier-06b.mp4
 ```
 
 ## 05 · 看向来光

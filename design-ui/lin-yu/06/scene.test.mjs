@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { between } from '../03/portraits.mjs'
+import { move } from '../04/figure.mjs'
+import { headAnchor } from '../05/figure.mjs'
+import { frame as baseFrame } from '../05/scene.mjs'
 import { face } from './face.mjs'
 import { duration, frame, poseAt } from './scene.mjs'
 
@@ -49,6 +52,19 @@ test('远眼离开面部裁切区域后才停画，招架保持近眼睁开', ()
   assert.equal(eyes(profile).length,1)
   assert.match(profile,/clipPath id="near"/)
   assert.ok(frame(123/60).includes(profile))
+})
+
+test('转头只平移头部和后发，正面原位、侧面右移 40，取景和身体保持不变', () => {
+  for (let i=0; i<=duration*60; ++i) {
+    const t = i/60
+    const pose = poseAt(t)
+    const [x,y] = headAnchor(pose)
+    const before = baseFrame(t,'face',face)
+    const anchor = left => move(left,y) + ' rotate('
+    const layers = before.split(anchor(x))
+    assert.equal(layers.length,3)
+    assert.equal(frame(t,'face'),layers.join(anchor(x+40*pose.turn)))
+  }
 })
 
 test('静帧与镜头取自同一动作，逐帧检查原剑、图层引用和循环', () => {

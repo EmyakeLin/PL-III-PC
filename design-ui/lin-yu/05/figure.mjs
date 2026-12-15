@@ -9,11 +9,11 @@ export function headAnchor({load, turn, breath}) {
   return [427 - 48*load-11*rest-10*turn, 150 + 14*load+19*rest+8*turn-breath]
 }
 
-function hair({turn,load,wind,breath,lift,focus}, portrait) {
+function hair({turn,load,wind,breath,lift,focus,headShift=0}, portrait) {
   const [x,y]=headAnchor({turn,load,breath})
   const lead = rest + (1-rest)*turn
   const tilt = 4*rest-1.5*turn+4*load
-  const anchor = move(x,y)+` rotate(${n(tilt)}) translate(-405 -150)`
+  const anchor = move(x+headShift,y)+` rotate(${n(tilt)}) translate(-405 -150)`
   const flow = .7*load+.3*lead
   // 面前的发束先被带到耳后。发尾随后扬起，留出侧脸与肩线。
   const locks = draw(flow,(x,y,u,v)=>{
