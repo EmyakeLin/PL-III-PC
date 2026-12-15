@@ -1,5 +1,11 @@
 # 当前设计与工作记录
 
+## 林羽 06 · 正面与侧面的脸型（2026-12-16）
+
+`fae0a44` 保存[正面、转头中途和侧面的等比例对照](design-ui/lin-yu/06/LinYu-Turn.png)、[侧面矢量稿](design-ui/lin-yu/06/LinYu-Profile.svg)和[全身招架](design-ui/lin-yu/06/LinYu-Guard.png)。05 的转头止在双眼可见的斜侧面。06 分别绘制三个朝向的脸颊、下颌、耳根和发际线，正面将眼间中点与下巴对齐，转头时让远眼从鬓发后退出，鼻尖进入侧面外轮廓。05 的绘制入口允许替换头部与鬓发，沿用原先的身体动作和原剑。这次只做独立造型预览，未修改游戏与结算。
+
+运行 `node --test design-ui/lin-yu/03/motion.test.mjs design-ui/lin-yu/04/scene.test.mjs design-ui/lin-yu/05/scene.test.mjs design-ui/lin-yu/06/scene.test.mjs`，18 项通过。核对 06 的 300 帧全身、近景和面部取景，另检查 101 个转头进度的下颌曲线。全身与近景短片均为 1080p、60 帧每秒、五秒，均完整解码并抽帧检查。用默认绘制入口重新渲染 05 的两张 PNG，与原存档逐字节相同。
+
 ## 林羽 05 · 睁眼定稿与招架转头（2026-12-16）
 
 `6d77197` 保存[选定的睁眼稿](design-ui/lin-yu/05/LinYu-Gaze.svg)、[转头对照](design-ui/lin-yu/05/LinYu-Turn.png)和[全身招架](design-ui/lin-yu/05/LinYu-Guard.png)。上一轮全侧脸在额头、下颌和颈部有生硬的折角。现在用选定的睁眼稿和新绘的四分之三侧脸控制转头，取消腮红，双眼均保留。空手从裙侧抬起，右手随身体后收，转身时会让裙摆遮住部分原剑。04 开放原有绘制函数并允许传入腕点，保留默认行为。仍为同一枚招架骰成功的独立演出，未接入战斗结算。
