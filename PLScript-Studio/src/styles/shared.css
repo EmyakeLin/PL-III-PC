@@ -1,0 +1,12 @@
+.effectHeading, .effectTab, .pairFields {display:flex; align-items:center; gap:calc(2 * var(--base))}
+.effectHeading {font-size:inherit; font-weight:inherit; min-width:0; overflow-wrap:anywhere}
+.artPreview {width:var(--row);height:var(--row);object-fit:contain;flex:none}
+.effectTab .artPreview,.effectHeading .artPreview {width:calc(6 * var(--base));height:calc(6 * var(--base))}
+.pairFields {flex-wrap:wrap}
+.pairFields label {flex:1;min-width:8em}
+.stackRules summary {cursor:pointer;padding:calc(2 * var(--base)) 0;color:var(--accent)}
+#effectField {font-family:var(--mono);overflow-wrap:anywhere}
+#rolePreview:empty {display:none}
+#rolePreview .artPreview {width:calc(var(--row) * 2);height:calc(var(--row) * 2)}
+#rail .navLabel .flat {padding-inline:var(--base)}
+#rail .navLabel .flat:first-child {color:inherit}

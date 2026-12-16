@@ -1,0 +1,71 @@
+* {
+  scrollbar-width: none !important;
+  scrollbar-gutter: auto !important;
+}
+*::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+.trackPL {
+  position: fixed;
+  z-index: 180;
+  touch-action: none;
+  user-select: none;
+  cursor: pointer;
+  opacity: 0.48;
+  transition: opacity 0.15s;
+}
+.trackPL:hover,
+.trackPL.held {
+  opacity: 1;
+}
+.trackPL:before,
+.trackPL i {
+  position: absolute;
+  display: block;
+  content: "";
+  border-radius: 8px;
+  pointer-events: none;
+}
+.trackPL:before {
+  background: transparent;
+}
+.trackPL:hover:before,
+.trackPL.held:before {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.trackPL i {
+  background: color-mix(in srgb, var(--dim) 65%, transparent);
+}
+.trackPL.held i {
+  background: var(--a);
+}
+.trackPL.y:before,
+.trackPL.y i {
+  width: 4px;
+  right: 3px;
+  top: 0;
+}
+.trackPL.x:before,
+.trackPL.x i {
+  height: 3px;
+  bottom: 2px;
+  left: 0;
+}
+.trackPL.y:before {
+  height: 100%;
+}
+.trackPL.x:before {
+  width: 100%;
+}
+.trackPL.y:hover i,
+.trackPL.y.held i {
+  width: 6px;
+  right: 2px;
+}
+.trackPL.x:hover i,
+.trackPL.x.held i {
+  height: 5px;
+  bottom: 1px;
+}

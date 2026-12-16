@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PLScript 语法词典</title>
+<style>@@STYLE@@</style></head>
+<body>
+<header><div class="brand"><button id="drawer" aria-controls="rail" aria-expanded="false">目录</button><strong>PL<span>Script</span></strong><small>创作手册</small></div>
+<nav aria-label="内容"><button data-mode="topics">语法词典</button><button data-mode="course">实作教程</button><button data-mode="appendix">附录</button><button data-mode="saved">收藏</button></nav>
+<span class="version">本地版 · V1.0.0</span></header>
+<div id="layout">
+<button aria-label="收起目录" id="scrim"></button>
+<aside id="rail"><div class="search">
+<label><span aria-hidden="true" class="lens"></span><input id="search" type="text" autocomplete="off" spellcheck="false" aria-label="搜索命令、中文、拼音" placeholder="命令、中文或拼音"><kbd>Ctrl K</kbd><button id="clear" aria-label="清空搜索" hidden>×</button></label></div>
+<div id="index" class="scroll" aria-label="索引"></div></aside>
+<main id="page" class="scroll" tabindex="-1"><article id="content"></article></main>
+</div>
+<div id="notice" role="status"></div>
+<script type="application/json" id="data">@@DATA@@</script>
+<script>@@APP@@</script></body></html>

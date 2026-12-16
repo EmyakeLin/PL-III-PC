@@ -1,0 +1,231 @@
+.flowDesk {
+  background: var(--page);
+  padding: 14px clamp(14px, 2.55vw, 60px) 64px;
+  scroll-padding-top: 68px;
+  scroll-padding-bottom: 28px;
+  container-type: inline-size;
+}
+.flowDesk .work {
+  max-width: 1320px;
+}
+.flowDesk .contextRow {
+  padding: 0 0 5px;
+  border: 0;
+  gap: 3px 10px;
+}
+.flowDesk .skillHeader {
+  margin: 1px 0 7px;
+  gap: 4px 10px;
+}
+.flowDesk .skillHeader .row {
+  gap: 6px;
+}
+.flowDesk .skillHeader .row:first-child {
+  flex: 1 1 45%;
+}
+.flowDesk .skillHeader .row:last-child {
+  flex: 0 1 auto;
+}
+.flowDesk .skillBase {
+  margin: 0;
+  padding: 0;
+}
+.flowDesk .rules {
+  margin: 8px 0 3px !important;
+  gap: 4px 8px;
+}
+.flowDesk .rules:empty {
+  display: none;
+}
+.flowDesk .rules button {
+  min-height: 30px;
+}
+.flowDice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.flowDice .slots {
+  margin: 0;
+  flex: 1 1 auto;
+}
+.flowDice .rangeList {
+  flex: 0 1 auto;
+  gap: 1px;
+}
+.flowDesk .dicePanel {
+  margin-top: 10px;
+  padding: 10px 14px 11px;
+  background: white;
+  border: 1px solid var(--edge);
+  border-radius: 13px;
+}
+.flowDesk .flowWhen {
+  display: flex;
+  align-items: center;
+  gap: 5px 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.flowWhen .times {
+  flex: 1 1 auto;
+  gap: 6px 10px;
+}
+.flowWhen .times > span:first-child {
+  color: var(--deep);
+  font-weight: 600;
+}
+.flowWhen .row {
+  gap: 3px;
+  flex-wrap: wrap;
+}
+.flowDesk .wording {
+  padding: 7px 0 3px;
+  font-size: 15px;
+  line-height: 1.75;
+  color: var(--body);
+  margin: 0 0 4px;
+  min-height: 35px;
+}
+.flowDesk #inlineArea {
+  min-width: 0;
+  max-width: 100%;
+  margin-top: 10px;
+}
+.flowDesk .inlineWorkbench {
+  min-width: 0;
+  display: block;
+}
+.flowDesk .work {
+  max-width: none;
+}
+body.reading :is(#rail, #bar, .aboveFlow, #veil) {
+  display: none !important;
+}
+body.reading .flowDesk .work {
+  max-width: none;
+}
+@container (max-width:760px) {
+  .flowDesk .rangeList {
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 1100px) {
+  #bar .saved,
+  #bar .hideSm {
+    display: none;
+  }
+}
+@media (max-width: 830px) {
+  #page #bar {
+    gap: 4px 5px;
+  }
+  #page #bar .flat {
+    padding-inline: 5px;
+  }
+  #bar .hideXs {
+    display: none;
+  }
+  #bar .pack {
+    max-width: 30vw !important;
+  }
+}
+@media (max-width: 590px) {
+  #bar .brand,
+  #bar .divider,
+  #bar [data-do="find"] {
+    display: none;
+  }
+  #page #bar .tool,
+  #page #bar .flat {
+    min-width: 27px;
+    padding-inline: 4px;
+  }
+  #page #bar .pack {
+    max-width: 34vw !important;
+  }
+  #page #bar {
+    padding: 7px 10px;
+    gap: 2px 4px;
+  }
+  #bar .hist {
+    gap: 0;
+  }
+  #bar .primary {
+    padding: 0 8px;
+  }
+  #bar .primary .ic {
+    display: none;
+  }
+  #page #bar .pack .ic:first-child {
+    display: none;
+  }
+  .flowDesk {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 425px) {
+  #bar [data-do="preview"] {
+    display: none;
+  }
+  #page #bar .pack {
+    max-width: 25vw !important;
+  }
+}
+@media (max-width: 359px) {
+  #bar .hist {
+    display: none;
+  }
+}
+
+#page .flowDesk .slots,
+#page .flowDesk .rules {
+  display: flex;
+  flex-wrap: nowrap;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: 4px 44px;
+  padding: 3px 2px 7px;
+}
+#page .flowDesk :is(.slots, .rules) > :is(button, span) {
+  flex: none;
+  white-space: nowrap;
+  max-width: none;
+  overflow-wrap: normal;
+  flex-wrap: nowrap;
+}
+#page .flowDesk .slots > .die.plus {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  background: var(--white);
+  box-shadow: 0 0 0 3px var(--page);
+}
+#page .flowDesk .slots > .die.plus:hover {
+  background: var(--mint);
+}
+#page .flowDesk .rules > [data-do="add"] {
+  position: sticky;
+  right: 0;
+  background: var(--page);
+  box-shadow: -5px 0 6px var(--page);
+}
+#page .flowDesk .rules {
+  scroll-padding-inline-end: 72px;
+}
+#page .flowDesk .rules:empty {
+  display: none;
+}
+#page .flowDesk .slots .die .hitLabel {
+  white-space: nowrap;
+  max-width: none;
+}
+#page .flowDesk .slots .die small {
+  min-width: max-content;
+}
+
+/* SCROLLBARS */

@@ -1,0 +1,259 @@
+:host {
+  display: block;
+  container-type: inline-size;
+  --soft: var(--dim);
+}
+header,
+#rail,
+#scrim,
+#work > :not(.editor, #pipeline),
+#empty {
+  display: none !important;
+}
+main,
+main.narrow,
+#desk,
+#work {
+  display: block;
+  overflow: visible;
+  min-width: 0;
+  padding: 0;
+}
+#work .editor {
+  margin: 0 0 19px;
+}
+#work .codeHead,
+#work .editorBase,
+#pipeline .sectionTop {
+  flex-wrap: wrap;
+  row-gap: 5px;
+}
+#work .codeHead {
+  padding-inline: 14px 8px;
+}
+#work .codeHead button {
+  font-size: 13px;
+}
+#work .codeHead .divider {
+  display: none;
+}
+#work #paint,
+#work #code {
+  max-height: none;
+}
+#work #paint {
+  overflow: hidden;
+}
+#work #code.horizontal,
+#work #paint.horizontal {
+  white-space: pre;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+#work #code.horizontal {
+  overflow-x: auto;
+}
+#work .editorBase {
+  min-height: 48px;
+  padding: 8px 14px;
+}
+#work #check {
+  overflow-wrap: anywhere;
+}
+#pipeline .sectionTop {
+  margin-bottom: 10px;
+}
+#trial {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 7px 22px;
+  align-items: start;
+  overflow: visible;
+  border: 1px solid var(--edge);
+  border-radius: var(--R);
+  margin-top: 20px;
+  padding: 18px;
+}
+#trial .resultTop,
+#out,
+#chartBox {
+  grid-column: 1;
+}
+#trial .resultTop {
+  margin-bottom: 0;
+}
+#chartBox {
+  margin: 8px 0 0;
+}
+#plot {
+  max-width: 460px;
+  margin-inline: auto;
+}
+#conditions {
+  grid-column: 2;
+  grid-row: 1/5;
+  padding: 0 0 0 22px;
+  margin: 0;
+  border: 0;
+  border-left: 1px solid var(--edge);
+}
+#codebox {
+  min-height: 85px;
+}
+#suggestions {
+  z-index: 9;
+}
+#dialog {
+  min-width: 0;
+}
+#toast {
+  z-index: 20;
+}
+@container (max-width:660px) {
+  #trial {
+    display: block;
+    padding: 14px;
+  }
+  #conditions {
+    padding: 15px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--edge);
+    margin: 14px 0 0;
+  }
+  #work .codeHead button {
+    padding-inline: 6px;
+  }
+  #work .codeHead {
+    gap: 2px;
+    padding-inline: 10px;
+  }
+  #work .codeHead h2 {
+    margin-right: 6px;
+  }
+  #work #paint,
+  #work #code {
+    font-size: 15px;
+    padding-inline: 12px;
+  }
+  #steps .pipe {
+    gap: 7px;
+    margin-left: calc(var(--indent) * 7px);
+  }
+  #steps .instruction {
+    padding: 6px;
+    gap: 6px;
+  }
+  #steps .lineNo {
+    display: none;
+  }
+  #steps .dot {
+    flex: 0 0 28px;
+    width: 28px;
+    min-height: 28px;
+  }
+  #steps .token {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+@container (max-width:430px) {
+  #steps .instruction {
+    flex-wrap: wrap;
+  }
+  #steps .sentence {
+    flex: 1 1 100%;
+  }
+  #steps .value {
+    max-width: 80%;
+  }
+  #steps .instruction > .square {
+    margin-left: auto;
+  }
+  #work .codeHead .grow {
+    display: none;
+  }
+  #work .codeHead h2 {
+    flex: 1 1 100%;
+  }
+}
+
+@container (min-width:680px) {
+  #desk {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(245px, 29cqw, 385px);
+    column-gap: clamp(16px, 2cqw, 32px);
+    align-items: start;
+  }
+  #work {
+    display: block;
+    min-width: 0;
+  }
+  #trial {
+    display: block;
+    position: sticky;
+    top: 0;
+    max-height: calc(100dvh - 102px);
+    overflow: auto;
+    overscroll-behavior: auto;
+    align-self: start;
+    margin: 0;
+    padding: 18px clamp(12px, 1.52cqw, 24px) 22px;
+    border: 1px solid var(--edge);
+    border-radius: var(--R);
+  }
+  #trial .resultTop {
+    margin-bottom: 12px;
+  }
+  #chartBox {
+    margin: 16px 0 18px;
+  }
+  #conditions {
+    padding: 18px 0 0;
+    margin-top: 19px;
+    border: 0;
+    border-top: 1px solid var(--edge);
+  }
+  #trial .control label {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+  #trial .control > .row {
+    flex-wrap: wrap;
+  }
+  #work .codeHead {
+    gap: 3px;
+  }
+  #work .codeHead button {
+    padding-inline: 6px;
+  }
+}
+@container (min-width:680px) and (max-width:880px) {
+  #steps .pipe {
+    gap: 8px;
+    margin-left: calc(var(--indent) * 8px);
+  }
+  #steps .instruction {
+    gap: 5px;
+    padding: 6px 7px;
+  }
+  #steps .lineNo {
+    display: none;
+  }
+  #work .codeHead h2 {
+    flex: 1 1 100%;
+  }
+  #work .codeHead {
+    padding-inline: 10px;
+  }
+  #work .codeHead .grow {
+    display: none;
+  }
+  #work .editorBase {
+    padding-inline: 9px;
+  }
+  #work #paint,
+  #work #code {
+    padding-inline: 13px;
+  }
+}

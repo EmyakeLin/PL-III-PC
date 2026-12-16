@@ -1,0 +1,4797 @@
+[
+  {
+    "id": "plan_b_heck_plscript",
+    "host": "Character",
+    "path": "/passive_skills/1/entries/1",
+    "new": {
+      "trigger": "on_turn_start",
+      "operation": {
+        "plscript": "Operate Draw 1 | Operate Heal 2"
+      },
+      "description": "初始交锋上限为3；【回合开始】额外抽1张手牌并回复2生命值。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_heck_plscript",
+    "host": "Character",
+    "path": "/passive_skills/2/entries/1",
+    "new": {
+      "trigger": "on_turn_start",
+      "operation": {
+        "plscript": "Get @S Status.SkillCards -> List-Skills | Get @S-P Status.Hand -> List-Hand | Set Val-Count = 0 | Loop [List-Skills] -> Inst-Skill | Get Inst-Skill Status.OutOfCombat | Operate Contains List-Hand, Inst-Skill | Log -> Bool-Held | Set Val-Count = Val-Count + 1 If Bool == False && Bool-Held | Loop-End | Check Val-Count >= 5 | True: | Operate TurnDuelsAdd 1 -> @S | Operate TurnCostAdd 1 -> @S-P | Check-End"
+      },
+      "description": "【回合开始】额外抽牌后，若自己的五张常规技能集满，获得1交锋并提升1通用费。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_heck_plscript",
+    "host": "Character",
+    "path": "/passive_skills/3/entries/1",
+    "new": {
+      "trigger": "on_turn_start",
+      "when": [
+        {
+          "left": {
+            "field": "$self.statuses",
+            "key": "Energy",
+            "default": 0
+          },
+          "op": "ge",
+          "right": 12
+        }
+      ],
+      "operation": {
+        "plscript": "Apply Effect.FullPower +1 -> @S | Operate TurnCostAdd 2 -> @S-P | Operate TurnDuelsAdd 1 -> @S | Get @S Status.Bool-Unlocked ?? False | Check Bool == False | True: | Set Status.Bool-Unlocked = True -> @S | Get @S Status.OutOfCombat | Set Bool-Taken = False | Loop [List] -> Inst-Card | Get Inst-Card Status.ID | Get Inst-Card Status.Destroyed | Check Inst == \"heck_decisive_thrust\" && Bool == False && Bool-Taken == False | True: | Set Bool-Taken = True | Operate MoveCard hand -> Inst-Card | Check-End | Loop-End | Get @S Status.OutOfCombat | Set Bool-Taken = False | Loop [List] -> Inst-Card | Get Inst-Card Status.ID | Get Inst-Card Status.Destroyed | Check Inst == \"heck_gunblade_salvo\" && Bool == False && Bool-Taken == False | True: | Set Bool-Taken = True | Operate MoveCard hand -> Inst-Card | Check-End | Loop-End | Check-End"
+      },
+      "description": "【回合开始】能源至少12则本回合全开：决战技可用，在全开时使用决战形态；通用费+2、交锋+1、持续提供2强壮。首次全开时两张决战技直接入手。"
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "plan_b_heck_plscript",
+    "host": "Character",
+    "path": "/passive_skills/6/entries/1",
+    "new": {
+      "trigger": "on_status_changed",
+      "subject": "target",
+      "when": [
+        {
+          "left": "$event.status",
+          "op": "eq",
+          "right": "Energy"
+        }
+      ],
+      "operation": {
+        "plscript": "Get @G Status.Event -> Inst-Event | Get Inst-Event Status.ActualDelta -> Val-Delta | Check Val-Delta < 0 | True: | Get @S Status.Val-EnergyCarry ?? 0 | Val - Val-Delta -> Val-Total | Round-Down Val-Total / 8 -> Val-Earned | Set Status.Val-EnergyCarry = Val-Total - Val-Earned * 8 -> @S | Apply Effect.Concentration + Val-Earned -> @S If Val-Earned > 0 | Check-End"
+      },
+      "description": "每累计实际消耗8能源，获得1凝聚。失去能源也计入累计，余数跨回合保留。"
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "plan_b_heck_plscript",
+    "host": "Card",
+    "path": "/skills/1/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "operation": {
+        "plscript": "Operate CaptureSkillDie 1 -> @C | Log -> Inst-Die | Get @G Status.TurnNumber -> Val-Turn | Get @S Effect.Concentration | Operate GrantDieResponse Inst-Die, Val, \"before_one_sided_attack\", Val-Turn, use, 1 -> @S"
+      },
+      "description": "【使用时】每持有1凝聚，本回合即将被单方面攻击时可用本技能的第一枚骰子迎击一次。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_heck_plscript",
+    "host": "Dice",
+    "path": "/skills/1/dice/1/entries/2",
+    "new": {
+      "trigger": "before_dice_use",
+      "operation": {
+        "plscript": "Get @S Effect.Energy | Round-Down Val / 4 | Min 2 | Operate DieFinalAdd Val"
+      },
+      "description": "自身每持有4能源，本骰最终点数+1，至多+2。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_heck_plscript",
+    "host": "Dice",
+    "path": "/skills/1/dice/1/entries/3",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Apply Effect.Burn +1 -> @T"
+      },
+      "description": "【命中时】施加1烧伤。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_heck_plscript",
+    "host": "Card",
+    "path": "/skills/2/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "operation": {
+        "plscript": "Spend:Full @S Effect.Energy 4 | Log -> Val-Paid | Operate SkillLevelAdd 2 If Val-Paid == 4"
+      },
+      "description": "【使用时】消耗4能源以使本技能骰子等级提升2。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_heck_plscript",
+    "host": "Dice",
+    "path": "/skills/2/dice/1/entries/1",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Apply Effect.Burn +2 -> @T"
+      },
+      "description": "【命中时】施加2烧伤。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_heck_plscript",
+    "host": "Dice",
+    "path": "/skills/2/dice/2/entries/1",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Apply Effect.Burn +1 -> @T | Spend:Full @S Effect.Energy 2 | Log -> Val-Paid | Apply Effect.Burn +3 -> @T If Val-Paid == 2"
+      },
+      "description": "【命中时】施加1烧伤，消耗2能源以施加3烧伤。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_heck_plscript",
+    "host": "Dice",
+    "path": "/skills/2/dice/3/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Apply Effect.Burn +1 -> @T"
+      },
+      "description": "【命中时】施加1烧伤。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_heck_plscript",
+    "host": "Dice",
+    "path": "/skills/3/forms/开火/dice/1/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Apply Effect.Burn +1 -> @T"
+      },
+      "description": "【命中时】施加1烧伤。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_heck_plscript",
+    "host": "Dice",
+    "path": "/skills/3/forms/开火/dice/2/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Apply Effect.Burn +1 -> @T"
+      },
+      "description": "【命中时】施加1烧伤。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_heck_plscript",
+    "host": "Card",
+    "path": "/skills/3/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "operation": {
+        "plscript": "Apply Effect.Ammo +2 -> @S"
+      },
+      "description": "【使用时】获得2弹药。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_heck_plscript",
+    "host": "Card",
+    "path": "/skills/3/entries/2",
+    "new": {
+      "trigger": "on_skill_use",
+      "operation": {
+        "plscript": "Get @S Effect.Energy | Apply Effect.Energy +4 -> @S If Val <= 12"
+      },
+      "description": "【使用时】能源不高于12时，获得4能源。全开时必须改用「开火」。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_heck_plscript",
+    "host": "Dice",
+    "path": "/skills/3/dice/1/entries/1",
+    "new": {
+      "trigger": "on_clash_win",
+      "operation": {
+        "plscript": "Apply Effect.Energy +1 -> @S"
+      },
+      "description": "【拼点胜利】获得1能源。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_heck_plscript",
+    "host": "Dice",
+    "path": "/skills/3/dice/2/entries/1",
+    "new": {
+      "trigger": "on_clash_win",
+      "operation": {
+        "plscript": "Apply Effect.Energy +1 -> @S"
+      },
+      "description": "【拼点胜利】获得1能源。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_heck_plscript",
+    "host": "Card",
+    "path": "/skills/4/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "operation": {
+        "plscript": "Get @S Effect.Concentration | Min Val * 2, 8 | Max 1 | Apply Effect.Energy + Val -> @S"
+      },
+      "description": "【使用时】每持有1凝聚获得2能源，至多8；无凝聚则获得1能源。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_heck_plscript",
+    "host": "Dice",
+    "path": "/skills/4/dice/1/entries/1",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Apply Effect.Energy +3 -> @S"
+      },
+      "description": "【命中时】获得3能源。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_heck_plscript",
+    "host": "Dice",
+    "path": "/skills/4/dice/2/entries/3",
+    "new": {
+      "trigger": "BEFORE DAMAGE",
+      "subject": "source",
+      "when": [
+        {
+          "left": "$event.damage_part",
+          "op": "eq",
+          "right": true
+        }
+      ],
+      "operation": {
+        "plscript": "Get @G Status.Event -> Inst-Event | Get Inst-Event Status.DamageDie -> Inst-Source | Check Inst-Source == @O | True: | Set Status.Val-Burn = 0 -> @D | Get @S Effect.Concentration -> Val-Cost | Check Val-Cost > 0 | True: | Spend:Full @S Effect.Energy Val-Cost | Log -> Val-Paid | Check Val-Paid == Val-Cost | True: | Round-Down Val-Paid / 2 -> Val-Bonus | Get @S Effect.FullPower | Set Val-Bonus = Val-Bonus * 2 If Val > 0 | Set Status.Val-Burn = Val-Bonus -> @D | Operate AddDamageModifier modifiers, damage_add, Val-Bonus -> @T | Check-End | Check-End | Check-End"
+      },
+      "description": "命中时消耗等同于凝聚层数的能源。付足时，本段伤害增加实耗量的一半向下取整，全开时增量翻倍。"
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "plan_b_heck_plscript",
+    "host": "Dice",
+    "path": "/skills/4/dice/2/entries/4",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Get @D Status.Val-Burn ?? 0 | Apply Effect.Burn + Val -> @T If Val > 0"
+      },
+      "description": "【命中时】施加与本次增伤等量的烧伤。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_heck_plscript",
+    "host": "Card",
+    "path": "/skills/5/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "operation": {
+        "plscript": "Get @S Effect.Energy | Check Val > 16 | True: | Spend @S Effect.Energy Val - 16 | Log -> Val-Paid | Set Val-Paid = Val-Paid ?? 0 | Round-Down Val-Paid / 2 | Set Status.Val-Base = Val -> @C | Check-End"
+      },
+      "description": "【使用时】消耗能源超过16的部分，每实耗2点则本技能基础值+1。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_heck_plscript",
+    "host": "Card",
+    "path": "/skills/5/entries/2",
+    "new": {
+      "trigger": "before_dice_use",
+      "operation": {
+        "plscript": "Get @C Status.Val-Base ?? 0 | Operate DieBaseAdd Val"
+      },
+      "description": "以本次技能已获得的加成提升当前骰的基础值。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_heck_plscript",
+    "host": "Dice",
+    "path": "/skills/5/dice/1/entries/1",
+    "new": {
+      "trigger": "on_clash_win",
+      "operation": {
+        "plscript": "Spend:Full @S Effect.Energy 2 | Log -> Val-Paid | Get @C Status.Val-Base ?? 0 | Set Status.Val-Base = Val + 2 -> @C If Val-Paid == 2"
+      },
+      "description": "【拼点胜利】消耗2能源以使本技能后续骰子基础值+2。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_heck_plscript",
+    "host": "Dice",
+    "path": "/skills/5/dice/3/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Operate Draw 1 | Operate DieValue -> @D | Log Val | Round-Down Val / 4 | Apply Effect.Burn + Val -> @T If Val > 0 | Operate Destroy -> @T-C If @T-C != None"
+      },
+      "description": "【命中时】抽1卡，每4最终点数施加1烧伤，摧毁对方技能。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_heck_plscript",
+    "host": "Card",
+    "path": "/skills/6/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "operation": {
+        "plscript": "Get @S Effect.Concentration | Set Status.Val-Limit = Val -> @C"
+      },
+      "description": "【使用时】决战技。本技能首骰的重复上限等于使用时的凝聚层数。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_heck_plscript",
+    "host": "Dice",
+    "path": "/skills/6/dice/1/entries/3",
+    "new": {
+      "trigger": "AFTER DAMAGE",
+      "subject": "source",
+      "when": [
+        {
+          "left": "$event.damage_amount",
+          "op": "ge",
+          "right": 1
+        }
+      ],
+      "operation": {
+        "plscript": "Get @G Status.Event -> Inst-Event | Get Inst-Event Status.DamageDie -> Inst-Source | Check Inst-Source == @O | True: | Get Inst-Event Status.DamageAmount -> Val-Damage | Spend @S Effect.Energy Val-Damage | Check-End"
+      },
+      "description": "本骰每造成1点直伤消耗1能源，包括本骰引燃造成的伤害。"
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "plan_b_heck_plscript",
+    "host": "Dice",
+    "path": "/skills/6/dice/1/entries/4",
+    "new": {
+      "trigger": "on_dice_use",
+      "operation": {
+        "plscript": "Get @D Status.IsRepeat | Get @C Status.Val-Repeats ?? 0 | Set Status.Val-Repeats = Val + 1 -> @C If Bool"
+      },
+      "description": "本骰实际作为重复骰使用时，记录本次技能首骰已重复的次数。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_heck_plscript",
+    "host": "Dice",
+    "path": "/skills/6/dice/1/entries/5",
+    "new": {
+      "trigger": "after_dice_use",
+      "operation": {
+        "plscript": "Get @S Effect.Energy | Get @C Status.Val-Repeats ?? 0 -> Val-Used | Get @C Status.Val-Limit ?? 0 -> Val-Limit | Operate RepeatDie If Val > 0 && Val-Used < Val-Limit"
+      },
+      "description": "攻击后若仍持有能源则重复使用，受使用技能时锁定的次数限制。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_heck_plscript",
+    "host": "Dice",
+    "path": "/skills/7/dice/2/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Apply Effect.Burn +1 -> @T"
+      },
+      "description": "【命中时】施加1烧伤。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_heck_plscript",
+    "host": "Dice",
+    "path": "/skills/7/dice/3/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Apply Effect.Burn +1 -> @T"
+      },
+      "description": "【命中时】施加1烧伤。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_heck_plscript",
+    "host": "Dice",
+    "path": "/skills/7/dice/4/entries/2",
+    "new": {
+      "trigger": "before_dice_use",
+      "operation": {
+        "plscript": "Get @S Effect.Concentration | Operate DieFinalAdd Val"
+      },
+      "description": "每层凝聚使本骰最终点数+1。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_heck_plscript",
+    "host": "Dice",
+    "path": "/skills/7/dice/4/entries/3",
+    "new": {
+      "trigger": "BEFORE DAMAGE",
+      "subject": "source",
+      "when": [
+        {
+          "left": "$event.damage_part",
+          "op": "eq",
+          "right": true
+        }
+      ],
+      "operation": {
+        "plscript": "Get @G Status.Event -> Inst-Event | Get Inst-Event Status.DamageDie -> Inst-Source | Check Inst-Source == @O | True: | Get @S Effect.Concentration | Operate AddDamageModifier modifiers, damage_add, Val -> @T | Check-End"
+      },
+      "description": "本骰伤害部分增加等同于当前凝聚的数值。"
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "plan_b_heck_plscript",
+    "host": "Dice",
+    "path": "/skills/7/dice/4/entries/4",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Get @S Effect.Concentration | Apply Effect.Burn + Val -> @T If Val > 0 | Spend @S Effect.Energy All"
+      },
+      "description": "【命中时】施加等于凝聚层数的烧伤，随后消耗全部能源。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_heris_plscript",
+    "host": "Character",
+    "path": "/passive_skills/1/entries/1",
+    "new": {
+      "trigger": "on_turn_start",
+      "description": "【回合开始】若自己的三张技能集满，本回合额外获得1交锋和1通用费。",
+      "operation": {
+        "plscript": "Get @S Status.SkillCards -> List-Skills | Get @S-P Status.Hand -> List-Hand | Set Val-Count = 0 | Loop [List-Skills] -> Inst-Skill | Get Inst-Skill Status.OutOfCombat | Operate Contains List-Hand, Inst-Skill | Log -> Bool-Held | Set Val-Count = Val-Count + 1 If Bool == False && Bool-Held | Loop-End | Check Val-Count >= 3 | True: | Operate TurnDuelsAdd 1 -> @S | Operate TurnCostAdd 1 -> @S-P | Check-End"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_heris_plscript",
+    "host": "Character",
+    "path": "/passive_skills/2/entries/1",
+    "new": {
+      "trigger": "on_turn_start",
+      "description": "初始交锋上限为2。【回合开始】回复1生命。",
+      "operation": {
+        "plscript": "Operate Heal 1"
+      },
+      "target": "self"
+    },
+    "envelope": [
+      "target"
+    ],
+    "script": true
+  },
+  {
+    "id": "plan_b_heris_plscript",
+    "host": "Character",
+    "path": "/passive_skills/3/entries/1",
+    "new": {
+      "trigger": "on_turn_start",
+      "description": "每回合重新累计火焰之锤的两次触发。",
+      "operation": {
+        "plscript": "Set Status.Val-Hammer = 0 -> @S"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_heris_plscript",
+    "host": "Character",
+    "path": "/passive_skills/3/entries/2",
+    "new": {
+      "trigger": "before_dice_hit",
+      "when": [
+        {
+          "left": "$event.die.type",
+          "op": "eq",
+          "right": "blunt"
+        }
+      ],
+      "description": "打击命中前记录目标是否已有烧伤。本回合已触发两次后，目标每8烧伤使这次命中的骰子伤害+1，至多+2。",
+      "operation": {
+        "plscript": "Get @T Effect.Burn -> Val-Burn | Set Status.Bool-Burning = Val-Burn > 0 -> @D | Get @S Status.Val-Hammer ?? 0 | Get @D Status.HasDamagePart | Check Val >= 2 && Bool | True: | Round-Down Val-Burn / 8 | Min 2 | Operate AddDamageModifier hit_modifiers, damage_add, Val -> @T | Check-End"
+      }
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "plan_b_heris_plscript",
+    "host": "Character",
+    "path": "/passive_skills/3/entries/3",
+    "new": {
+      "trigger": "on_dice_hit",
+      "when": [
+        {
+          "left": "$event.die.type",
+          "op": "eq",
+          "right": "blunt"
+        }
+      ],
+      "description": "【命中时】打击命中原本带有烧伤的目标时，施加1烧伤，每回合2次。",
+      "operation": {
+        "plscript": "Get @D Status.Bool-Burning ?? False | Get @S Status.Val-Hammer ?? 0 | Check Bool && Val < 2 | True: | Set Status.Val-Hammer = Val + 1 -> @S | Apply Effect.Burn +1 -> @T | Check-End"
+      }
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "plan_b_heris_plscript",
+    "host": "Character",
+    "path": "/passive_skills/5/entries/1",
+    "new": {
+      "trigger": "on_status_changed",
+      "subject": "target",
+      "when": [
+        {
+          "left": "$event.status",
+          "op": "eq",
+          "right": "Energy"
+        }
+      ],
+      "description": "每累计实际消耗8能源，获得1凝聚。余数跨回合保留。",
+      "operation": {
+        "plscript": "Get @G Status.Event -> Inst-Event | Get Inst-Event Status.ActualDelta -> Val-Delta | Check Val-Delta < 0 | True: | Get @S Status.Val-EnergyCarry ?? 0 | Val - Val-Delta -> Val-Total | Round-Down Val-Total / 8 -> Val-Earned | Set Status.Val-EnergyCarry = Val-Total - Val-Earned * 8 -> @S | Apply Effect.Concentration + Val-Earned -> @S If Val-Earned > 0 | Check-End"
+      }
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "plan_b_heris_plscript",
+    "host": "Card",
+    "path": "/skills/1/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "description": "【使用时】消耗2能源。",
+      "operation": {
+        "plscript": "Spend @S Effect.Energy 2"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_heris_plscript",
+    "host": "Card",
+    "path": "/skills/2/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "description": "【使用时】若自身能源不高于4层，则获得2能源。",
+      "operation": {
+        "plscript": "Get @S Effect.Energy | Apply Effect.Energy +2 -> @S If Val <= 4"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_heris_plscript",
+    "host": "Card",
+    "path": "/skills/2/entries/2",
+    "new": {
+      "trigger": "on_skill_use",
+      "description": "【使用时】目标每有4烧伤，自身获得1能源，至多4层。",
+      "operation": {
+        "plscript": "Set Inst-Enemy = @T | Check Inst-Enemy == None | True: | Operate SelectSkillTarget -> @C | Log -> Inst-Enemy | Check-End | Check Inst-Enemy != None | True: | Get Inst-Enemy Effect.Burn | Round-Down Val / 4 | Min 4 | Apply Effect.Energy + Val -> @S If Val > 0 | Check-End"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_heris_plscript",
+    "host": "Dice",
+    "path": "/skills/2/dice/1/entries/1",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】获得1能源，施加1烧伤。",
+      "operation": {
+        "plscript": "Apply Effect.Energy +1 -> @S | Apply Effect.Burn +1 -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_heris_plscript",
+    "host": "Dice",
+    "path": "/skills/2/dice/2/entries/1",
+    "new": {
+      "trigger": "on_dice_hit",
+      "when": [
+        {
+          "left": {
+            "field": "$event.target.statuses",
+            "key": "Burn",
+            "default": 0
+          },
+          "op": "ge",
+          "right": 8
+        }
+      ],
+      "description": "【命中时】若目标烧伤至少8层，获得2能源并抽1张牌。",
+      "operation": {
+        "plscript": "Apply Effect.Energy +2 -> @S | Operate Draw 1"
+      }
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "plan_b_heris_plscript",
+    "host": "Dice",
+    "path": "/skills/3/dice/1/entries/4",
+    "new": {
+      "trigger": "AFTER STATUS",
+      "subject": "source",
+      "when": [
+        {
+          "left": "$event.status",
+          "op": "eq",
+          "right": "Burn"
+        },
+        {
+          "left": "$event.activation_kind",
+          "op": "eq",
+          "right": "ignite"
+        },
+        {
+          "left": "$event.issuer",
+          "op": "eq",
+          "right": "$event.activation_entry"
+        }
+      ],
+      "description": "本骰引燃每实际移除1烧伤，自身获得1能源。",
+      "operation": {
+        "plscript": "Get @G Status.Event -> Inst-Event | Get Inst-Event Status.ActualDelta -> Val-Delta | Get Inst-Event Status.ActivationOwner -> Inst-Source | Apply Effect.Energy + 0 - Val-Delta -> @S If Inst-Source == @O && Val-Delta < 0"
+      }
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "plan_b_heris_plscript",
+    "host": "Dice",
+    "path": "/skills/3/dice/2/entries/3",
+    "new": {
+      "trigger": "AFTER STATUS",
+      "subject": "source",
+      "when": [
+        {
+          "left": "$event.status",
+          "op": "eq",
+          "right": "Burn"
+        },
+        {
+          "left": "$event.activation_kind",
+          "op": "eq",
+          "right": "ignite"
+        },
+        {
+          "left": "$event.issuer",
+          "op": "eq",
+          "right": "$event.activation_entry"
+        }
+      ],
+      "description": "本骰引燃每实际移除2烧伤，全体友方各获得1能源。",
+      "operation": {
+        "plscript": "Get @G Status.Event -> Inst-Event | Get Inst-Event Status.ActualDelta -> Val-Delta | Get Inst-Event Status.ActivationOwner -> Inst-Source | Round-Down 0 - Val-Delta / 2 | Apply Effect.Energy + Val -> @S-A If Inst-Source == @O && Val > 0"
+      }
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "plan_b_li_ling_plscript",
+    "host": "Character",
+    "path": "/passive_skills/1/entries/1",
+    "new": {
+      "trigger": "on_turn_start",
+      "operation": {
+        "plscript": "Get @S Status.SkillCards -> List-Skills | Get @S-P Status.Hand -> List-Hand | Set Val-Count = 0 | Loop [List-Skills] -> Inst-Skill | Get Inst-Skill Status.OutOfCombat | Operate Contains List-Hand, Inst-Skill | Log -> Bool-Held | Set Val-Count = Val-Count + 1 If Bool == False && Bool-Held | Loop-End | Check Val-Count >= 3 | True: | Operate TurnDuelsAdd 1 -> @S | Operate TurnCostAdd 1 -> @S-P | Check-End"
+      },
+      "description": "【回合开始】若自己的三张技能都在手中，本回合自身交锋数+1，己方获得1通用费。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_li_ling_plscript",
+    "host": "Character",
+    "path": "/passive_skills/2/entries/1",
+    "new": {
+      "trigger": "on_turn_start",
+      "operation": {
+        "plscript": "Operate Heal 1"
+      },
+      "target": "self",
+      "description": "初始交锋上限为2。【回合开始】回复1生命值。"
+    },
+    "envelope": [
+      "target"
+    ],
+    "script": true
+  },
+  {
+    "id": "plan_b_li_ling_plscript",
+    "host": "Character",
+    "path": "/passive_skills/3/entries/1",
+    "new": {
+      "trigger": "before_speed_roll",
+      "operation": {
+        "plscript": "Get @G Status.Event -> Inst-Event | Get Inst-Event Status.ValueRef -> Inst-Bounds | Get Inst-Event Status.PrintedMin -> Val-Min | Get @S Effect.Energy | Round-Down Val / 4 | Min 2 | Operate DieLevelAdd Val -> @D | Get @S Effect.Concentration | Operate ValueFloor Val-Min + Val -> Inst-Bounds"
+      },
+      "description": "每持有4能源，速度骰提升1级（至多2级）。每持有1凝聚，速度骰最小值+1。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_li_ling_plscript",
+    "host": "Character",
+    "path": "/passive_skills/3/entries/4",
+    "new": {
+      "trigger": "on_dice_hit",
+      "when": [
+        {
+          "left": "$event.one_sided",
+          "op": "eq",
+          "right": true
+        }
+      ],
+      "operation": {
+        "plscript": "Apply Effect.Haste +1 -> @S After Turn +1"
+      },
+      "description": "【命中时】自身骰子单方面攻击命中时，下回合获得1迅捷。"
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "plan_b_li_ling_plscript",
+    "host": "Character",
+    "path": "/passive_skills/3/entries/5",
+    "new": {
+      "trigger": "AFTER ACTIVATE_STATUS",
+      "subject": "source",
+      "when": [
+        {
+          "left": "$event.status",
+          "op": "eq",
+          "right": "Burn"
+        },
+        {
+          "left": "$event.activation_kind",
+          "op": "eq",
+          "right": "ignite"
+        },
+        {
+          "left": "$event.result",
+          "op": "eq",
+          "right": true
+        }
+      ],
+      "operation": {
+        "plscript": "Apply Effect.Bind +1 -> @T After Turn +1"
+      },
+      "description": "每次自身触发引燃，下回合对引燃目标施加1束缚。"
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "plan_b_li_ling_plscript",
+    "host": "Character",
+    "path": "/passive_skills/5/entries/1",
+    "new": {
+      "trigger": "on_status_changed",
+      "subject": "target",
+      "when": [
+        {
+          "left": "$event.status",
+          "op": "eq",
+          "right": "Energy"
+        }
+      ],
+      "operation": {
+        "plscript": "Get @G Status.Event -> Inst-Event | Get Inst-Event Status.ActualDelta -> Val-Delta | Check Val-Delta < 0 | True: | Get @S Status.Val-EnergyCarry ?? 0 | Val - Val-Delta -> Val-Total | Round-Down Val-Total / 8 -> Val-Earned | Set Status.Val-EnergyCarry = Val-Total - Val-Earned * 8 -> @S | Apply Effect.Concentration + Val-Earned -> @S If Val-Earned > 0 | Check-End"
+      },
+      "description": "每累计实际消耗8能源，获得1凝聚，余数跨回合保留。"
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "plan_b_li_ling_plscript",
+    "host": "Card",
+    "path": "/skills/1/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "operation": {
+        "plscript": "Apply Effect.Energy +4 -> @S"
+      },
+      "description": "【使用时】获得4能源。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_li_ling_plscript",
+    "host": "Card",
+    "path": "/skills/1/entries/2",
+    "new": {
+      "trigger": "before_dice_use",
+      "operation": {
+        "plscript": "Get @S Effect.Concentration | Operate DieFinalAdd Val"
+      },
+      "description": "每持有1凝聚，本技能最终点数+1。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_li_ling_plscript",
+    "host": "Dice",
+    "path": "/skills/1/dice/1/entries/1",
+    "new": {
+      "trigger": "on_clash_win",
+      "operation": {
+        "plscript": "Apply Effect.Haste +1 -> @S After Turn +1"
+      },
+      "description": "【拼点胜利】下回合获得1迅捷。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_li_ling_plscript",
+    "host": "Dice",
+    "path": "/skills/1/dice/2/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Get @S Effect.Concentration | Apply Effect.Energy + 2 + Val -> @S"
+      },
+      "description": "【命中时】获得2能源，自己每有1凝聚额外获得1能源。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_li_ling_plscript",
+    "host": "Card",
+    "path": "/skills/2/entries/3",
+    "new": {
+      "trigger": "AFTER ACTIVATE_STATUS",
+      "subject": "source",
+      "when": [
+        {
+          "left": "$event.status",
+          "op": "eq",
+          "right": "Burn"
+        },
+        {
+          "left": "$event.activation_kind",
+          "op": "eq",
+          "right": "ignite"
+        },
+        {
+          "left": "$event.result",
+          "op": "eq",
+          "right": true
+        }
+      ],
+      "operation": {
+        "plscript": "Get @O Status.Val-Ignites ?? 0 | Set Status.Val-Ignites = Val + 1 -> @O"
+      },
+      "description": "记录本技能持续期间自身触发的每次引燃。"
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "plan_b_li_ling_plscript",
+    "host": "Card",
+    "path": "/skills/2/entries/4",
+    "new": {
+      "trigger": "after_skill_use",
+      "operation": {
+        "plscript": "Get @O Status.Val-Ignites ?? 0 | Apply Effect.Energy + Val -> @S If Val > 0"
+      },
+      "description": "【使用后】每触发一次引燃，获得1能源。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_li_ling_plscript",
+    "host": "Dice",
+    "path": "/skills/2/dice/2/entries/1",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Apply Effect.Burn +3 -> @T"
+      },
+      "description": "【命中时】施加3烧伤。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_li_ling_plscript",
+    "host": "Dice",
+    "path": "/skills/2/dice/4/entries/1",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Apply Effect.Burn +3 -> @T"
+      },
+      "description": "【命中时】施加3烧伤。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_li_ling_plscript",
+    "host": "Card",
+    "path": "/skills/3/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "operation": {
+        "plscript": "Spend:Full @S Effect.Energy 8 | Log -> Val-Paid | Set Status.Bool-Boost = True -> @O If Val-Paid == 8"
+      },
+      "description": "【使用时】消耗8能源以使本技能所有骰子基础值+2。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_li_ling_plscript",
+    "host": "Card",
+    "path": "/skills/3/entries/2",
+    "new": {
+      "trigger": "before_dice_use",
+      "operation": {
+        "plscript": "Get @O Status.Bool-Boost ?? False | Operate DieBaseAdd 2 If Bool"
+      },
+      "description": "付足能源后每颗骰子基础值+2。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_li_ling_plscript",
+    "host": "Dice",
+    "path": "/skills/3/dice/1/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Apply Effect.Haste +2 -> @S After Turn +1"
+      },
+      "description": "【命中时】下回合获得2迅捷。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_annolin_plscript",
+    "host": "Character",
+    "path": "/passive_skills/1/entries/1",
+    "new": {
+      "trigger": "on_turn_start",
+      "operation": {
+        "plscript": "Operate Draw 1 | Operate Heal 2"
+      },
+      "description": "初始交锋上限为3。【回合开始】额外抽1张手牌并回复2生命值。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_annolin_plscript",
+    "host": "Character",
+    "path": "/passive_skills/2/entries/1",
+    "new": {
+      "trigger": "on_turn_start",
+      "operation": {
+        "plscript": "Get @S Status.SkillCards -> List-Skills | Get @S-P Status.Hand -> List-Hand | Set Val-Count = 0 | Loop [List-Skills] -> Inst-Skill | Get Inst-Skill Status.OutOfCombat | Operate Contains List-Hand, Inst-Skill | Log -> Bool-Held | Set Val-Count = Val-Count + 1 If Bool == False && Bool-Held | Loop-End | Check Val-Count >= 5 | True: | Operate TurnDuelsAdd 1 -> @S | Operate TurnCostAdd 1 -> @S-P | Check-End"
+      },
+      "description": "【回合开始】在A级条目的额外抽牌后，若自己的5张技能均在手中，本回合自身交锋数+1，己方获得1通用费。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_annolin_plscript",
+    "host": "Character",
+    "path": "/passive_skills/3/entries/1",
+    "new": {
+      "trigger": "BEFORE RESOLVE_DIE_LEVEL",
+      "when": [
+        {
+          "left": {
+            "field": "$self.statuses",
+            "key": "Vortex",
+            "default": 0
+          },
+          "op": "ge",
+          "right": 1
+        }
+      ],
+      "operation": {
+        "plscript": "Get @G Status.Event -> Inst-Event | Get Inst-Event Status.ValueRef -> Inst-Bounds | Get @D Status.PrintedLevel | Operate ValueFloor Val -> Inst-Bounds | Operate ValueCeiling Val -> Inst-Bounds"
+      },
+      "protection": true,
+      "description": "自身带有涡流时，无视骰子等级增减效果。"
+    },
+    "envelope": [
+      "protection",
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "plan_b_annolin_plscript",
+    "host": "Character",
+    "path": "/passive_skills/3/entries/2",
+    "new": {
+      "trigger": "on_turn_start",
+      "operation": {
+        "plscript": "Get @G Status.TurnNumber | Apply Effect.Vortex +4 -> @S If Val == 1"
+      },
+      "description": "首个回合开始时获得4层涡流。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_annolin_plscript",
+    "host": "Character",
+    "path": "/passive_skills/4/entries/1",
+    "new": {
+      "trigger": "on_clash_lose",
+      "when": [
+        {
+          "left": "$event.die.type",
+          "op": "eq",
+          "right": "evade"
+        }
+      ],
+      "turn_limit": {
+        "key": "drifting_evade",
+        "count": 2
+      },
+      "operation": {
+        "plscript": "Operate Heal 1 | Apply Effect.Vortex +1 -> @S"
+      },
+      "description": "【拼点失败】自身闪避骰拼点失败、打平或跳过拼点时，回复1生命值并获得1层涡流，每回合合计至多2次。"
+    },
+    "envelope": [
+      "turn_limit",
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "plan_b_annolin_plscript",
+    "host": "Character",
+    "path": "/passive_skills/4/entries/2",
+    "new": {
+      "trigger": "on_clash_draw",
+      "when": [
+        {
+          "left": "$event.die.type",
+          "op": "eq",
+          "right": "evade"
+        }
+      ],
+      "turn_limit": {
+        "key": "drifting_evade",
+        "count": 2
+      },
+      "operation": {
+        "plscript": "Operate Heal 1 | Apply Effect.Vortex +1 -> @S"
+      },
+      "description": "自身闪避骰拼点打平时同样触发翠流漂泊。"
+    },
+    "envelope": [
+      "turn_limit",
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "plan_b_annolin_plscript",
+    "host": "Character",
+    "path": "/passive_skills/4/entries/3",
+    "new": {
+      "trigger": "on_clash_skip",
+      "when": [
+        {
+          "left": "$event.die.type",
+          "op": "eq",
+          "right": "evade"
+        }
+      ],
+      "turn_limit": {
+        "key": "drifting_evade",
+        "count": 2
+      },
+      "operation": {
+        "plscript": "Operate Heal 1 | Apply Effect.Vortex +1 -> @S"
+      },
+      "description": "自身闪避骰跳过拼点时同样触发翠流漂泊。"
+    },
+    "envelope": [
+      "turn_limit",
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "plan_b_annolin_plscript",
+    "host": "Card",
+    "path": "/skills/1/entries/1",
+    "new": {
+      "trigger": "after_skill_use",
+      "operation": {
+        "plscript": "Get @C Status.Bool-Return ?? False | Operate MoveCard hand -> @C If Bool"
+      },
+      "description": "【使用后】若首骰命中，本技能使用结束后回到手中。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_annolin_plscript",
+    "host": "Dice",
+    "path": "/skills/1/dice/1/entries/2",
+    "new": {
+      "trigger": "AFTER RESOLVE_HIT",
+      "when": [
+        {
+          "left": "$event.result",
+          "op": "eq",
+          "right": true
+        }
+      ],
+      "operation": {
+        "plscript": "Set Status.Bool-Return = True -> @C"
+      },
+      "description": "【命中时】使本技能在使用结束后回手。"
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "plan_b_annolin_plscript",
+    "host": "Dice",
+    "path": "/skills/1/dice/2/entries/1",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Apply Effect.Vortex +1 -> @S"
+      },
+      "description": "【命中时】获得1层涡流。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_annolin_plscript",
+    "host": "Dice",
+    "path": "/skills/1/dice/3/entries/1",
+    "new": {
+      "trigger": "on_clash_win",
+      "operation": {
+        "plscript": "Operate Heal 1"
+      },
+      "description": "【拼点胜利】回复1生命值。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_annolin_plscript",
+    "host": "Dice",
+    "path": "/skills/1/dice/4/entries/1",
+    "new": {
+      "trigger": "before_dice_pair",
+      "operation": {
+        "plscript": "Get @G Status.ActiveDuelspace | Operate SlotAtOffset 1 -> Inst | Log -> Inst-Next | Set Inst-Target = None | Check Inst-Next != None | True: | Get @S-P Status.Opponent | Get Inst Status.Side | Operate RemainingCards Val -> Inst-Next | Log -> List-Cards | Loop [List-Cards] -> Inst-Card | Check Inst-Target == None | True: | Get Inst-Card Status.Character -> Inst-Actor | Get Inst-Actor Status.IsAlive -> Bool-Alive | Get Inst-Card Status.Destroyed | Get Inst-Card Status.State | Set Inst-Target = Inst-Actor If Bool-Alive && Bool == False && Inst != \"NEGATED\" | Check-End | Loop-End | Check-End | Operate RouteDieAttack Inst-Target -> @D"
+      },
+      "description": "对下一交锋目标进行单方面攻击。下一交锋没有目标时跳过此骰。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_annolin_plscript",
+    "host": "Dice",
+    "path": "/skills/1/dice/4/entries/3",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Apply Effect.DieLevelDown +1 -> @T"
+      },
+      "description": "【命中时】施加1层骰子等级降低。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_annolin_plscript",
+    "host": "Card",
+    "path": "/skills/2/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "operation": {
+        "plscript": "Set Inst-Enemy = @T | Check Inst-Enemy == None | True: | Operate SelectSkillTarget -> @C | Log -> Inst-Enemy | Check-End | Check Inst-Enemy != None | True: | Get Inst-Enemy Effect.Vortex | Set Status.Inst-Marked = Inst-Enemy -> @C If Val >= 1 | Check-End"
+      },
+      "description": "【使用时】若目标带有涡流，本技能骰子伤害+1，并在技能使用后消耗该目标1层涡流。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_annolin_plscript",
+    "host": "Card",
+    "path": "/skills/2/entries/2",
+    "new": {
+      "trigger": "before_dice_hit",
+      "operation": {
+        "plscript": "Get @C Status.Inst-Marked | Operate AddDamageModifier hit_modifiers, damage_add, 1 -> @T If Inst != None"
+      },
+      "description": "使用时目标带有涡流，则本技能骰子伤害+1。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_annolin_plscript",
+    "host": "Card",
+    "path": "/skills/2/entries/3",
+    "new": {
+      "trigger": "after_skill_use",
+      "operation": {
+        "plscript": "Get @C Status.Inst-Marked | Spend Inst Effect.Vortex 1 If Inst != None"
+      },
+      "description": "【使用后】结算已标记目标的涡流消耗。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_annolin_plscript",
+    "host": "Dice",
+    "path": "/skills/2/dice/1/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Operate LoseHP 1"
+      },
+      "description": "【命中时】自身失去1生命值。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_annolin_plscript",
+    "host": "Dice",
+    "path": "/skills/2/dice/2/entries/1",
+    "new": {
+      "trigger": "on_clash_win",
+      "operation": {
+        "plscript": "Apply Effect.Vortex +1 -> @S | Operate Shield normal, 1"
+      },
+      "description": "【拼点胜利】获得1层涡流与1点护盾。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_annolin_plscript",
+    "host": "Dice",
+    "path": "/skills/2/dice/3/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Apply Effect.Vortex +1 -> @S"
+      },
+      "description": "【命中时】获得1层涡流。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_annolin_plscript",
+    "host": "Card",
+    "path": "/skills/3/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "operation": {
+        "plscript": "Set Status.Bool-Gain = True -> @C"
+      },
+      "description": "【使用时】本交锋内自身受到伤害时获得1层涡流。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_annolin_plscript",
+    "host": "Card",
+    "path": "/skills/3/entries/2",
+    "new": {
+      "trigger": "AFTER DAMAGE",
+      "scope": "duel",
+      "subject": "target",
+      "when": [
+        {
+          "left": "$event.result",
+          "op": "ge",
+          "right": 1
+        }
+      ],
+      "operation": {
+        "plscript": "Get @O Status.Bool-Gain ?? False | Apply Effect.Vortex +1 -> @S If Bool"
+      },
+      "description": "本技能发动后，每次在本交锋受到伤害时获得1层涡流。"
+    },
+    "envelope": [
+      "scope",
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "plan_b_annolin_plscript",
+    "host": "Dice",
+    "path": "/skills/3/dice/1/entries/1",
+    "new": {
+      "trigger": "on_clash_win",
+      "operation": {
+        "plscript": "Operate Heal 1"
+      },
+      "description": "【拼点胜利】回复1生命值。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_annolin_plscript",
+    "host": "Dice",
+    "path": "/skills/3/dice/2/entries/1",
+    "new": {
+      "trigger": "on_clash_win",
+      "operation": {
+        "plscript": "Operate Heal 1"
+      },
+      "description": "【拼点胜利】回复1生命值。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_annolin_plscript",
+    "host": "Dice",
+    "path": "/skills/3/dice/3/entries/2",
+    "new": {
+      "trigger": "before_dice_hit",
+      "when": [
+        {
+          "left": {
+            "field": "$self.statuses",
+            "key": "Vortex",
+            "default": 0
+          },
+          "op": "ge",
+          "right": 3
+        }
+      ],
+      "operation": {
+        "plscript": "Operate AddDamageModifier hit_modifiers, damage_add, 1 -> @T"
+      },
+      "description": "自身涡流≥3时，伤害+1。"
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "plan_b_annolin_plscript",
+    "host": "Dice",
+    "path": "/skills/3/dice/4/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Apply Effect.Vortex +1 -> @T"
+      },
+      "description": "【命中时】对目标施加1层涡流。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_annolin_plscript",
+    "host": "Card",
+    "path": "/skills/4/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "operation": {
+        "plscript": "Spend @S Effect.Vortex 2"
+      },
+      "description": "【使用时】消耗2层涡流。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_annolin_plscript",
+    "host": "Card",
+    "path": "/skills/4/entries/2",
+    "new": {
+      "trigger": "before_dice_use",
+      "operation": {
+        "plscript": "Get @C Status.Val-Next ?? 0 | Check Val > 0 | True: | Operate DieFinalAdd Val | Set Status.Val-Next = 0 -> @C | Check-End"
+      },
+      "description": "结算并清除首骰给予的最终点数加成。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_annolin_plscript",
+    "host": "Dice",
+    "path": "/skills/4/dice/1/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Operate LoseHP 4 | Set Status.Val-Next = 15 -> @C"
+      },
+      "description": "【命中时】自身失去4生命值，以使下骰最终点数+15。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_annolin_plscript",
+    "host": "Card",
+    "path": "/skills/5/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "operation": {
+        "plscript": "Spend @S Effect.Vortex All | Log -> Val-Spent | Set Val-Spent = Val-Spent ?? 0 | Check Val-Spent > 0 | True: | Apply Effect.Strength + Val-Spent -> @S | Apply Effect.Strength + Val-Spent -> @S After Turn +1 | Check-End"
+      },
+      "description": "【使用时】消耗全部涡流，并在本回合与下回合获得等于实际消耗量的强壮。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_annolin_plscript",
+    "host": "Card",
+    "path": "/skills/5/entries/2",
+    "new": {
+      "trigger": "on_skill_use",
+      "operation": {
+        "plscript": "Apply Effect.DieLevelImmunity +1 -> @S"
+      },
+      "description": "【使用时】本回合自身无视骰子等级增减效果。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_annolin_plscript",
+    "host": "Dice",
+    "path": "/skills/5/dice/1/entries/1",
+    "new": {
+      "trigger": "on_clash_win",
+      "operation": {
+        "plscript": "Operate Heal 1"
+      },
+      "description": "【拼点胜利】回复1生命值。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_annolin_plscript",
+    "host": "Dice",
+    "path": "/skills/5/dice/2/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Apply Effect.Vortex +1 -> @S After Turn +1"
+      },
+      "description": "【命中时】在下回合获得1层涡流。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_annolin_plscript",
+    "host": "Dice",
+    "path": "/skills/5/dice/3/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Apply Effect.Vortex +1 -> @S After Turn +1"
+      },
+      "description": "【命中时】在下回合获得1层涡流。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Character",
+    "path": "/passive_skills/1/entries/1",
+    "new": {
+      "trigger": "on_turn_start",
+      "description": "回合开始时，额外抽 1 卡；若未处于拔芯，获得 3 护盾与 1 偏转力场。",
+      "operation": {
+        "plscript": "Operate Draw 1 -> @S-P | Get @S Effect.CoreExtraction | Check Val == 0 | True: | Operate Shield normal, 3 -> @S | Apply Effect.DeflectionField +1 -> @S | Check-End"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Dice",
+    "path": "/skills/1/dice/1/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】施加 3 烧伤与 1 爆燃，触发失衡爆发。",
+      "operation": {
+        "plscript": "Apply Effect.Burn +3 -> @T | Apply Effect.Deflagration +1 -> @T | Operate Stagger -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Card",
+    "path": "/skills/2/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "description": "【使用时】抽 1 卡。",
+      "operation": {
+        "plscript": "Operate Draw 1 -> @S-P"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Dice",
+    "path": "/skills/2/dice/1/entries/1",
+    "new": {
+      "trigger": "on_clash_win",
+      "description": "【拼点胜利】获得 1 偏转力场，对目标施加 2 失衡。",
+      "operation": {
+        "plscript": "Apply Effect.DeflectionField +1 -> @S | Apply Effect.Stagger +2 -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Dice",
+    "path": "/skills/2/dice/2/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】施加 2 烧伤与 1 爆燃。",
+      "operation": {
+        "plscript": "Apply Effect.Burn +2 -> @T | Apply Effect.Deflagration +1 -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Card",
+    "path": "/skills/2/forms/拔芯/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "description": "【使用时】抽 1 卡。",
+      "operation": {
+        "plscript": "Operate Draw 1 -> @S-P"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Dice",
+    "path": "/skills/2/forms/拔芯/dice/1/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】施加 3 烧伤。",
+      "operation": {
+        "plscript": "Apply Effect.Burn +3 -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Dice",
+    "path": "/skills/2/forms/拔芯/dice/2/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】触发失衡爆发。",
+      "operation": {
+        "plscript": "Operate Stagger -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Card",
+    "path": "/skills/3/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "description": "【使用时】获得 3 护盾与 1 偏转力场。",
+      "operation": {
+        "plscript": "Operate Shield normal, 3 -> @S | Apply Effect.DeflectionField +1 -> @S"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Dice",
+    "path": "/skills/3/dice/1/entries/1",
+    "new": {
+      "trigger": "on_clash_win",
+      "description": "【拼点胜利】施加 3 失衡。",
+      "operation": {
+        "plscript": "Apply Effect.Stagger +3 -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Dice",
+    "path": "/skills/3/dice/1/entries/2",
+    "new": {
+      "trigger": "on_clash_skip",
+      "description": "【跳过拼点】使生命值最低的友方角色获得 2 强化护盾。",
+      "operation": {
+        "plscript": "Set List = @S-A | Set Inst-Lowest = None | Set Val-Lowest = 0 | Loop [List] -> Inst-Ally | Get Inst-Ally Status.HP | Check Inst-Lowest == None || Val < Val-Lowest | True: | Set Inst-Lowest = Inst-Ally | Set Val-Lowest = Val | Check-End | Loop-End | Operate Shield reinforced, 2 -> Inst-Lowest If Inst-Lowest != None"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Dice",
+    "path": "/skills/3/dice/2/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】施加 2 失衡。",
+      "operation": {
+        "plscript": "Apply Effect.Stagger +2 -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Card",
+    "path": "/skills/3/forms/拔芯/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "description": "【使用时】目标每有 4 烧伤，最终点数+1（至多+2）。",
+      "when": [
+        {
+          "left": "$event.target",
+          "op": "ne",
+          "right": null
+        }
+      ],
+      "operation": {
+        "plscript": "Get @T Effect.Burn | / 4 | Round-Down | Min 2 | Operate SkillFinalAdd Val -> @C"
+      }
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Dice",
+    "path": "/skills/3/forms/拔芯/dice/1/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】施加 3 烧伤。",
+      "operation": {
+        "plscript": "Apply Effect.Burn +3 -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Dice",
+    "path": "/skills/3/forms/拔芯/dice/2/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】施加 2 烧伤与 1 爆燃。",
+      "operation": {
+        "plscript": "Apply Effect.Burn +2 -> @T | Apply Effect.Deflagration +1 -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Card",
+    "path": "/skills/4/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "description": "【使用时】获得 2 护盾。",
+      "operation": {
+        "plscript": "Operate Shield normal, 2 -> @S"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Dice",
+    "path": "/skills/4/dice/2/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】施加 3 失衡，触发失衡爆发。",
+      "operation": {
+        "plscript": "Apply Effect.Stagger +3 -> @T | Operate Stagger -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Dice",
+    "path": "/skills/4/forms/拔芯/dice/1/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】施加 3 烧伤与 2 失衡。",
+      "operation": {
+        "plscript": "Apply Effect.Burn +3 -> @T | Apply Effect.Stagger +2 -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Dice",
+    "path": "/skills/4/forms/拔芯/dice/2/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】施加 1 爆燃并触发失衡爆发。",
+      "operation": {
+        "plscript": "Apply Effect.Deflagration +1 -> @T | Operate Stagger -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Card",
+    "path": "/skills/5/entries/1",
+    "new": {
+      "trigger": "on_skill_replaced",
+      "description": "本技能可在任意时刻替换一张友方技能，此时额外抽 1 卡。",
+      "operation": {
+        "plscript": "Operate Draw 1 -> @S-P If @C === @O"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Dice",
+    "path": "/skills/5/dice/1/entries/1",
+    "new": {
+      "trigger": "on_clash_win",
+      "description": "【拼点胜利】施加 3 失衡并触发失衡爆发。",
+      "operation": {
+        "plscript": "Apply Effect.Stagger +3 -> @T | Operate Stagger -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Dice",
+    "path": "/skills/5/dice/2/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】施加 2 烧伤与 1 爆燃。",
+      "operation": {
+        "plscript": "Apply Effect.Burn +2 -> @T | Apply Effect.Deflagration +1 -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Card",
+    "path": "/skills/6/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "description": "【使用时】若未处于拔芯，进入拔芯（本次技能不触发拔芯的生命流失与过热增加）。",
+      "operation": {
+        "plscript": "Get @S Effect.CoreExtraction | Apply Effect.CoreExtraction +1 -> @S If Val == 0"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Dice",
+    "path": "/skills/6/dice/1/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】施加 4 失衡与剑壳镇压，触发失衡爆发。",
+      "operation": {
+        "plscript": "Apply Effect.Stagger +4 -> @T | Apply Effect.ScabbardSuppression +1 -> @T | Operate Stagger -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Dice",
+    "path": "/skills/6/dice/2/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】施加 3 烧伤与 1 爆燃。",
+      "operation": {
+        "plscript": "Apply Effect.Burn +3 -> @T | Apply Effect.Deflagration +1 -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Card",
+    "path": "/skills/6/forms/归城/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "description": "【使用时】移除场上的剑壳镇压，对原持有者造成 2 点穿甲伤害并触发失衡爆发。",
+      "operation": {
+        "plscript": "Set List = @G-A | Set Inst-Holder = None | Loop [List] -> Inst-Actor | Get Inst-Actor Effect.ScabbardSuppression | Set Inst-Holder = Inst-Actor If Inst-Holder == None && Val > 0 | Loop-End | Check Inst-Holder != None | True: | Apply Effect.ScabbardSuppression -1 -> Inst-Holder | Operate Damage 2, pierce, none -> Inst-Holder | Operate Stagger -> Inst-Holder | Check-End"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Dice",
+    "path": "/skills/6/forms/归城/dice/1/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】施加 3 烧伤；目标带有致命失衡时额外施加 2 爆燃。",
+      "operation": {
+        "plscript": "Apply Effect.Burn +3 -> @T | Get @T Effect.FatalStagger | Apply Effect.Deflagration +2 -> @T If Val > 0"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Card",
+    "path": "/skills/7/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "description": "【使用时】获得 3 强化护盾。",
+      "operation": {
+        "plscript": "Operate Shield reinforced, 3 -> @S"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Dice",
+    "path": "/skills/7/dice/2/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】触发失衡爆发；若目标因此获得致命失衡，下回合对其施加 1 限制。",
+      "operation": {
+        "plscript": "Operate Stagger -> @T | Log -> Bool-Burst | Check Bool-Burst == True | True: | Apply Effect.Restriction +1 -> @T After Turn +1 | Check-End"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Card",
+    "path": "/skills/7/forms/拔芯/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "description": "【使用时】对目标施加 1 爆燃。",
+      "when": [
+        {
+          "left": "$event.target",
+          "op": "ne",
+          "right": null
+        }
+      ],
+      "operation": {
+        "plscript": "Apply Effect.Deflagration +1 -> @T"
+      }
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Dice",
+    "path": "/skills/7/forms/拔芯/dice/1/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】施加 3 烧伤与 2 失衡。",
+      "operation": {
+        "plscript": "Apply Effect.Burn +3 -> @T | Apply Effect.Stagger +2 -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Dice",
+    "path": "/skills/7/forms/拔芯/dice/2/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】施加 3 烧伤并触发失衡爆发。",
+      "operation": {
+        "plscript": "Apply Effect.Burn +3 -> @T | Operate Stagger -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Dice",
+    "path": "/skills/7/forms/拔芯/dice/3/entries/2",
+    "new": {
+      "trigger": "BEFORE DAMAGE",
+      "subject": "source",
+      "hidden": true,
+      "when": [
+        {
+          "left": {
+            "field": "$event.target.statuses",
+            "key": "FatalStagger",
+            "default": 0
+          },
+          "op": "gt",
+          "right": 0
+        }
+      ],
+      "description": "目标带有致命失衡时，本骰伤害+1。",
+      "operation": {
+        "plscript": "Get @G Status.Event | Get Inst Status.DamageDie -> Inst-Hit | Operate AddDamageModifier modifiers, damage_add, 1, pierce -> @T If Inst-Hit === @O"
+      }
+    },
+    "envelope": [
+      "hidden",
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Dice",
+    "path": "/skills/7/forms/拔芯/dice/3/entries/3",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】触发失衡爆发；若目标带有致命失衡，本骰伤害+1。",
+      "operation": {
+        "plscript": "Operate Stagger -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Card",
+    "path": "/skills/8/entries/2",
+    "new": {
+      "trigger": "on_skill_use",
+      "description": "【使用时】若场上有剑壳镇压，先将其移除；本技能不触发拔芯的生命流失。",
+      "operation": {
+        "plscript": "Set List = @G-A | Loop [List] -> Inst-Actor | Get Inst-Actor Effect.ScabbardSuppression | Apply Effect.ScabbardSuppression -1 -> Inst-Actor If Val > 0 | Loop-End"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Dice",
+    "path": "/skills/8/dice/2/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】施加 3 烧伤与 1 爆燃。",
+      "operation": {
+        "plscript": "Apply Effect.Burn +3 -> @T | Apply Effect.Deflagration +1 -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_he_lian_plscript",
+    "host": "Dice",
+    "path": "/skills/8/dice/2/entries/3",
+    "new": {
+      "trigger": "after_dice_use",
+      "description": "【使用后】重复使用 1 次。",
+      "operation": {
+        "plscript": "Get @D Status.IsRepeat | Operate RepeatDie -> @D If Bool == False"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_lan_plscript",
+    "host": "Character",
+    "path": "/passive_skills/1/entries/1",
+    "new": {
+      "trigger": "on_turn_start",
+      "description": "回合开始时，自身获得 2 护盾，并使另一名生命值最低的存活友方角色获得 2 护盾（若无其他存活友方角色，改为自身获得 1 偏转力场）。",
+      "operation": {
+        "plscript": "Operate Shield normal, 2 -> @S | Set List = @S-A | Set Inst-Lowest = None | Set Val-Lowest = 0 | Loop [List] -> Inst-Ally | Check Inst-Ally != @S | True: | Get Inst-Ally Status.HP | Check Inst-Lowest == None || Val < Val-Lowest | True: | Set Inst-Lowest = Inst-Ally | Set Val-Lowest = Val | Check-End | Check-End | Loop-End | Check Inst-Lowest != None | True: | Operate Shield normal, 2 -> Inst-Lowest | False: | Apply Effect.DeflectionField +1 -> @S | Check-End"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_lan_plscript",
+    "host": "Character",
+    "path": "/passive_skills/1/entries/2",
+    "new": {
+      "trigger": "AFTER APPLY_DAMAGE",
+      "subject": "any",
+      "when": [
+        {
+          "left": "$event.target.is_alive",
+          "op": "eq",
+          "right": true
+        },
+        {
+          "left": "$event.target.player",
+          "op": "eq",
+          "right": "$self.player"
+        },
+        {
+          "left": "$event.shield_lost",
+          "op": "gt",
+          "right": 0
+        },
+        {
+          "left": "$event.damage_source",
+          "op": "ne",
+          "right": null
+        },
+        {
+          "left": "$event.damage_source.player",
+          "op": "ne",
+          "right": "$self.player"
+        },
+        {
+          "left": "$event.damage_source.is_alive",
+          "op": "eq",
+          "right": true
+        },
+        {
+          "left": {
+            "field": "$self.turn_state",
+            "key": "plscript//Val-FurnaceHits",
+            "default": 0
+          },
+          "op": "lt",
+          "right": 3
+        }
+      ],
+      "description": "友方角色的护盾抵挡伤害或因磨损失去层数时，对伤害来源施加 2 烧伤，自身获得 1 炉温（每回合至多触发 3 次）。炉温每达到 3 层，消耗 3 层并对该伤害来源施加 1 爆燃。",
+      "operation": {
+        "plscript": "Get @S Status.TurnState -> Inst-Turn | Get Inst-Turn Status.Val-FurnaceHits ?? 0 | Set Status.Val-FurnaceHits = Val + 1 -> Inst-Turn | Get @G Status.Event | Get Inst Status.DamageSource -> Inst-Source | Apply Effect.Burn +2 -> Inst-Source | Apply Effect.FurnaceHeat +1 -> @S | Get @S Effect.FurnaceHeat | Check Val >= 3 | True: | Spend:Full @S Effect.FurnaceHeat 3 | Log -> Val-Paid | Apply Effect.Deflagration +1 -> Inst-Source If Val-Paid == 3 | Check-End"
+      }
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_lan_plscript",
+    "host": "Character",
+    "path": "/passive_skills/2/entries/3",
+    "new": {
+      "trigger": "AFTER SPEND_STATUS",
+      "subject": "target",
+      "when": [
+        {
+          "left": "$event.status",
+          "op": "eq",
+          "right": "FurnaceHeat"
+        },
+        {
+          "left": "$event.previous_stacks",
+          "op": "gt",
+          "right": "$event.current_stacks"
+        }
+      ],
+      "description": "本局首次消耗炉温时将战斗外的 -合炉·焦土锻葬- 置入手牌且本局首次使用费用-1；此后每累计消耗 6 层炉温再次置入手牌。",
+      "operation": {
+        "plscript": "Get @G Status.Event | Get Inst Status.PreviousStacks -> Val-Old | Get Inst Status.CurrentStacks -> Val-New | Get @S Status.Bool-Forged ?? False | Check Bool == False | True: | Set Status.Bool-Forged = True -> @S | Set Status.Bool-FurnaceDiscount = True -> @S | Get @S-P Status.OutOfCombat | Set Inst-Ult = None | Loop [List] -> Inst-Card | Get Inst-Card Status.ID | Set Inst-Ult = Inst-Card If Inst-Ult == None && Inst == \"cang_feng_ji_lan_furnace_burial\" | Loop-End | Check Inst-Ult != None | True: | Operate MoveCard hand -> Inst-Ult | Check-End | False: | Get @S Status.Bool-Reforge ?? False | Check Bool | True: | Get @S Status.Val-HeatSpent ?? 0 | Set Val-Total = Val + Val-Old - Val-New | Set Status.Val-HeatSpent = Val-Total -> @S | Check Val-Total >= 6 | True: | Get @S-P Status.OutOfCombat | Set Inst-Ult = None | Loop [List] -> Inst-Card | Get Inst-Card Status.ID | Set Inst-Ult = Inst-Card If Inst-Ult == None && Inst == \"cang_feng_ji_lan_furnace_burial\" | Loop-End | Check Inst-Ult != None | True: | Set Status.Val-HeatSpent = Val-Total - 6 -> @S | Set Status.Bool-Reforge = False -> @S | Operate MoveCard hand -> Inst-Ult | Check-End | Check-End | Check-End | Check-End"
+      }
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_lan_plscript",
+    "host": "Dice",
+    "path": "/skills/1/dice/1/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】施加 3 失衡。",
+      "operation": {
+        "plscript": "Apply Effect.Stagger +3 -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_lan_plscript",
+    "host": "Card",
+    "path": "/skills/2/entries/2",
+    "new": {
+      "trigger": "BEFORE PAY_COST",
+      "subject": "source",
+      "hidden": true,
+      "when": [
+        {
+          "left": {
+            "field": "$self.rule_state",
+            "key": "plscript//Bool-FurnaceDiscount",
+            "default": false
+          },
+          "op": "eq",
+          "right": true
+        }
+      ],
+      "description": "本局首次使用时费用−1。",
+      "operation": {
+        "op": "program",
+        "code": [
+          "$event.card",
+          "$owner",
+          "IS",
+          [
+            1,
+            "SUB",
+            0,
+            "MAX"
+          ],
+          "WHEN"
+        ]
+      }
+    },
+    "envelope": [],
+    "script": false
+  },
+  {
+    "id": "cang_feng_ji_lan_plscript",
+    "host": "Card",
+    "path": "/skills/2/entries/3",
+    "new": {
+      "trigger": "AFTER PAY_COST",
+      "subject": "source",
+      "hidden": true,
+      "when": [
+        {
+          "left": "$event.paid",
+          "op": "eq",
+          "right": true
+        },
+        {
+          "left": {
+            "field": "$self.rule_state",
+            "key": "plscript//Bool-FurnaceDiscount",
+            "default": false
+          },
+          "op": "eq",
+          "right": true
+        }
+      ],
+      "description": "消耗本局首次使用减费资格。",
+      "operation": {
+        "plscript": "Set Status.Bool-FurnaceDiscount = False -> @S If @C === @O"
+      }
+    },
+    "envelope": [
+      "hidden",
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_lan_plscript",
+    "host": "Card",
+    "path": "/skills/2/entries/4",
+    "new": {
+      "trigger": "on_skill_use",
+      "description": "【使用时】获得 4 强化护盾；施加 4 烧伤与 2 爆燃。",
+      "when": [
+        {
+          "left": "$event.target",
+          "op": "ne",
+          "right": null
+        }
+      ],
+      "operation": {
+        "plscript": "Operate Shield reinforced, 4 -> @S | Apply Effect.Burn +4 -> @T | Apply Effect.Deflagration +2 -> @T"
+      }
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_lan_plscript",
+    "host": "Card",
+    "path": "/skills/2/entries/5",
+    "new": {
+      "trigger": "on_skill_use",
+      "hidden": true,
+      "when": [
+        {
+          "left": "$event.target",
+          "op": "eq",
+          "right": null
+        }
+      ],
+      "description": "【使用时】获得 4 强化护盾。",
+      "operation": {
+        "plscript": "Operate Shield reinforced, 4 -> @S"
+      }
+    },
+    "envelope": [
+      "hidden",
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_lan_plscript",
+    "host": "Card",
+    "path": "/skills/2/entries/6",
+    "new": {
+      "trigger": "after_skill_use",
+      "description": "【使用后】移出战斗（此后每累计消耗 6 层炉温，再次置入手牌）。",
+      "operation": {
+        "plscript": "Set Status.Val-HeatSpent = 0 -> @S | Set Status.Bool-Reforge = True -> @S | Operate MoveCard out_of_combat -> @C"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_lan_plscript",
+    "host": "Dice",
+    "path": "/skills/2/dice/1/entries/1",
+    "new": {
+      "trigger": "on_clash_win",
+      "description": "【拼点胜利】施加 4 失衡并触发失衡爆发。",
+      "operation": {
+        "plscript": "Apply Effect.Stagger +4 -> @T | Operate Stagger -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_lan_plscript",
+    "host": "Dice",
+    "path": "/skills/2/dice/1/entries/2",
+    "new": {
+      "trigger": "on_clash_skip",
+      "description": "【跳过拼点】对目标施加 4 失衡。",
+      "when": [
+        {
+          "left": "$event.target",
+          "op": "ne",
+          "right": null
+        }
+      ],
+      "operation": {
+        "plscript": "Apply Effect.Stagger +4 -> @T"
+      }
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_lan_plscript",
+    "host": "Dice",
+    "path": "/skills/2/dice/2/entries/1",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "2 穿甲；消耗全体友方全部护盾与强化护盾以增伤（每 3 点+1，至多+4）。",
+      "damage_part": {
+        "amount": 2,
+        "grade": "pierce"
+      },
+      "operation": {
+        "plscript": "Set Val-Spent = 0 | Set List = @S-A | Loop [List] -> Inst-Ally | Get Inst-Ally Status.Shield -> Val-Normal | Get Inst-Ally Status.ReinforcedShield -> Val-Reinforced | Operate Shield normal, 0 - Val-Normal -> Inst-Ally If Val-Normal > 0 | Operate Shield reinforced, 0 - Val-Reinforced -> Inst-Ally If Val-Reinforced > 0 | Set Val-Spent = Val-Spent + Val-Normal + Val-Reinforced | Loop-End | Round-Down Val-Spent / 3 | Min 4 | Get @D Status.Type | Operate Damage 2 + Val, pierce, Inst -> @T",
+        "damage_part": true
+      }
+    },
+    "envelope": [
+      "damage_part"
+    ],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_lan_plscript",
+    "host": "Dice",
+    "path": "/skills/2/dice/2/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】触发失衡爆发。",
+      "operation": {
+        "plscript": "Operate Stagger -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_lan_plscript",
+    "host": "Card",
+    "path": "/skills/3/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "description": "【使用时】抽 1 卡；自身与另一名生命值最低的存活友方角色各获得 2 护盾（若无其他存活友方角色，改为自身获得 4 护盾）。",
+      "operation": {
+        "plscript": "Operate Draw 1 -> @S-P | Set List = @S-A | Operate Size List | Log | Check Val > 1 | True: | Operate Shield normal, 2 -> @S | Set Inst-Lowest = None | Set Val-Lowest = 0 | Loop [List] -> Inst-Ally | Check Inst-Ally != @S | True: | Get Inst-Ally Status.HP | Check Inst-Lowest == None || Val < Val-Lowest | True: | Set Inst-Lowest = Inst-Ally | Set Val-Lowest = Val | Check-End | Check-End | Loop-End | Operate Shield normal, 2 -> Inst-Lowest | False: | Operate Shield normal, 4 -> @S | Check-End"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_lan_plscript",
+    "host": "Dice",
+    "path": "/skills/3/dice/1/entries/1",
+    "new": {
+      "trigger": "on_clash_win",
+      "description": "【拼点胜利】施加 2 失衡。",
+      "operation": {
+        "plscript": "Apply Effect.Stagger +2 -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_lan_plscript",
+    "host": "Dice",
+    "path": "/skills/3/dice/2/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】施加 2 烧伤。",
+      "operation": {
+        "plscript": "Apply Effect.Burn +2 -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_lan_plscript",
+    "host": "Card",
+    "path": "/skills/4/entries/1",
+    "new": {
+      "trigger": "on_skill_replaced",
+      "description": "若替换其他友方角色的技能，使该角色获得 1 个人费。",
+      "when": [
+        {
+          "left": "$event.replaced_card",
+          "op": "ne",
+          "right": null
+        },
+        {
+          "left": "$event.replaced_card.character",
+          "op": "ne",
+          "right": "$self"
+        },
+        {
+          "left": "$event.replaced_card.character.is_alive",
+          "op": "eq",
+          "right": true
+        }
+      ],
+      "operation": {
+        "plscript": "Get @G Status.Event | Get Inst Status.ReplacedCard -> Inst-Old | Get Inst-Old Status.Character -> Inst-Ally | Operate TurnCostAdd 1 -> Inst-Ally If @C === @O"
+      }
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_lan_plscript",
+    "host": "Card",
+    "path": "/skills/4/entries/2",
+    "new": {
+      "trigger": "on_skill_use",
+      "description": "【使用时】获得 2 强化护盾与 1 偏转力场。",
+      "operation": {
+        "plscript": "Operate Shield reinforced, 2 -> @S | Apply Effect.DeflectionField +1 -> @S"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_lan_plscript",
+    "host": "Dice",
+    "path": "/skills/4/dice/1/entries/1",
+    "new": {
+      "trigger": "on_clash_win",
+      "description": "【拼点胜利】施加 2 烧伤与 2 失衡。",
+      "operation": {
+        "plscript": "Apply Effect.Burn +2 -> @T | Apply Effect.Stagger +2 -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_lan_plscript",
+    "host": "Dice",
+    "path": "/skills/4/dice/1/entries/2",
+    "new": {
+      "trigger": "on_clash_lose",
+      "description": "【拼点失败】获得 2 护盾。",
+      "operation": {
+        "plscript": "Operate Shield normal, 2 -> @S"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_lan_plscript",
+    "host": "Dice",
+    "path": "/skills/4/dice/2/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】下回合对目标施加 1 虚弱。",
+      "operation": {
+        "plscript": "Apply Effect.Weakness +1 -> @T After Turn +1"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_lan_plscript",
+    "host": "Card",
+    "path": "/skills/5/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "description": "【使用时】获得 3 护盾。",
+      "operation": {
+        "plscript": "Operate Shield normal, 3 -> @S"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_lan_plscript",
+    "host": "Dice",
+    "path": "/skills/5/dice/1/entries/1",
+    "new": {
+      "trigger": "on_clash_win",
+      "description": "【拼点胜利】获得 2 强化护盾，对目标施加 3 烧伤与 1 爆燃。",
+      "operation": {
+        "plscript": "Operate Shield reinforced, 2 -> @S | Apply Effect.Burn +3 -> @T | Apply Effect.Deflagration +1 -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_lan_plscript",
+    "host": "Dice",
+    "path": "/skills/5/dice/1/entries/2",
+    "new": {
+      "trigger": "on_clash_skip",
+      "description": "【跳过拼点】获得 1 偏转力场并对目标施加 3 烧伤。",
+      "operation": {
+        "plscript": "Apply Effect.DeflectionField +1 -> @S | Apply Effect.Burn +3 -> @T If @T != None"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_lan_plscript",
+    "host": "Dice",
+    "path": "/skills/5/dice/2/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】施加 2 失衡。",
+      "operation": {
+        "plscript": "Apply Effect.Stagger +2 -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_lan_plscript",
+    "host": "Card",
+    "path": "/skills/6/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "description": "【使用时】自身每有 3 点普通护盾，最终点数+1（至多+3）。",
+      "operation": {
+        "plscript": "Get @S Status.Shield | / 3 | Round-Down | Min 3 | Operate SkillFinalAdd Val -> @C"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_lan_plscript",
+    "host": "Dice",
+    "path": "/skills/6/dice/1/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】施加 3 失衡，下回合施加 1 束缚。",
+      "operation": {
+        "plscript": "Apply Effect.Stagger +3 -> @T | Apply Effect.Bind +1 -> @T After Turn +1"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_lan_plscript",
+    "host": "Dice",
+    "path": "/skills/6/dice/2/entries/2",
+    "new": {
+      "trigger": "on_clash_lose",
+      "description": "【拼点失败】驻留（跳过伤害部分）。",
+      "operation": {
+        "plscript": "Operate QueueHit effects_only -> @D"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_lan_plscript",
+    "host": "Dice",
+    "path": "/skills/6/dice/2/entries/3",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】触发失衡爆发。",
+      "operation": {
+        "plscript": "Operate Stagger -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_lan_plscript",
+    "host": "Card",
+    "path": "/skills/7/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "description": "【使用时】全体友方角色获得 2 强化护盾；自身获得 1 偏转力场。",
+      "operation": {
+        "plscript": "Operate Shield reinforced, 2 -> @S-A | Apply Effect.DeflectionField +1 -> @S"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_lan_plscript",
+    "host": "Dice",
+    "path": "/skills/7/dice/1/entries/1",
+    "new": {
+      "trigger": "on_clash_win",
+      "description": "【拼点胜利】施加 3 烧伤与 3 失衡。",
+      "operation": {
+        "plscript": "Apply Effect.Burn +3 -> @T | Apply Effect.Stagger +3 -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_lan_plscript",
+    "host": "Dice",
+    "path": "/skills/7/dice/2/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】施加 1 爆燃并触发失衡爆发，自身每有 2 点护盾额外施加 1 烧伤（至多 4）。",
+      "operation": {
+        "plscript": "Apply Effect.Deflagration +1 -> @T | Operate Stagger -> @T | Get @S Status.Shield | / 2 | Round-Down | Min 4 | Apply Effect.Burn + Val -> @T If Val > 0"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_xia_plscript",
+    "host": "Character",
+    "path": "/passive_skills/1/entries/1",
+    "new": {
+      "trigger": "on_pre_reveal_play",
+      "subject": "source",
+      "hidden": true,
+      "when": [
+        {
+          "left": "$event.play_mode",
+          "op": "eq",
+          "right": "passive"
+        },
+        {
+          "left": "$event.duel.origin",
+          "op": "eq",
+          "right": "pre_reveal"
+        }
+      ],
+      "description": "标记开牌前被动迎击的技能。",
+      "operation": {
+        "plscript": "Set Status.Bool-PassiveGuard = True -> @C"
+      }
+    },
+    "envelope": [
+      "hidden",
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_xia_plscript",
+    "host": "Character",
+    "path": "/passive_skills/1/entries/2",
+    "new": {
+      "trigger": "BEFORE PAY_COST",
+      "subject": "source",
+      "when": [
+        {
+          "left": {
+            "field": "$event.card.use_state",
+            "key": "plscript//Bool-PassiveGuard",
+            "default": false
+          },
+          "op": "eq",
+          "right": true
+        }
+      ],
+      "description": "在开牌前被动迎击时，该技能费用−1。",
+      "operation": {
+        "op": "program",
+        "code": [
+          1,
+          "SUB",
+          0,
+          "MAX"
+        ]
+      }
+    },
+    "envelope": [],
+    "script": false
+  },
+  {
+    "id": "cang_feng_ji_xia_plscript",
+    "host": "Character",
+    "path": "/passive_skills/1/entries/3",
+    "new": {
+      "protection": true,
+      "trigger": "BEFORE RESOLVE_RANGE_DEFICIT",
+      "subject": "source",
+      "when": [
+        {
+          "left": {
+            "field": "$event.card.use_state",
+            "key": "plscript//Bool-PassiveGuard",
+            "default": false
+          },
+          "op": "eq",
+          "right": true
+        }
+      ],
+      "description": "在开牌前被动迎击时，该技能无视 1 级远程。",
+      "operation": {
+        "op": "program",
+        "code": [
+          1,
+          "SUB",
+          0,
+          "MAX"
+        ]
+      }
+    },
+    "envelope": [],
+    "script": false
+  },
+  {
+    "id": "cang_feng_ji_xia_plscript",
+    "host": "Character",
+    "path": "/passive_skills/1/entries/4",
+    "new": {
+      "trigger": "on_clash_win",
+      "when": [
+        {
+          "left": "$event.die.type",
+          "op": "eq",
+          "right": "evade"
+        },
+        {
+          "left": {
+            "field": "$self.turn_state",
+            "key": "plscript//Val-EvadeTriggers",
+            "default": 0
+          },
+          "op": "lt",
+          "right": 2
+        }
+      ],
+      "description": "自身的闪避骰子拼点胜利时，对目标施加 2 烧伤与 2 失衡，下回合自身获得 1 迅捷（每回合至多 2 次）。",
+      "operation": {
+        "plscript": "Get @S Status.TurnState -> Inst-Turn | Get Inst-Turn Status.Val-EvadeTriggers ?? 0 | Set Status.Val-EvadeTriggers = Val + 1 -> Inst-Turn | Apply Effect.Burn +2 -> @T | Apply Effect.Stagger +2 -> @T | Apply Effect.Haste +1 -> @S After Turn +1"
+      }
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_xia_plscript",
+    "host": "Character",
+    "path": "/passive_skills/2/entries/2",
+    "new": {
+      "trigger": "AFTER STATUS",
+      "subject": "any",
+      "hidden": true,
+      "when": [
+        {
+          "left": "$event.status",
+          "op": "eq",
+          "right": "FatalStagger"
+        },
+        {
+          "left": "$event.actual_delta",
+          "op": "gt",
+          "right": 0
+        },
+        {
+          "left": "$event.target.player",
+          "op": "ne",
+          "right": "$self.player"
+        }
+      ],
+      "description": "本局首次有敌方累计获得 2 次致命失衡时，解锁 -千丝收束·零距礼花- 并本回合交锋数+1。",
+      "operation": {
+        "plscript": "Get @S Status.Val-FatalCount ?? 0 | + 1 | Set Status.Val-FatalCount = Val -> @S | Get @S Status.Bool-Fireworks ?? False | Check Bool == False && Val >= 2 | True: | Set Status.Bool-Fireworks = True -> @S | Get @S-P Status.OutOfCombat | Set Inst-Ult = None | Loop [List] -> Inst-Card | Get Inst-Card Status.ID | Set Inst-Ult = Inst-Card If Inst-Ult == None && Inst == \"cang_feng_ji_xia_fireworks\" | Loop-End | Check Inst-Ult != None | True: | Operate MoveCard hand -> Inst-Ult | Operate TurnDuelsAdd 1 -> @S | Check-End | Check-End"
+      }
+    },
+    "envelope": [
+      "hidden",
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_xia_plscript",
+    "host": "Character",
+    "path": "/passive_skills/2/entries/3",
+    "new": {
+      "trigger": "on_clash_win",
+      "when": [
+        {
+          "left": "$event.die.type",
+          "op": "eq",
+          "right": "evade"
+        }
+      ],
+      "description": "本局首次自身闪避骰累计拼赢 4 次时解锁 -千丝收束·零距礼花- 并本回合交锋数+1；此后每当单回合内自身闪避骰拼赢不低于 2 次，再次置入手牌。",
+      "operation": {
+        "plscript": "Get @S Status.Val-Evasions ?? 0 | + 1 -> Val-All | Set Status.Val-Evasions = Val-All -> @S | Get @S Status.TurnState -> Inst-Turn | Get Inst-Turn Status.Val-Evasions ?? 0 | + 1 -> Val-Wins | Set Status.Val-Evasions = Val-Wins -> Inst-Turn | Get @S Status.Bool-Fireworks ?? False | Check Bool == False && Val-All >= 4 | True: | Set Status.Bool-Fireworks = True -> @S | Get @S-P Status.OutOfCombat | Set Inst-Ult = None | Loop [List] -> Inst-Card | Get Inst-Card Status.ID | Set Inst-Ult = Inst-Card If Inst-Ult == None && Inst == \"cang_feng_ji_xia_fireworks\" | Loop-End | Check Inst-Ult != None | True: | Operate MoveCard hand -> Inst-Ult | Operate TurnDuelsAdd 1 -> @S | Check-End | False: | Get @S Status.Bool-Recover ?? False | Check Bool && Val-Wins >= 2 | True: | Get @S-P Status.OutOfCombat | Set Inst-Ult = None | Loop [List] -> Inst-Card | Get Inst-Card Status.ID | Set Inst-Ult = Inst-Card If Inst-Ult == None && Inst == \"cang_feng_ji_xia_fireworks\" | Loop-End | Check Inst-Ult != None | True: | Set Status.Bool-Recover = False -> @S | Operate MoveCard hand -> Inst-Ult | Check-End | Check-End | Check-End"
+      }
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_xia_plscript",
+    "host": "Dice",
+    "path": "/skills/1/dice/1/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】施加 1 爆燃，触发失衡爆发，抽 1 卡。",
+      "operation": {
+        "plscript": "Apply Effect.Deflagration +1 -> @T | Operate Stagger -> @T | Operate Draw 1 -> @S-P"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_xia_plscript",
+    "host": "Card",
+    "path": "/skills/2/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "description": "【使用时】目标每有 4 层（烧伤+失衡），最终点数+1（至多+4）；施加 1 爆燃。",
+      "when": [
+        {
+          "left": "$event.target",
+          "op": "ne",
+          "right": null
+        }
+      ],
+      "operation": {
+        "plscript": "Get @T [Effect.Burn + Effect.Stagger] | / 4 | Round-Down | Min 4 | Operate SkillFinalAdd Val -> @C | Apply Effect.Deflagration +1 -> @T"
+      }
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_xia_plscript",
+    "host": "Card",
+    "path": "/skills/2/entries/2",
+    "new": {
+      "trigger": "after_skill_use",
+      "description": "【使用后】抽 1 卡，移出战斗（此后每当单回合内自身闪避骰子拼点胜利不低于 2 次，再次置入手牌）。",
+      "operation": {
+        "plscript": "Operate Draw 1 -> @S-P | Set Status.Bool-Recover = True -> @S | Operate MoveCard out_of_combat -> @C"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_xia_plscript",
+    "host": "Dice",
+    "path": "/skills/2/dice/1/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】施加 3 失衡并触发失衡爆发。",
+      "operation": {
+        "plscript": "Apply Effect.Stagger +3 -> @T | Operate Stagger -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_xia_plscript",
+    "host": "Dice",
+    "path": "/skills/2/dice/2/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】施加 3 烧伤并触发失衡爆发。",
+      "operation": {
+        "plscript": "Apply Effect.Burn +3 -> @T | Operate Stagger -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_xia_plscript",
+    "host": "Dice",
+    "path": "/skills/2/dice/3/entries/1",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "3 穿甲；若目标带有致命失衡改为超穿甲伤害，否则触发失衡爆发。",
+      "damage_part": {
+        "amount": 3,
+        "grade": "pierce"
+      },
+      "operation": {
+        "plscript": "Get @D Status.Type | Get @T Effect.FatalStagger | Check Val > 0 | True: | Operate Damage 3, concept, Inst -> @T | False: | Operate Damage 3, pierce, Inst -> @T | Check-End",
+        "damage_part": true
+      }
+    },
+    "envelope": [
+      "damage_part"
+    ],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_xia_plscript",
+    "host": "Dice",
+    "path": "/skills/2/dice/3/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】若未升级为超穿甲（不带致命失衡），触发失衡爆发。",
+      "when": [
+        {
+          "left": {
+            "field": "$event.target.statuses",
+            "key": "FatalStagger",
+            "default": 0
+          },
+          "op": "eq",
+          "right": 0
+        }
+      ],
+      "operation": {
+        "plscript": "Operate Stagger -> @T"
+      }
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_xia_plscript",
+    "host": "Card",
+    "path": "/skills/3/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "description": "【使用时】抽 1 卡；若本次交锋牵制了敌方技能，获得 1 偏转力场。",
+      "operation": {
+        "plscript": "Operate Draw 1 -> @S-P | Get @G Status.Event | Get Inst Status.Duel -> Inst-Duel | Get @S-P Status.Opponent | Get Inst Status.Side | Operate RemainingCards Val -> Inst-Duel | Log | Operate Size List | Log | Apply Effect.DeflectionField +1 -> @S If @T-C != None || Val > 0"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_xia_plscript",
+    "host": "Dice",
+    "path": "/skills/3/dice/1/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】施加 2 烧伤与 2 失衡。",
+      "operation": {
+        "plscript": "Apply Effect.Burn +2 -> @T | Apply Effect.Stagger +2 -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_xia_plscript",
+    "host": "Dice",
+    "path": "/skills/3/dice/2/entries/1",
+    "new": {
+      "trigger": "on_clash_win",
+      "description": "【拼点胜利】获得 2 护盾，对目标施加 2 烧伤。",
+      "operation": {
+        "plscript": "Operate Shield normal, 2 -> @S | Apply Effect.Burn +2 -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_xia_plscript",
+    "host": "Dice",
+    "path": "/skills/3/dice/2/entries/2",
+    "new": {
+      "trigger": "on_clash_skip",
+      "description": "【跳过拼点】下回合获得 1 迅捷。",
+      "operation": {
+        "plscript": "Apply Effect.Haste +1 -> @S After Turn +1"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_xia_plscript",
+    "host": "Dice",
+    "path": "/skills/4/dice/1/entries/1",
+    "new": {
+      "trigger": "on_clash_win",
+      "description": "【拼点胜利】回复 1 生命值，对目标施加 2 失衡。",
+      "operation": {
+        "plscript": "Operate Heal 1 -> @S | Apply Effect.Stagger +2 -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_xia_plscript",
+    "host": "Dice",
+    "path": "/skills/4/dice/1/entries/2",
+    "new": {
+      "trigger": "on_clash_lose",
+      "description": "【拼点失败】获得 2 护盾。",
+      "operation": {
+        "plscript": "Operate Shield normal, 2 -> @S"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_xia_plscript",
+    "host": "Dice",
+    "path": "/skills/4/dice/2/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】施加 2 烧伤；若在开牌前交锋中使用，额外施加 1 爆燃并触发失衡爆发。",
+      "operation": {
+        "plscript": "Apply Effect.Burn +2 -> @T | Get @G Status.Event | Get Inst Status.CombatWindow -> Inst-Window | Check Inst-Window == \"pre_reveal\" | True: | Apply Effect.Deflagration +1 -> @T | Operate Stagger -> @T | Check-End"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_xia_plscript",
+    "host": "Card",
+    "path": "/skills/5/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "description": "【使用时】使下交锋中首个友方技能所属角色获得 2 护盾与 1 偏转力场。",
+      "operation": {
+        "plscript": "Get @G Status.ActiveDuelspace | Operate SlotAtOffset 1 -> Inst | Log -> Inst-Next | Check Inst-Next != None | True: | Get @S-P Status.Side | Operate SlotCards Val -> Inst-Next | Log | Set Inst-First = None | Loop [List] -> Inst-Card | Get Inst-Card Status.Character | Get Inst Status.IsAlive | Set Inst-First = Inst If Bool && Inst-First == None | Loop-End | Check Inst-First != None | True: | Operate Shield normal, 2 -> Inst-First | Apply Effect.DeflectionField +1 -> Inst-First | Check-End | Check-End"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_xia_plscript",
+    "host": "Dice",
+    "path": "/skills/5/dice/1/entries/1",
+    "new": {
+      "trigger": "on_clash_win",
+      "description": "【拼点胜利】施加 3 烧伤，下回合施加 1 束缚。",
+      "operation": {
+        "plscript": "Apply Effect.Burn +3 -> @T | Apply Effect.Bind +1 -> @T After Turn +1"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_xia_plscript",
+    "host": "Dice",
+    "path": "/skills/5/dice/1/entries/2",
+    "new": {
+      "trigger": "on_clash_skip",
+      "description": "【跳过拼点】对目标施加 2 烧伤与 2 失衡。",
+      "when": [
+        {
+          "left": "$event.target",
+          "op": "ne",
+          "right": null
+        }
+      ],
+      "operation": {
+        "plscript": "Apply Effect.Burn +2 -> @T | Apply Effect.Stagger +2 -> @T"
+      }
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_xia_plscript",
+    "host": "Dice",
+    "path": "/skills/5/dice/2/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】施加 1 爆燃与 3 失衡。",
+      "operation": {
+        "plscript": "Apply Effect.Deflagration +1 -> @T | Apply Effect.Stagger +3 -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_xia_plscript",
+    "host": "Card",
+    "path": "/skills/6/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "description": "【使用时】若己方速度高于对方，最终点数+2。",
+      "operation": {
+        "plscript": "Get @S-P Status.Speed -> Val-Speed | Get @S-P Status.Opponent | Get Inst Status.Speed | Operate SkillFinalAdd 2 -> @C If Val-Speed > Val"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_xia_plscript",
+    "host": "Dice",
+    "path": "/skills/6/dice/2/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】施加 3 烧伤并触发失衡爆发。",
+      "operation": {
+        "plscript": "Apply Effect.Burn +3 -> @T | Operate Stagger -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_xia_plscript",
+    "host": "Card",
+    "path": "/skills/7/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "description": "【使用时】获得 1 偏转力场；目标每有 5 层（烧伤+失衡），进攻型骰子伤害+1（至多+2）。",
+      "operation": {
+        "plscript": "Apply Effect.DeflectionField +1 -> @S | Check @T != None | True: | Get @T [Effect.Burn + Effect.Stagger] | / 5 | Round-Down | Min 2 | Set Status.Val-Deadwire = Val -> @C | Check-End"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_xia_plscript",
+    "host": "Card",
+    "path": "/skills/7/entries/2",
+    "new": {
+      "trigger": "BEFORE DAMAGE",
+      "subject": "source",
+      "hidden": true,
+      "when": [
+        {
+          "left": "$event.damage_part",
+          "op": "eq",
+          "right": true
+        },
+        {
+          "left": "$event.damage_die.is_attack",
+          "op": "eq",
+          "right": true
+        }
+      ],
+      "description": "目标每有 5 层（烧伤+失衡），进攻型骰子伤害+1（至多+2）。",
+      "operation": {
+        "plscript": "Get @G Status.Event | Get Inst Status.DamageDie -> Inst-Hit | Get Inst-Hit Status.Card -> Inst-Card | Check Inst-Card === @O | True: | Get @O Status.Val-Deadwire ?? 0 | Operate AddDamageModifier modifiers, damage_add, Val, normal -> @T | Check-End"
+      }
+    },
+    "envelope": [
+      "hidden",
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_xia_plscript",
+    "host": "Dice",
+    "path": "/skills/7/dice/1/entries/1",
+    "new": {
+      "trigger": "on_clash_win",
+      "description": "【拼点胜利】施加 3 烧伤与 1 爆燃。",
+      "operation": {
+        "plscript": "Apply Effect.Burn +3 -> @T | Apply Effect.Deflagration +1 -> @T"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "cang_feng_ji_xia_plscript",
+    "host": "Dice",
+    "path": "/skills/7/dice/2/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "description": "【命中时】触发失衡爆发；若因此获得致命失衡，回复 1 生命值并抽 1 卡。",
+      "operation": {
+        "plscript": "Operate Stagger -> @T | Log -> Bool-Burst | Check Bool-Burst == True | True: | Operate Heal 1 -> @S | Operate Draw 1 -> @S-P | Check-End"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "faction:waa_cang_feng_plscript.json",
+    "host": "Character",
+    "path": "/1/entries/1",
+    "new": {
+      "trigger": "on_turn_start",
+      "description": "【回合开始】己方每有一名存活的藏锋事务所角色满足“手牌中属于自身的技能不低于 3 张”或“持有偏转力场”，该角色获得 2 护盾且己方提升 1 费用（每回合至多以此提升 2 费用）。",
+      "operation": {
+        "plscript": "Get @S Status.Faction -> Inst-Team | Set Val-Bonus = 0 | Set List = @S-A | Loop [List] -> Inst-Ally | Get Inst-Ally Status.Faction | Check Inst == Inst-Team | True: | Get Inst-Ally Status.HandCount -> Val-Hand | Get Inst-Ally Effect.DeflectionField | Check Val-Hand >= 3 || Val > 0 | True: | Operate Shield normal, 2 -> Inst-Ally | Check Val-Bonus < 2 | True: | Operate TurnCostAdd 1 -> @S-P | Set Val-Bonus = Val-Bonus + 1 | Check-End | Check-End | Check-End | Loop-End"
+      }
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "waa_lake_plscript",
+    "host": "Character",
+    "path": "/passive_skills/1/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "operation": {
+        "plscript": "Get @G Status.DuelOffset 0 | Operate Lookup List, 1 | Log -> Val-Index | Check Val-Index == 0 | True: | Operate SkillFinalAdd 2 -> @C | Apply Effect.Charge +1 -> @S | Check-End"
+      },
+      "description": "【使用时】第一交锋中，自身使用技能时，本技能最终点数+2，自身获得1层充能。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "waa_lake_plscript",
+    "host": "Character",
+    "path": "/passive_skills/2/entries/1",
+    "new": {
+      "trigger": "on_turn_end",
+      "operation": {
+        "plscript": "Get @S Status.WonClashThisTurn | Operate NextTurnDuels 1 -> @S If Bool == False"
+      },
+      "description": "【回合结束】若自身本回合未取得拼点胜利，下回合自身交锋数+1。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "waa_lake_plscript",
+    "host": "Card",
+    "path": "/skills/1/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "operation": {
+        "plscript": "Apply Effect.Charge +1 -> @S"
+      },
+      "description": "【使用时】获得1层充能。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "waa_lake_plscript",
+    "host": "Card",
+    "path": "/skills/1/entries/2",
+    "new": {
+      "trigger": "after_skill_use",
+      "operation": {
+        "plscript": "Apply Effect.Strength +2 -> @S"
+      },
+      "description": "【使用后】获得2层强壮。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "waa_lake_plscript",
+    "host": "Dice",
+    "path": "/skills/1/dice/1/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Apply Effect.Charge +1 -> @S"
+      },
+      "description": "【命中时】获得1层充能。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "waa_lake_plscript",
+    "host": "Dice",
+    "path": "/skills/1/dice/2/entries/1",
+    "new": {
+      "trigger": "on_clash_win",
+      "operation": {
+        "plscript": "Spend:Full @S Effect.Charge 1 | Log -> Val-Paid | Check Val-Paid != None | True: | Get @S [Status.HP >= Status.MaxHP] | Check Bool | True: | Operate Draw 1 -> @S-P | Operate NextTurnDuels 1 -> @S | False: | Operate Heal 1 -> @S | Check-End | Check-End"
+      },
+      "description": "【拼点胜利】消耗1层充能以回复1生命值；若生命已满，改为抽1张手牌并使下回合自身交锋数+1。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "waa_lake_plscript",
+    "host": "Dice",
+    "path": "/skills/2/dice/1/entries/1",
+    "new": {
+      "trigger": "on_clash_win",
+      "operation": {
+        "plscript": "Apply Effect.Charge +1 -> @S"
+      },
+      "description": "【拼点胜利】获得1层充能。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "waa_lake_plscript",
+    "host": "Card",
+    "path": "/skills/3/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "operation": {
+        "plscript": "Spend @S Effect.Charge All | Log -> Val-Paid | Val-Paid ?? 0 -> Val-Paid | Round-Down Val-Paid / 2 | Min 5 | Operate SkillFinalAdd Val -> @C | Round-Down Val-Paid / 5 | Min 2 | Operate SkillLevelAdd Val -> @C"
+      },
+      "description": "【使用时】消耗全部充能。每实际消耗2层，本技能最终点数+1（至多+5）；每实际消耗5层，骰子等级+1（至多+2）。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "waa_lake_plscript",
+    "host": "Dice",
+    "path": "/skills/3/dice/1/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Apply Effect.Weakness +1 -> @T After Turn +1"
+      },
+      "description": "【命中时】目标下回合获得1层虚弱。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "waa_grolina_plscript",
+    "host": "Character",
+    "path": "/passive_skills/1/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "operation": {
+        "plscript": "Get @S-P Status.Speed -> Val-Ours | Get @S-P Status.Opponent | Get Inst Status.Speed -> Val-Theirs | Operate SkillFinalAdd 1 -> @C If Val-Ours > Val-Theirs"
+      },
+      "description": "【使用时】己方速度高于对方时，本技能最终点数+1。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "waa_grolina_plscript",
+    "host": "Character",
+    "path": "/passive_skills/2/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "operation": {
+        "plscript": "Get @G Status.DuelOffset 0 | Operate Lookup List, 1 | Log -> Val-Index | Get @S-P Status.LostClashInPreviousDuel | Check Val-Index > 0 && Bool == False | True: | Operate SkillLevelAdd 1 -> @C | Set Status.Bool-Advance = True -> @C | Check-End"
+      },
+      "description": "【使用时】若不是第一交锋且上一交锋己方无人拼点失败，本技能骰子等级+1。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "waa_grolina_plscript",
+    "host": "Character",
+    "path": "/passive_skills/2/entries/2",
+    "new": {
+      "trigger": "after_skill_use",
+      "operation": {
+        "plscript": "Get @C Status.Bool-Advance ?? False | Check Bool | True: | Set Status.Bool-Advance = False -> @C | Apply Effect.Charge +1 -> @S | Check-End"
+      },
+      "description": "【使用后】满足推进输出的技能使用后获得1层充能。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "waa_grolina_plscript",
+    "host": "Card",
+    "path": "/skills/1/entries/1",
+    "new": {
+      "trigger": "before_dice_use",
+      "operation": {
+        "plscript": "Get @S Effect.Charge | Round-Down Val / 4 | Min 2 | Operate DieFinalAdd Val -> @D"
+      },
+      "description": "每持有4层充能，本技能最终点数+1（至多+2）。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "waa_grolina_plscript",
+    "host": "Dice",
+    "path": "/skills/1/dice/2/entries/1",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Apply Effect.Haste +1 -> @S After Turn +1"
+      },
+      "description": "【命中时】下回合获得1层迅捷。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "waa_grolina_plscript",
+    "host": "Card",
+    "path": "/skills/2/entries/1",
+    "new": {
+      "trigger": "before_dice_use",
+      "operation": {
+        "plscript": "Get @S Effect.Charge | Round-Down Val / 4 | Min 2 | Operate DieFinalAdd Val -> @D"
+      },
+      "description": "每持有4层充能，本技能最终点数+1（至多+2）。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "waa_grolina_plscript",
+    "host": "Dice",
+    "path": "/skills/2/dice/1/entries/1",
+    "new": {
+      "trigger": "before_dice_use",
+      "operation": {
+        "plscript": "Get @S-P Status.Speed -> Val-Ours | Get @S-P Status.Opponent | Get Inst Status.Speed -> Val-Theirs | Operate DieLevelAdd 2 -> @D If Val-Ours > Val-Theirs"
+      },
+      "description": "若对方速度低于己方，本骰子等级+2。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "waa_grolina_plscript",
+    "host": "Dice",
+    "path": "/skills/2/dice/1/entries/2",
+    "new": {
+      "trigger": "on_clash_win",
+      "operation": {
+        "plscript": "Apply Effect.Charge +1 -> @S"
+      },
+      "description": "【拼点胜利】获得1层充能。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "waa_grolina_plscript",
+    "host": "Dice",
+    "path": "/skills/2/dice/2/entries/1",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Apply Effect.Charge +2 -> @S | Apply Effect.Bind +1 -> @T After Turn +1 | Apply Effect.Weakness +1 -> @T After Turn +1"
+      },
+      "description": "【命中时】获得2层充能，目标下回合获得1层束缚及1层虚弱。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "waa_grolina_plscript",
+    "host": "Card",
+    "path": "/skills/3/entries/1",
+    "new": {
+      "trigger": "before_dice_use",
+      "operation": {
+        "plscript": "Get @S Effect.Charge | Round-Down Val / 4 | Min 2 | Operate DieLevelAdd Val -> @D"
+      },
+      "description": "每持有4层充能，本技能骰子等级+1（至多+2）。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "waa_grolina_plscript",
+    "host": "Card",
+    "path": "/skills/3/entries/2",
+    "new": {
+      "trigger": "on_skill_use",
+      "operation": {
+        "plscript": "Get @S Effect.Charge | Check Val <= 4 | True: | Apply Effect.Charge +4 -> @S | False: | Operate SkillFinalAdd 3 -> @C If Val >= 12 | Check-End"
+      },
+      "description": "【使用时】若充能不高于4层，获得4层充能；若充能不少于12层，本技能最终点数再+3。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "waa_grolina_plscript",
+    "host": "Card",
+    "path": "/skills/3/entries/3",
+    "new": {
+      "trigger": "after_skill_use",
+      "operation": {
+        "plscript": "Spend @S Effect.Charge All | Log -> Val-Paid | Val-Paid ?? 0 -> Val-Paid | Round-Down Val-Paid / 4 | Min 3 | Apply Effect.Charge + Val -> @S-A If Val > 0"
+      },
+      "description": "【使用后】消耗全部充能，每消耗4层，全体存活友方各获得1层充能（至多3层）。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "waa_grolina_plscript",
+    "host": "Dice",
+    "path": "/skills/3/dice/1/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Operate Draw 1 -> @S-P"
+      },
+      "description": "【命中时】抽取1张手牌。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "waa_grolina_plscript",
+    "host": "Dice",
+    "path": "/skills/3/dice/2/entries/1",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Operate NextTurnCost 1 -> @S-P"
+      },
+      "description": "【命中时】己方下回合获得1点通用费用。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "waa_grolina_plscript",
+    "host": "Dice",
+    "path": "/skills/3/dice/3/entries/2",
+    "new": {
+      "trigger": "before_dice_hit",
+      "when": [
+        {
+          "left": {
+            "field": "$self.statuses",
+            "key": "Charge",
+            "default": 0
+          },
+          "op": "ge",
+          "right": 16
+        }
+      ],
+      "operation": {
+        "plscript": "Spend @S Effect.Charge 4 | Operate AddDamageModifier hit_modifiers, damage_add, 2, normal -> @T"
+      },
+      "description": "【命中时】若充能不少于16层，消耗4层充能并使伤害+2。"
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "waa_erkes_plscript",
+    "host": "Character",
+    "path": "/passive_skills/2/entries/1",
+    "new": {
+      "trigger": "AFTER SPEND_STATUS",
+      "subject": "target",
+      "when": [
+        {
+          "left": "$event.status",
+          "op": "eq",
+          "right": "PureEnergy"
+        },
+        {
+          "left": "$event.result",
+          "op": "ge",
+          "right": 1
+        }
+      ],
+      "operation": {
+        "plscript": "Apply Effect.Charge +1 -> @S-A"
+      },
+      "description": "每次自身消耗纯能，全体存活友方获得1层充能。"
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "waa_erkes_plscript",
+    "host": "Character",
+    "path": "/passive_skills/3/entries/1",
+    "new": {
+      "trigger": "BEFORE DAMAGE",
+      "subject": "source",
+      "when": [
+        {
+          "left": {
+            "field": "$self.statuses",
+            "key": "PureEnergy",
+            "default": 0
+          },
+          "op": "ge",
+          "right": 3
+        }
+      ],
+      "operation": {
+        "plscript": "Get @G Status.Event | Get Inst Status.DamageStatus -> Inst-Origin | Operate AddDamageModifier modifiers, damage_add, 1, normal -> @T If Inst-Origin == None && @T != @S"
+      },
+      "description": "纯能不少于3层时，自身对敌人造成的非状态伤害+1。"
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "waa_erkes_plscript",
+    "host": "Card",
+    "path": "/skills/1/entries/1",
+    "new": {
+      "trigger": "after_skill_use",
+      "operation": {
+        "plscript": "Apply Effect.PureEnergy +1 -> @S"
+      },
+      "description": "【使用后】获得1层纯能。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "waa_erkes_plscript",
+    "host": "Dice",
+    "path": "/skills/1/dice/1/entries/1",
+    "new": {
+      "trigger": "on_clash_win",
+      "operation": {
+        "plscript": "Get @S Effect.Charge | Apply Effect.Charge +2 -> @S If Val <= 8 | Get @S Effect.PureEnergy | Apply Effect.PureEnergy +1 -> @S If Val <= 2"
+      },
+      "description": "【拼点胜利】若充能不高于8层，获得2层充能；若纯能不高于2层，获得1层纯能。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "waa_erkes_plscript",
+    "host": "Dice",
+    "path": "/skills/1/dice/2/entries/1",
+    "new": {
+      "trigger": "on_clash_win",
+      "operation": {
+        "plscript": "Apply Effect.Charge +1 -> @S"
+      },
+      "description": "【拼点胜利】获得1层充能。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "waa_erkes_plscript",
+    "host": "Card",
+    "path": "/skills/2/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "operation": {
+        "plscript": "Spend:Full @S Effect.Charge 4 | Log -> Val-Paid | Operate SkillFinalAdd 2 -> @C If Val-Paid != None"
+      },
+      "description": "【使用时】消耗4层充能以使本技能最终点数+2。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "waa_erkes_plscript",
+    "host": "Card",
+    "path": "/skills/2/entries/2",
+    "new": {
+      "trigger": "after_skill_use",
+      "operation": {
+        "plscript": "Get @S Effect.PureEnergy -> Val-Pure | Get @S Effect.Charge | Check Val-Pure >= 2 && Val <= 8 | True: | Spend:Full @S Effect.PureEnergy 1 | Log -> Val-Paid | Apply Effect.Charge +3 -> @S If Val-Paid != None | Check-End"
+      },
+      "description": "【使用后】若纯能不少于2层且充能不高于8层，消耗1层纯能以获得3层充能。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "waa_erkes_plscript",
+    "host": "Dice",
+    "path": "/skills/2/dice/1/entries/1",
+    "new": {
+      "trigger": "on_clash_win",
+      "operation": {
+        "plscript": "Operate Heal 1 -> @S"
+      },
+      "description": "【拼点胜利】回复1生命值。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "waa_erkes_plscript",
+    "host": "Card",
+    "path": "/skills/3/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "operation": {
+        "plscript": "Get @S Effect.PureEnergy | Apply Effect.PureEnergy +1 -> @S If Val < 3"
+      },
+      "description": "【使用时】若纯能少于3层则获得1层纯能。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "waa_erkes_plscript",
+    "host": "Card",
+    "path": "/skills/3/entries/2",
+    "new": {
+      "trigger": "on_skill_use",
+      "operation": {
+        "plscript": "Get @S Effect.Charge | Round-Down Val / 4 | * 2 | Min 4 | Operate SkillFinalAdd Val -> @C"
+      },
+      "description": "【使用时】每持有4层充能，本技能最终点数+2（至多+4）。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "waa_erkes_plscript",
+    "host": "Card",
+    "path": "/skills/3/entries/3",
+    "new": {
+      "trigger": "on_skill_use",
+      "operation": {
+        "plscript": "Get @S Effect.Charge -> Val-Before | Spend @S Effect.Charge All | Apply Effect.EnergySeal +1 -> @S If Val-Before < 8"
+      },
+      "description": "【使用时】消耗全部充能。若消耗前的充能低于8层，随后对自身施加能源封印。封印持续至充能达到8层，期间无法消耗充能或纯能。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "waa_erkes_plscript",
+    "host": "Card",
+    "path": "/skills/3/entries/4",
+    "new": {
+      "trigger": "AFTER SPEND_STATUS",
+      "subject": "target",
+      "hidden": true,
+      "when": [
+        {
+          "left": "$event.status",
+          "op": "eq",
+          "right": "Charge"
+        },
+        {
+          "left": "$event.result",
+          "op": "gt",
+          "right": 0
+        }
+      ],
+      "operation": {
+        "plscript": "Get @G Status.Event | Get Inst Status.Result -> Val-Paid | Get @O Status.Val-SpentCharge ?? 0 | Set Status.Val-SpentCharge = Val + Val-Paid -> @O"
+      },
+      "description": "累计本技能实际消耗的充能层数。"
+    },
+    "envelope": [
+      "hidden",
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "waa_erkes_plscript",
+    "host": "Dice",
+    "path": "/skills/3/dice/1/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Spend @S Effect.Charge 2"
+      },
+      "description": "【命中时】消耗2层充能。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "waa_erkes_plscript",
+    "host": "Dice",
+    "path": "/skills/3/dice/2/entries/2",
+    "new": {
+      "trigger": "before_dice_use",
+      "operation": {
+        "plscript": "Get @C Status.Val-SpentCharge ?? 0 | Round-Down Val / 3 | Operate DieLevelAdd Val -> @D"
+      },
+      "description": "本技能每实际消耗3层充能，本骰子等级+1。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "waa_erkes_plscript",
+    "host": "Dice",
+    "path": "/skills/3/dice/3/entries/2",
+    "new": {
+      "trigger": "on_dice_use",
+      "hidden": true,
+      "operation": {
+        "plscript": "Get @D Status.IsRepeat | Get @C Status.Val-BurstRepeats ?? 0 | Set Status.Val-BurstRepeats = Val + 1 -> @C If Bool"
+      },
+      "description": "记录本骰实际作为重复骰使用的次数。"
+    },
+    "envelope": [
+      "hidden"
+    ],
+    "script": true
+  },
+  {
+    "id": "waa_erkes_plscript",
+    "host": "Dice",
+    "path": "/skills/3/dice/3/entries/3",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Get @S Effect.PureEnergy -> Val-Pure | Get @C Status.Val-BurstRepeats ?? 0 | Check Val-Pure >= 3 && Val < 3 | True: | Spend:Full @S Effect.PureEnergy 1 | Log -> Val-Paid | Operate RepeatDie -> @D If Val-Paid != None | Check-End"
+      },
+      "description": "【命中时】若纯能不少于3层，消耗1层纯能以使本骰重复使用1次（每次技能至多重复3次）。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "faction:waa_east_four_plscript.json",
+    "host": "Character",
+    "path": "/1/entries/1",
+    "new": {
+      "trigger": "on_hand_changed",
+      "operation": {
+        "plscript": "Get @G Status.Event | Get Inst Status.PreviousCount -> Val-Old | Get Inst Status.HandCount -> Val-New | Apply Effect.Charge +1 -> @S-A If Val-Old < 3 && Val-New >= 3"
+      },
+      "description": "当己方手牌数从少于3张达到至少3张时，全体存活友方角色获得1层充能。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Character",
+    "path": "/passive_skills/1/entries/1",
+    "new": {
+      "trigger": "on_turn_start",
+      "operation": {
+        "plscript": "Operate TurnCostAdd 2 -> @S-P | Operate Draw 1 -> @S-P | Operate Heal 2 -> @S"
+      },
+      "description": "【回合开始】每回合费用上限+2，额外抽1张手牌并回复2生命值。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Character",
+    "path": "/passive_skills/2/entries/1",
+    "new": {
+      "trigger": "on_turn_start",
+      "operation": {
+        "plscript": "Get @S-P Status.HandCount | Check Val >= 5 | True: | Operate TurnDuelsAdd 1 -> @S | Operate TurnCostAdd 1 -> @S-P | Check-End"
+      },
+      "description": "【回合开始】额外抽牌后，若手牌达到5张，本回合自身交锋数+1，己方获得1通用费。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Character",
+    "path": "/passive_skills/3/entries/1",
+    "new": {
+      "trigger": "BEFORE FINALIZE_DAMAGE",
+      "subject": "source",
+      "when": [
+        {
+          "left": "$event.damage_part",
+          "op": "eq",
+          "right": true
+        },
+        {
+          "left": "$event.clash_result",
+          "op": "eq",
+          "right": "win"
+        },
+        {
+          "left": "$event.damage_amount",
+          "op": "eq",
+          "right": 0
+        }
+      ],
+      "operation": {
+        "plscript": "Get @G Status.Event -> Inst-Event | Get Inst-Event Status.DamageDie -> Inst-Die | Get Inst-Die Status.IsAttack -> Bool-Attack | Get Inst-Die Status.Bool-Replaced ?? False | Get Inst-Event Status.ValueRef | Operate ValueCeiling 0 -> Inst If Bool-Attack && Bool == False"
+      },
+      "description": "【拼点胜利】进攻骰拼点胜利，即将造成0点伤害的直伤部分固定为0。"
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Character",
+    "path": "/passive_skills/3/entries/2",
+    "new": {
+      "trigger": "AFTER DAMAGE",
+      "subject": "source",
+      "when": [
+        {
+          "left": "$event.damage_part",
+          "op": "eq",
+          "right": true
+        },
+        {
+          "left": "$event.clash_result",
+          "op": "eq",
+          "right": "win"
+        },
+        {
+          "left": "$event.damage_amount",
+          "op": "eq",
+          "right": 0
+        },
+        {
+          "left": "$event.damage_dealt",
+          "op": "eq",
+          "right": true
+        }
+      ],
+      "operation": {
+        "plscript": "Get @G Status.Event -> Inst-Event | Get Inst-Event Status.DamageDie -> Inst-Die | Get Inst-Die Status.IsAttack -> Bool-Attack | Get Inst-Die Status.Bool-Replaced ?? False | Apply Effect.Breakdown +1 -> @T If Bool-Attack && Bool == False"
+      },
+      "description": "上述0点直伤成功结算后视为造成伤害，对该段目标施加1层崩析。"
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Character",
+    "path": "/passive_skills/3/entries/3",
+    "new": {
+      "trigger": "AFTER DAMAGE",
+      "subject": "any",
+      "when": [
+        {
+          "left": "$event.damage_cause",
+          "op": "eq",
+          "right": "崩析爆发"
+        }
+      ],
+      "operation": {
+        "plscript": "Get @G Status.Event | Get Inst Status.DamageAmount | Val / 2 | Round-Down | Operate Heal Val -> @S"
+      },
+      "description": "场上任意角色发生崩析爆发时，回复爆发伤害量一半的生命值（向下取整）。"
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Character",
+    "path": "/passive_skills/3/entries/5",
+    "new": {
+      "trigger": "before_turn_end",
+      "when": [
+        {
+          "left": {
+            "field": "$self.statuses",
+            "key": "Breakdown",
+            "default": 0
+          },
+          "op": "ge",
+          "right": 8
+        }
+      ],
+      "operation": {
+        "plscript": "Operate ActivateStatus Effect.Breakdown -> @S"
+      },
+      "description": "【回合结束】进入回合末时，若自身仍至少持有8层崩析，立即尝试爆发。"
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Character",
+    "path": "/passive_skills/4/entries/1",
+    "new": {
+      "trigger": "on_turn_start",
+      "when": [
+        {
+          "left": {
+            "field": "$self.statuses",
+            "key": "Breakdown",
+            "default": 0
+          },
+          "op": "ge",
+          "right": 4
+        }
+      ],
+      "operation": {
+        "plscript": "Apply Effect.Mending +1 -> @S | Apply Effect.Weakness -2 -> @S"
+      },
+      "description": "【回合开始】自身崩析不少于4层时，获得1层弥合并减少2层虚弱。"
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Character",
+    "path": "/passive_skills/6/entries/1",
+    "new": {
+      "trigger": "AFTER ACTIVATE_STATUS",
+      "subject": "any",
+      "hidden": true,
+      "when": [
+        {
+          "left": "$event.status",
+          "op": "eq",
+          "right": "Breakdown"
+        },
+        {
+          "left": "$event.result",
+          "op": "eq",
+          "right": true
+        }
+      ],
+      "operation": {
+        "plscript": "Check @D != None | True: | Operate CharacterOf -> @D | Log Inst | Get @D Status.IsAttack | Set Status.Bool-Burst = True -> @D If Inst === @S && Bool | Check-End"
+      },
+      "description": "在骰子的攻击期间记录场上发生的崩析爆发。"
+    },
+    "envelope": [
+      "hidden",
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Character",
+    "path": "/passive_skills/6/entries/2",
+    "new": {
+      "trigger": "after_dice_use",
+      "operation": {
+        "plscript": "Get @D Status.IsAttack -> Bool-Attack | Get @D Status.Bool-Burst ?? False -> Bool-Burst | Get @T Status.IsAlive | Apply Effect.Separation +1 -> @T After Turn +1 If Bool-Attack && Bool-Burst && Bool"
+      },
+      "description": "【用骰后】自身这颗进攻骰攻击期间发生过崩析爆发时，下回合对本骰目标施加1层崩离。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Dice",
+    "path": "/skills/1/dice/1/entries/1",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Apply Effect.Breakdown +1 -> @S"
+      },
+      "description": "【命中时】获得1层崩析。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Dice",
+    "path": "/skills/1/dice/1/entries/2",
+    "new": {
+      "trigger": "on_clash_lose",
+      "operation": {
+        "plscript": "Apply Effect.Breakdown -1 -> @S"
+      },
+      "description": "【拼点失败】失去1层崩析。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Dice",
+    "path": "/skills/1/dice/2/entries/1",
+    "new": {
+      "trigger": "on_clash_win",
+      "operation": {
+        "plscript": "Operate Damage 1 -> @T | Operate Draw 1 -> @S-P"
+      },
+      "description": "【拼点胜利】反震1：对交锋目标造成1点普通伤害，抽1张手牌。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Dice",
+    "path": "/skills/1/dice/3/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Apply Effect.Breakdown +1 -> @S"
+      },
+      "description": "【命中时】获得1层崩析。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Card",
+    "path": "/skills/2/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "operation": {
+        "plscript": "Get @S Effect.Breakdown | Val / 3 | Round-Down | Min Val, 2 | Operate SkillLevelAdd Val -> @C | Apply Effect.Breakdown +1 -> @S"
+      },
+      "description": "【使用时】每持有3层崩析使本技能骰子等级+1（至多+2），随后获得1层崩析。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Dice",
+    "path": "/skills/2/dice/1/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Operate Heal 1 -> @S"
+      },
+      "description": "【命中时】回复1生命值。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Dice",
+    "path": "/skills/2/dice/2/entries/1",
+    "new": {
+      "trigger": "on_clash_win",
+      "operation": {
+        "plscript": "Apply Effect.Breakdown +1 -> @T | Apply Effect.DieLevelDown +1 -> @T After Turn +1"
+      },
+      "description": "【拼点胜利】施加1层崩析，下回合施加1层骰子等级降低。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Card",
+    "path": "/skills/3/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "operation": {
+        "plscript": "Get @S Effect.Breakdown | Val / 3 | Round-Down | Min Val, 2 | Operate SkillLevelAdd Val -> @C | Apply Effect.Breakdown +1 -> @S"
+      },
+      "description": "【使用时】每持有3层崩析使本技能骰子等级+1（至多+2），随后获得1层崩析。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Dice",
+    "path": "/skills/3/dice/1/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Apply Effect.Breakdown +2 -> @T"
+      },
+      "description": "【命中时】施加2层崩析。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Dice",
+    "path": "/skills/3/dice/3/entries/1",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Operate Draw 1 -> @S-P"
+      },
+      "description": "【命中时】抽1张手牌。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Card",
+    "path": "/skills/4/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "when": [
+        {
+          "left": {
+            "field": "$self.statuses",
+            "key": "Breakdown",
+            "default": 0
+          },
+          "op": "ge",
+          "right": 4
+        }
+      ],
+      "operation": {
+        "plscript": "Apply Effect.DieLevelDown +1 -> @S"
+      },
+      "description": "【使用时】自身崩析不少于4层则获得1层骰子等级降低。"
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Dice",
+    "path": "/skills/4/dice/1/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Apply Effect.Breakdown +1 -> @T"
+      },
+      "description": "【命中时】施加1层崩析。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Dice",
+    "path": "/skills/4/dice/2/entries/2",
+    "new": {
+      "trigger": "on_clash_lose",
+      "operation": {
+        "plscript": "Apply Effect.Strength +2 -> @T After Turn +1"
+      },
+      "description": "【拼点失败】下回合对目标施加2层强壮。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Dice",
+    "path": "/skills/4/dice/3/entries/1",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Operate Damage 2, pierce, slash -> @T"
+      },
+      "description": "【命中时】追加2点穿甲伤害。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Card",
+    "path": "/skills/5/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "operation": {
+        "plscript": "Apply Effect.Breakdown +2 -> @S"
+      },
+      "description": "【使用时】获得2层崩析。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Dice",
+    "path": "/skills/5/dice/1/entries/1",
+    "new": {
+      "trigger": "on_clash_win",
+      "operation": {
+        "plscript": "Get @S Effect.Breakdown | Apply Effect.Breakdown +1 -> @S If Val <= 5"
+      },
+      "description": "【拼点胜利】若自身崩析不高于5层，获得1层崩析。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Dice",
+    "path": "/skills/5/dice/2/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Apply Effect.Breakdown +2 -> @T"
+      },
+      "description": "【命中时】施加2层崩析。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Dice",
+    "path": "/skills/5/dice/3/entries/1",
+    "new": {
+      "trigger": "AFTER RESOLVE_HIT",
+      "when": [
+        {
+          "left": "$event.result",
+          "op": "eq",
+          "right": true
+        }
+      ],
+      "damage_part": {
+        "amount": 2,
+        "grade": "normal"
+      },
+      "operation": {
+        "plscript": "Set Inst-Target | Get @G Status.ActiveDuelspace | Operate SlotAtOffset 1 -> Inst | Log -> Inst-Next | Check Inst-Next != None | True: | Operate Opponent -> @S-P | Log Inst | Get Inst-Next Status.RemainingCards Inst | Loop [List] -> Inst-Card | Get Inst-Card Status.Character -> Inst-Owner | Get Inst-Owner Status.IsAlive -> Bool-Alive | Get Inst-Card Status.Destroyed -> Bool-Gone | Get Inst-Card Status.State | Set Inst-Target = Inst-Owner If Inst-Target == None && Bool-Alive && Bool-Gone == False && Inst != \"NEGATED\" | Loop-End | Check-End | Set Status.Inst-Recipient = Inst-Target -> @D | Operate Damage 2, normal, blunt -> Inst-Target If Inst-Target != None",
+        "damage_part": true
+      },
+      "description": "【命中时】与当前交锋的骰子拼点，只对下一交锋的目标造成2点普通伤害。"
+    },
+    "envelope": [
+      "damage_part",
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Dice",
+    "path": "/skills/5/dice/3/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Get @D Status.Inst-Recipient -> Inst-R | Apply Effect.Rupture +1 -> Inst-R After Turn +1 If Inst-R != None"
+      },
+      "description": "【命中时】下回合对下一交锋的目标施加1层崩裂。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Card",
+    "path": "/skills/6/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "operation": {
+        "plscript": "Get @S Effect.Breakdown | Check Val <= 4 | True: | Apply Effect.Breakdown +2 -> @S | False: | Check Val >= 7 | True: | Apply Effect.Breakdown -2 -> @S | Set Inst-Recipient = @T | Check Inst-Recipient == None | True: | Operate SelectSkillTarget -> @C | Log -> Inst-Recipient | Check-End | Apply Effect.Rupture +1 -> Inst-Recipient After Turn +1 If Inst-Recipient != None | Check-End | Check-End"
+      },
+      "description": "【使用时】自身崩析不高于4层则获得2层崩析，不少于7层则失去2层崩析并在下回合对目标施加1层崩裂。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Card",
+    "path": "/skills/6/entries/2",
+    "new": {
+      "trigger": "on_turn_end",
+      "scope": "turn",
+      "operation": {
+        "plscript": "Operate SkillUseCount \"sa_disintegrate\" -> @S | Log Val1 | Operate SkillUseCount \"sa_flash_rift\" -> @S | Log Val2 | Check Val1 > 0 && Val2 > 0 | True: | Get @S Status.OutOfCombat | Set Inst-Wind | Loop [List] -> Inst-Card | Get Inst-Card Status.ID | Set Inst-Wind = Inst-Card If Inst == \"sa_yellow_wind\" && Inst-Wind == None | Loop-End | Operate MoveCard draw -> Inst-Wind If Inst-Wind != None | Check-End"
+      },
+      "description": "【回合结束】若本回合也使用过闪进解离，将自己战斗外的黄风漫天回收到抽牌堆底。"
+    },
+    "envelope": [
+      "scope"
+    ],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Dice",
+    "path": "/skills/6/dice/1/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Apply Effect.DieLevelDown +1 -> @T After Turn +1"
+      },
+      "description": "【命中时】下回合施加1层骰子等级降低。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Dice",
+    "path": "/skills/6/dice/2/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Apply Effect.Rupture +1 -> @T After Turn +1"
+      },
+      "description": "【命中时】下回合施加1层崩裂。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Dice",
+    "path": "/skills/6/dice/3/entries/2",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Operate Heal 2 -> @S"
+      },
+      "description": "【命中时】回复2生命值。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Card",
+    "path": "/skills/7/entries/1",
+    "new": {
+      "trigger": "on_skill_use",
+      "operation": {
+        "plscript": "Get @S Effect.Breakdown | Check Val <= 5 | True: | Apply Effect.Breakdown -4 -> @S | Operate SkillLevelAdd 2 -> @C | False: | Operate SkillLevelAdd -2 -> @C | Set Status.Bool-HighWind = True -> @C | Set Status.Val-Repeats = 2 -> @C | Check-End"
+      },
+      "description": "【使用时】崩析不高于5层则失去4层崩析并提升2骰级；崩析不少于6层则降低2骰级，本交锋锁定自身崩析，所有骰子使用时追加1点穿甲伤害，末骰重复使用两次。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Card",
+    "path": "/skills/7/entries/5",
+    "new": {
+      "trigger": "after_skill_use",
+      "operation": {
+        "plscript": "Operate MoveCard out_of_combat -> @C"
+      },
+      "description": "【使用后】将本张实体牌移出战斗。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Dice",
+    "path": "/skills/7/dice/1/entries/1",
+    "new": {
+      "trigger": "before_dice_hit",
+      "when": [
+        {
+          "left": "$event.clash_result",
+          "op": "eq",
+          "right": "win"
+        }
+      ],
+      "operation": {
+        "plscript": "Operate AddDamageModifier hit_modifiers, damage_add, 1, normal -> @T"
+      },
+      "description": "【拼点胜利】本骰群伤+1。"
+    },
+    "envelope": [
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Dice",
+    "path": "/skills/7/dice/1/entries/2",
+    "new": {
+      "trigger": "AFTER RESOLVE_HIT",
+      "when": [
+        {
+          "left": "$event.result",
+          "op": "eq",
+          "right": true
+        }
+      ],
+      "damage_part": {
+        "amount": 2,
+        "grade": "normal",
+        "aoe": true
+      },
+      "operation": {
+        "plscript": "Get @T-P Status.AliveCharacters | Operate FirstInOrder List, @T | Log List-Targets | Operate Damage 2, normal, blunt -> List-Targets.extract",
+        "damage_part": true
+      },
+      "description": "【命中时】对全体存活敌方造成2点普通伤害。"
+    },
+    "envelope": [
+      "damage_part",
+      "when"
+    ],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Dice",
+    "path": "/skills/7/dice/1/entries/3",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Get @T-P Status.AliveCharacters | Operate FirstInOrder List, @T | Log List-Targets | Apply Effect.Breakdown +2 -> List-Targets.extract"
+      },
+      "description": "【命中时】对全体存活敌方施加2层崩析。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Dice",
+    "path": "/skills/7/dice/2/entries/1",
+    "new": {
+      "trigger": "on_clash_win",
+      "operation": {
+        "plscript": "Apply Effect.Breakdown +1 -> @T | Get @G Status.ActiveDuelspace | Operate SlotAtOffset 1 -> Inst | Log -> Inst-Next | Check Inst-Next != None | True: | Operate Opponent -> @S-P | Log Inst | Get Inst-Next Status.RemainingCards Inst | Loop [List] -> Inst-Card | Get Inst-Card Status.Character -> Inst-Owner | Get Inst-Owner Status.IsAlive -> Bool-Alive | Get Inst-Card Status.Destroyed -> Bool-Gone | Get Inst-Card Status.State | Operate Destroy -> Inst-Card If Bool-Alive && Bool-Gone == False && Inst != \"NEGATED\" | Loop-End | Check-End"
+      },
+      "description": "【拼点胜利】施加1层崩析，摧毁敌方下一交锋内的技能。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Dice",
+    "path": "/skills/7/dice/2/entries/2",
+    "new": {
+      "trigger": "on_clash_lose",
+      "operation": {
+        "plscript": "Operate Damage 1 -> @T"
+      },
+      "description": "【拼点失败】追加1点普通伤害。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Dice",
+    "path": "/skills/7/dice/3/entries/2",
+    "new": {
+      "trigger": "BEFORE RESOLVE_DIE_LEVEL",
+      "operation": {
+        "plscript": "Get @G Status.Event | Get Inst Status.ValueRef -> Inst-Bounds | Get @D Status.PrintedLevel | Operate ValueFloor Val -> Inst-Bounds | Operate ValueCeiling Val -> Inst-Bounds"
+      },
+      "protection": true,
+      "description": "骰子等级锁定为印刷等级。"
+    },
+    "envelope": [
+      "protection"
+    ],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Dice",
+    "path": "/skills/7/dice/3/entries/3",
+    "new": {
+      "trigger": "on_dice_use",
+      "operation": {
+        "plscript": "Get @C Status.Val-Repeats ?? 0 | Check Val > 0 | True: | Operate RepeatDie -> @D | Set Status.Val-Repeats = Val - 1 -> @C | Check-End"
+      },
+      "description": "高崩析分支中，本骰额外使用两次。"
+    },
+    "envelope": [],
+    "script": true
+  },
+  {
+    "id": "plan_b_sa_plscript",
+    "host": "Dice",
+    "path": "/skills/7/dice/3/entries/4",
+    "new": {
+      "trigger": "on_dice_hit",
+      "operation": {
+        "plscript": "Get @T Effect.Separation | Apply Effect.Separation + Val -> @T If Val > 0"
+      },
+      "description": "【命中时】目标每持有1层崩离，便再对其施加1层崩离。"
+    },
+    "envelope": [],
+    "script": true
+  }
+]

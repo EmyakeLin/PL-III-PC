@@ -1,0 +1,153 @@
+/* Text and actions have intrinsic block sizes. Only scroll surfaces own overflow. */
+body {
+  font-family: "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+  line-height: 1.6;
+  font-kerning: normal;
+}
+:where(main, nav, header, article, section, aside, .body, .sheet, .menuBody)
+  :where(.row, .spread, .group, .cluster, .pickList, .item, .chop, .caption, .flat, .primary, .outline) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  flex-wrap: wrap;
+}
+:is(#page, #pop, #overlay, #hints)
+  :is(
+    button:not(.tool, .dot, .lineNo, .choice),
+    .chop,
+    u,
+    .caption,
+    .trail,
+    .info,
+    .origin,
+    .sectionName
+  ) {
+  text-overflow: clip;
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  hyphens: none;
+  line-height: 1.65;
+  min-width: 0;
+  max-inline-size: 100%;
+  height: auto;
+  max-height: none;
+}
+:is(#page, #pop, #overlay, #hints)
+  :is(button:not(.tool, .dot, .lineNo), .item)
+  :is(u, span:not(.ic, .numtext, .tick)) {
+  line-height: inherit;
+  white-space: inherit;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  max-block-size: none;
+  text-overflow: clip;
+}
+body
+  :is(#page, #pop, #overlay)
+  button:is(.choice, .outline, .primary, .flat, .item, .die, .trigger, .token) {
+  block-size: auto;
+  min-block-size: var(--btn);
+  padding-block: 4px;
+}
+body :is(#page, #pop, #overlay) button:is(.outline, .primary, .flat, .choice, .die, .trigger) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+:is(#page, #pop, #overlay) :is(.chop, .row, .spread, .pickList, .group, .cluster) {
+  min-width: 0;
+  max-inline-size: 100%;
+}
+:is(#page, #pop, #overlay) :is(.chop, .caption, u, .origin) {
+  padding-block: 0.11em;
+}
+:is(#page, #pop, #overlay) :is(.item, .pickList, .spread, .cluster) {
+  flex-wrap: wrap;
+  height: auto;
+}
+:is(#page, #pop, #overlay) .item {
+  padding-block: 7px;
+  gap: 2px 8px;
+}
+:is(#page, #pop, #overlay) .item u {
+  flex: 1 1 7em;
+  text-align: start;
+}
+:is(#page, #pop, #overlay) .item .caption {
+  flex: 0 1 auto;
+  max-width: 100%;
+  white-space: normal;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+:is(#page, #pop, #overlay) :is(canvas, .nudge, .tool) {
+  flex-shrink: 0;
+}
+#page #bar {
+  min-height: var(--bar);
+  height: auto;
+  gap: 5px 9px;
+  flex-wrap: wrap;
+  padding-block: 8px;
+  background: white;
+}
+#bar .brand {
+  letter-spacing: -0.6px;
+}
+#bar .pack {
+  max-width: 26vw !important;
+  flex-shrink: 1;
+}
+#page #bar .hist {
+  flex-wrap: nowrap;
+}
+#bar .primary,
+.primary {
+  background: var(--accent);
+  color: white;
+}
+#bar .primary:hover,
+.primary:hover {
+  background: var(--deep);
+}
+#bar .flat {
+  padding-inline: 8px;
+}
+#page .choice.marked,
+#page .rules .active,
+#page .die.focus {
+  border-color: #a3cbbb;
+  box-shadow: inset 0 0 0 1px #b5dacc;
+  color: var(--deep);
+  background: var(--mint);
+}
+#page #rail,
+#page #rail .railEnd {
+  background: var(--railBg);
+}
+#page #rail .item.pick,
+#pop .item.pick {
+  background: var(--mint);
+  color: var(--deep);
+}
+#page #rail .item:not(.pick):hover {
+  background: #e7eee9;
+}
+#page #rail .item {
+  min-height: 36px;
+}
+#page #rail .item .caption {
+  font-variant-numeric: tabular-nums;
+}
+#switch {
+  display: none !important;
+}
+/* The workbench owns scroll anchoring. Browser heuristics may pick content that has just been replaced. */
+.desk,
+.matrix {
+  overflow-anchor: none;
+  scroll-behavior: auto;
+}

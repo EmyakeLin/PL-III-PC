@@ -1,0 +1,11 @@
+/* An empty control and its first typed character must occupy the same line box.
+   Keep placeholder colour independent, even on transparent highlighting surfaces. */
+:is(input, textarea)::placeholder {
+  font: inherit !important;
+  line-height: inherit !important;
+  letter-spacing: inherit !important;
+  word-spacing: inherit !important;
+  text-indent: inherit !important;
+  text-align: inherit !important;
+  text-transform: inherit !important;
+}

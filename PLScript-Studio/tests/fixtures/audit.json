@@ -1,0 +1,1609 @@
+{
+  "items": [
+    {
+      "classification": "A",
+      "number": 1,
+      "entry": {
+        "trigger": "on_turn_start",
+        "operation": {
+          "op": "program",
+          "code": [
+            "$self",
+            "剑刃近战命中",
+            0,
+            "SET_CHARACTER_STATE"
+          ]
+        },
+        "description": "重置灼燃剑刃的三次近战命中。"
+      },
+      "operation": {
+        "plscript": "Set Status.Val-Blade = 0 -> @S"
+      }
+    },
+    {
+      "classification": "A",
+      "number": 2,
+      "entry": {
+        "trigger": "on_dice_hit",
+        "operation": {
+          "op": "program",
+          "code": [
+            "$event.die.is_attack",
+            [
+              "$self.rule_state",
+              "剑刃近战命中",
+              0,
+              "LOOKUP",
+              3,
+              "LT",
+              [
+                "$event.die.effective_range",
+                0,
+                "EQ",
+                [
+                  "$event.target",
+                  "Burn",
+                  1,
+                  "STATUS",
+                  "$self",
+                  "剑刃近战命中",
+                  "$self.rule_state",
+                  "剑刃近战命中",
+                  0,
+                  "LOOKUP",
+                  1,
+                  "ADD",
+                  "SET_CHARACTER_STATE"
+                ],
+                "WHEN"
+              ],
+              [
+                {
+                  "keyword": "ignite",
+                  "credit": "die"
+                }
+              ],
+              "IF_ELSE"
+            ],
+            "WHEN"
+          ]
+        },
+        "description": "【命中时】前三次近战进攻骰命中各施加1烧伤。从第三次之后的下一次进攻骰命中起触发引燃，伤害归该骰。"
+      },
+      "operation": {
+        "plscript": "Get @D Status.IsAttack | Check Bool | True: | Get @S Status.Val-Blade ?? 0 -> Val-N | Check Val-N < 3 | True: | Get @D Status.EffectiveRange | Check Val == 0 | True: | Apply Effect.Burn +1 -> @T | Set Status.Val-Blade = Val-N + 1 -> @S | Check-End | False: | Operate Ignite -> @T Credit @D | Check-End | Check-End"
+      }
+    },
+    {
+      "classification": "A",
+      "number": 3,
+      "entry": {
+        "trigger": "on_turn_start",
+        "operation": {
+          "op": "program",
+          "code": [
+            "$self",
+            "信标耗能",
+            0,
+            "SET_CHARACTER_STATE"
+          ]
+        },
+        "description": "重置全队共用的信标耗能额度。"
+      },
+      "operation": {
+        "plscript": "Set Status.Val-Beacon = 0 -> @S"
+      }
+    },
+    {
+      "classification": "A",
+      "number": 4,
+      "entry": {
+        "trigger": "BEFORE RESOLVE_CLASH_SCORE",
+        "subject": "ally",
+        "operation": {
+          "op": "program",
+          "code": [
+            "$event.die.is_attack",
+            "$event.target",
+            "Burn",
+            "STATUS_COUNT",
+            4,
+            "GE",
+            "AND",
+            [
+              "$event.target",
+              "Burn",
+              "STATUS_COUNT",
+              4,
+              "FLOOR_DIV",
+              "$event.die",
+              "CHARACTER_OF",
+              "$self",
+              "EQ",
+              [
+                4
+              ],
+              [
+                2
+              ],
+              "IF_ELSE",
+              "MIN",
+              "$event.die.effective_range",
+              0,
+              "GT",
+              [
+                2,
+                "MUL"
+              ],
+              "WHEN",
+              "ADD",
+              "$event.die",
+              "$self",
+              true,
+              "SET_DIE_STATE"
+            ],
+            "WHEN"
+          ]
+        },
+        "description": "友方进攻骰拼点时，目标每4烧伤让拼点点数+1（至多+2）。远程按双倍计算；赫克自身的上限再翻倍。"
+      },
+      "operation": {
+        "plscript": "Get @D Status.IsAttack | Get @T Effect.Burn | Check Bool && Val >= 4 | True: | Val / 4 | Round-Down | Get @D Status.Card | Get Inst Status.Character | Set Val-Limit = 2 | Set Val-Limit = 4 If Inst === @S | Min Val, Val-Limit -> Val-Base | Get @D Status.EffectiveRange | Val-Base * 2 -> Val-Base If Val > 0 | Adjust ClashScore +Val-Base | Get @D Status.List-Beacons -> List-Marks | Add-Item @S -> List-Marks | Set Status.List-Beacons = List-Marks -> @D | Check-End"
+      }
+    },
+    {
+      "classification": "A",
+      "number": 5,
+      "entry": {
+        "trigger": "on_dice_hit",
+        "subject": "ally",
+        "when": [
+          {
+            "left": "$event.clash_result",
+            "op": "eq",
+            "right": "win"
+          }
+        ],
+        "operation": {
+          "op": "program",
+          "code": [
+            "$event.die.use_state",
+            "$self",
+            false,
+            "LOOKUP",
+            "$self.rule_state",
+            "信标耗能",
+            0,
+            "LOOKUP",
+            6,
+            "LT",
+            "AND",
+            "$self",
+            "Energy",
+            "STATUS_COUNT",
+            0,
+            "GT",
+            "AND",
+            [
+              "$self",
+              "信标耗能",
+              "$self.rule_state",
+              "信标耗能",
+              0,
+              "LOOKUP",
+              "$self",
+              "Energy",
+              1,
+              {
+                "call": "SPEND_STATUS",
+                "result": "result",
+                "default": 0
+              },
+              "ADD",
+              "SET_CHARACTER_STATE"
+            ],
+            "WHEN"
+          ]
+        },
+        "description": "【命中时】受本信标影响的友方骰子拼赢并命中时由赫克消耗1能源，每回合至多消耗6。"
+      },
+      "operation": {
+        "plscript": "Get @D Status.List-Beacons | Check List != None | True: | Operate Contains List, @S | Log | Get @S Status.Val-Beacon ?? 0 -> Val-Used | Get @S Effect.Energy | Check Bool && Val-Used < 6 && Val > 0 | True: | Spend @S Effect.Energy 1 | Log -> Val-Paid | Val-Paid ?? 0 | Val-Used + Val | Set Status.Val-Beacon = Val -> @S | Check-End | Check-End"
+      }
+    },
+    {
+      "classification": "A",
+      "number": 6,
+      "entry": {
+        "trigger": "AFTER ACTIVATE_STATUS",
+        "subject": "source",
+        "when": [
+          {
+            "left": "$event.status",
+            "op": "eq",
+            "right": "Burn"
+          },
+          {
+            "left": "$event.activation_kind",
+            "op": "eq",
+            "right": "ignite"
+          },
+          {
+            "left": "$event.result",
+            "op": "eq",
+            "right": true
+          }
+        ],
+        "operation": {
+          "op": "program",
+          "code": [
+            "$event.card.use_state",
+            "extra_ignite",
+            false,
+            "LOOKUP",
+            "NOT",
+            [
+              "$event.card",
+              "extra_ignite",
+              true,
+              "SET_SKILL_STATE",
+              {
+                "keyword": "ignite"
+              },
+              "$self",
+              "Energy",
+              2,
+              "STATUS"
+            ],
+            "WHEN"
+          ]
+        },
+        "description": "本技能期间触发引燃时，额外引燃一次并获得2能源；每次使用技能至多一次，额外引燃归技能。"
+      },
+      "operation": {
+        "plscript": "Get @C Status.Bool-Extra ?? False | Check Bool | False: | Set Status.Bool-Extra = True -> @C | Operate Ignite -> @T | Apply Effect.Energy +2 -> @S | Check-End"
+      }
+    },
+    {
+      "classification": "A",
+      "number": 7,
+      "entry": {
+        "trigger": "before_dice_use",
+        "operation": {
+          "op": "program",
+          "code": [
+            "$event.card.instantiated_dice",
+            [
+              "$event.item.clash_result",
+              "win",
+              "EQ"
+            ],
+            "FILTER",
+            "SIZE",
+            2,
+            "GE",
+            [
+              "$event.die",
+              2,
+              "DIE_LEVEL_ADD",
+              "$event.die",
+              "lunge_finish",
+              true,
+              "SET_DIE_STATE"
+            ],
+            "WHEN"
+          ]
+        },
+        "description": "本技能之前至少两次拼点胜利时，本骰等级提升2、伤害+1，命中时引燃并摧毁对阵技能。"
+      },
+      "operation": {
+        "plscript": "Get @C Status.MaterializedDice | Set Val-Wins = 0 | Loop [List] -> Inst-Die | Get Inst-Die Status.ClashResult -> Inst-Win | Val-Wins + 1 -> Val-Wins If Inst-Win == \"win\" | Loop-End | Check Val-Wins >= 2 | True: | Operate DieLevelAdd 2 -> @D | Set Status.Bool-Finish = True -> @D | Check-End"
+      }
+    },
+    {
+      "classification": "A",
+      "number": 8,
+      "entry": {
+        "trigger": "BEFORE DAMAGE",
+        "subject": "source",
+        "when": [
+          {
+            "left": "$event.damage_part",
+            "op": "eq",
+            "right": true
+          }
+        ],
+        "operation": {
+          "op": "program",
+          "code": [
+            "$event.damage_die",
+            "$owner",
+            "EQ",
+            "$event.die.use_state",
+            "lunge_finish",
+            false,
+            "LOOKUP",
+            "AND",
+            [
+              1,
+              "amount",
+              "STORE",
+              "$event.target",
+              "$event.modifiers",
+              "damage_add",
+              "$local.amount",
+              "normal",
+              "ADD_DAMAGE_MODIFIER"
+            ],
+            "WHEN"
+          ]
+        },
+        "description": "满足前两胜的末骰伤害部分+1。"
+      },
+      "operation": {
+        "plscript": "Get @G Status.Event | Get Inst Status.DamageDie -> Inst-Hit | Get @D Status.Bool-Finish ?? False | Operate AddDamageModifier modifiers, damage_add, 1, normal -> @T If Inst-Hit == @O && Bool"
+      }
+    },
+    {
+      "classification": "A",
+      "number": 9,
+      "entry": {
+        "trigger": "on_dice_hit",
+        "operation": {
+          "op": "program",
+          "code": [
+            "$event.die.use_state",
+            "lunge_finish",
+            false,
+            "LOOKUP",
+            [
+              {
+                "keyword": "ignite"
+              },
+              "$event.opponent_card",
+              "DESTROY"
+            ],
+            "WHEN"
+          ]
+        },
+        "description": "【命中时】达成前两胜时，命中触发引燃并摧毁对方技能。"
+      },
+      "operation": {
+        "plscript": "Get @D Status.Bool-Finish ?? False | Check Bool | True: | Operate Ignite -> @T | Operate Destroy -> @T-C | Check-End"
+      }
+    },
+    {
+      "classification": "A",
+      "number": 10,
+      "entry": {
+        "trigger": "BEFORE RESOLVE_DIE_LEVEL",
+        "operation": {
+          "op": "program",
+          "code": [
+            "$self",
+            "Concentration",
+            "STATUS_COUNT",
+            "ADD"
+          ]
+        },
+        "description": "本骰等级提升等同于凝聚层数，并无视等量远程等级。"
+      },
+      "operation": {
+        "plscript": "Get @S Effect.Concentration | Adjust Level +Val"
+      }
+    },
+    {
+      "classification": "A",
+      "number": 13,
+      "entry": {
+        "trigger": "on_dice_hit",
+        "description": "【命中时】施加1烧伤，凝聚至少3层时引燃。",
+        "operation": {
+          "op": "program",
+          "code": [
+            "$event.target",
+            "Burn",
+            1,
+            "STATUS",
+            "$self",
+            "Concentration",
+            "STATUS_COUNT",
+            3,
+            "GE",
+            [
+              {
+                "keyword": "ignite"
+              }
+            ],
+            "WHEN"
+          ]
+        }
+      },
+      "operation": {
+        "plscript": "Apply Effect.Burn +1 -> @T | Get @S Effect.Concentration | Operate Ignite -> @T If Val >= 3"
+      }
+    },
+    {
+      "classification": "A",
+      "number": 14,
+      "entry": {
+        "trigger": "on_skill_use",
+        "description": "【使用时】消耗全部能源。每消耗4层，本技能骰级+1。每消耗2层，首骰命中时额外施加1烧伤。",
+        "operation": {
+          "op": "program",
+          "code": [
+            "$self",
+            "Energy",
+            "all",
+            {
+              "call": "SPEND_STATUS",
+              "result": "result",
+              "default": 0
+            },
+            "paid",
+            "STORE",
+            "$event.card",
+            {
+              "local": "paid"
+            },
+            4,
+            "FLOOR_DIV",
+            "SKILL_LEVEL_ADD",
+            "$event.card",
+            "首骰额外烧伤",
+            {
+              "local": "paid"
+            },
+            2,
+            "FLOOR_DIV",
+            "SET_SKILL_STATE"
+          ]
+        }
+      },
+      "operation": {
+        "plscript": "Spend @S Effect.Energy All | Log -> Val-Paid | Val-Paid ?? 0 -> Val-Paid | Val-Paid / 4 | Round-Down | Operate SkillLevelAdd Val -> @C | Val-Paid / 2 | Round-Down | Set Status.Val-ExtraBurn = Val -> @C"
+      }
+    },
+    {
+      "classification": "A",
+      "number": 15,
+      "entry": {
+        "trigger": "on_skill_use",
+        "description": "【使用时】凝聚至少1层则本技能骰子基础值+2，至少2层无视2级远程，至少3层令首骰驻留。首骰拼输仍可命中，跳过伤害部分。",
+        "operation": {
+          "op": "program",
+          "code": [
+            "$event.card",
+            "使用时凝聚",
+            "$self",
+            "Concentration",
+            "STATUS_COUNT",
+            "SET_SKILL_STATE"
+          ]
+        }
+      },
+      "operation": {
+        "plscript": "Get @S Effect.Concentration | Set Status.Val-AtUse = Val -> @C"
+      }
+    },
+    {
+      "classification": "A",
+      "number": 16,
+      "entry": {
+        "trigger": "before_dice_use",
+        "description": "若使用时凝聚至少1层，本骰基础值+2。",
+        "operation": {
+          "op": "program",
+          "code": [
+            "$event.card.use_state",
+            "使用时凝聚",
+            0,
+            "LOOKUP",
+            1,
+            "GE",
+            [
+              "$event.die",
+              2,
+              "DIE_BASE_ADD"
+            ],
+            "WHEN"
+          ]
+        }
+      },
+      "operation": {
+        "plscript": "Get @C Status.Val-AtUse ?? 0 | Operate DieBaseAdd 2 -> @D If Val >= 1"
+      }
+    },
+    {
+      "classification": "A",
+      "number": 17,
+      "entry": {
+        "trigger": "on_clash_lose",
+        "description": "【拼点失败】驻留时拼输仍可命中，跳过伤害部分。",
+        "operation": {
+          "op": "program",
+          "code": [
+            "$event.card.use_state",
+            "使用时凝聚",
+            0,
+            "LOOKUP",
+            3,
+            "GE",
+            [
+              "$event.die",
+              "effects_only",
+              null,
+              "QUEUE_HIT"
+            ],
+            "WHEN"
+          ]
+        }
+      },
+      "operation": {
+        "plscript": "Get @C Status.Val-AtUse ?? 0 | Operate QueueHit effects_only, None -> @D If Val >= 3"
+      }
+    },
+    {
+      "classification": "A",
+      "number": 18,
+      "entry": {
+        "trigger": "on_dice_hit",
+        "description": "【命中时】施加2烧伤及使用时取得的额外烧伤，然后引燃。",
+        "operation": {
+          "op": "program",
+          "code": [
+            "$event.target",
+            "Burn",
+            2,
+            "$event.card.use_state",
+            "首骰额外烧伤",
+            0,
+            "LOOKUP",
+            "ADD",
+            "STATUS",
+            {
+              "keyword": "ignite"
+            }
+          ]
+        }
+      },
+      "operation": {
+        "plscript": "Get @C Status.Val-ExtraBurn ?? 0 | + 2 | Apply Effect.Burn +Val -> @T | Operate Ignite -> @T"
+      }
+    },
+    {
+      "classification": "A",
+      "number": 19,
+      "entry": {
+        "trigger": "on_dice_hit",
+        "description": "【命中时】触发引燃。",
+        "operation": {
+          "keyword": "ignite"
+        }
+      },
+      "operation": {
+        "plscript": "Operate Ignite -> @T"
+      }
+    },
+    {
+      "classification": "A",
+      "number": 20,
+      "entry": {
+        "trigger": "on_dice_hit",
+        "description": "【命中时】触发引燃。",
+        "operation": {
+          "keyword": "ignite"
+        }
+      },
+      "operation": {
+        "plscript": "Operate Ignite -> @T"
+      }
+    },
+    {
+      "classification": "A",
+      "number": 22,
+      "entry": {
+        "trigger": "BEFORE RESOLVE_DIE_LEVEL",
+        "operation": {
+          "op": "program",
+          "code": [
+            "$event.target",
+            "DUP",
+            "NOT",
+            [
+              "POP",
+              "$event.card",
+              "SELECT_SKILL_TARGET"
+            ],
+            "WHEN",
+            "skill_recipient",
+            "STORE",
+            "$local.skill_recipient",
+            [
+              "$self.speed",
+              "$local.skill_recipient.speed",
+              "SUB",
+              2,
+              "FLOOR_DIV",
+              0,
+              3,
+              "CLAMP",
+              "ADD"
+            ],
+            "WHEN"
+          ]
+        },
+        "description": "个人速度每领先目标2点，骰子等级+1（至多+3）。"
+      },
+      "operation": {
+        "plscript": "Get @C Target:Select -> Inst-Foe | Check Inst-Foe != None | True: | Get @S Status.Speed -> Val-Self | Get Inst-Foe Status.Speed | Val-Self - Val | / 2 | Round-Down | Max 0 | Min 3 | Adjust Level +Val | Check-End"
+      }
+    },
+    {
+      "classification": "A",
+      "number": 23,
+      "entry": {
+        "trigger": "BEFORE STATUS",
+        "subject": "source",
+        "when": [
+          {
+            "left": "$event.status",
+            "op": "eq",
+            "right": "Burn"
+          },
+          {
+            "left": "$pending.amount",
+            "op": "ge",
+            "right": 1
+          }
+        ],
+        "operation": {
+          "op": "program",
+          "code": [
+            "$event.target",
+            "DUP",
+            "NOT",
+            [
+              "POP",
+              "$event.card",
+              "SELECT_SKILL_TARGET"
+            ],
+            "WHEN",
+            "skill_recipient",
+            "STORE",
+            "$local.skill_recipient",
+            [
+              "$self.speed",
+              "$local.skill_recipient.speed",
+              "SUB",
+              2,
+              "FLOOR_DIV",
+              0,
+              3,
+              "CLAMP",
+              "ADD"
+            ],
+            "WHEN"
+          ]
+        },
+        "description": "个人速度每领先目标2点，本次施加的烧伤+1（至多+3）。"
+      },
+      "operation": {
+        "plscript": "Get @C Target:Select -> Inst-Foe | Check Inst-Foe != None | True: | Get @S Status.Speed -> Val-Self | Get Inst-Foe Status.Speed | Val-Self - Val | / 2 | Round-Down | Max 0 | Min 3 | Adjust Amount +Val | Check-End"
+      }
+    },
+    {
+      "classification": "A",
+      "number": 25,
+      "entry": {
+        "trigger": "on_skill_use",
+        "operation": {
+          "op": "program",
+          "code": [
+            "$player",
+            "OPPONENT",
+            {
+              "field": "side"
+            },
+            "Burn",
+            "PAIR",
+            "$game.resolving_duel.status_lost",
+            "SWAP",
+            0,
+            "LOOKUP",
+            4,
+            "FLOOR_DIV",
+            "bands",
+            "STORE",
+            "$owner",
+            {
+              "local": "bands"
+            },
+            "$owner.use_state",
+            "烧伤档位",
+            0,
+            "LOOKUP",
+            "SUB",
+            2,
+            "MUL",
+            "SKILL_FINAL_ADD",
+            "$owner",
+            "烧伤档位",
+            {
+              "local": "bands"
+            },
+            "SET_SKILL_STATE"
+          ]
+        },
+        "description": "【使用时】本交锋内对方每失去4烧伤，本技能最终点数+2，计入本技能使用前的消耗。"
+      },
+      "operation": {
+        "plscript": "Get @G Status.ResolvingDuel -> Inst-Duel | Get @S-P Status.Opponent -> Inst-Foe | Get Inst-Duel Status.LostStacks Inst-Foe, Effect.Burn ?? 0 | Val / 4 | Round-Down -> Val-Bands | Get @O Status.Val-Bands ?? 0 | Val-Bands - Val | Val * 2 | Operate SkillFinalAdd Val -> @O | Set Status.Val-Bands = Val-Bands -> @O"
+      }
+    },
+    {
+      "classification": "A",
+      "number": 26,
+      "entry": {
+        "trigger": "on_status_changed",
+        "subject": "enemy",
+        "when": [
+          {
+            "left": "$event.status",
+            "op": "eq",
+            "right": "Burn"
+          }
+        ],
+        "operation": {
+          "op": "program",
+          "code": [
+            "$event.actual_delta",
+            0,
+            "LT",
+            [
+              "$player",
+              "OPPONENT",
+              {
+                "field": "side"
+              },
+              "Burn",
+              "PAIR",
+              "$game.resolving_duel.status_lost",
+              "SWAP",
+              0,
+              "LOOKUP",
+              4,
+              "FLOOR_DIV",
+              "bands",
+              "STORE",
+              "$owner",
+              {
+                "local": "bands"
+              },
+              "$owner.use_state",
+              "烧伤档位",
+              0,
+              "LOOKUP",
+              "SUB",
+              2,
+              "MUL",
+              "SKILL_FINAL_ADD",
+              "$owner",
+              "烧伤档位",
+              {
+                "local": "bands"
+              },
+              "SET_SKILL_STATE"
+            ],
+            "WHEN"
+          ]
+        },
+        "description": "交锋中的烧伤继续减少时，立即更新本技能最终点数。"
+      },
+      "operation": {
+        "plscript": "Get @G Status.Event | Get Inst Status.ActualDelta -> Val-Delta | Check Val-Delta < 0 | True: | Get @G Status.ResolvingDuel -> Inst-Duel | Get @S-P Status.Opponent -> Inst-Foe | Get Inst-Duel Status.LostStacks Inst-Foe, Effect.Burn ?? 0 | Val / 4 | Round-Down -> Val-Bands | Get @O Status.Val-Bands ?? 0 | Val-Bands - Val | Val * 2 | Operate SkillFinalAdd Val -> @O | Set Status.Val-Bands = Val-Bands -> @O | Check-End"
+      }
+    },
+    {
+      "classification": "A",
+      "number": 31,
+      "entry": {
+        "trigger": "after_skill_use",
+        "description": "【使用后】可选择进入拔芯。",
+        "when": [
+          {
+            "left": {
+              "field": "$self.statuses",
+              "key": "CoreExtraction",
+              "default": 0
+            },
+            "op": "eq",
+            "right": 0
+          }
+        ],
+        "operation": {
+          "op": "program",
+          "code": [
+            {
+              "literal": {
+                "title": "瞬拔·一线火",
+                "description": "是否在技能使用后进入拔芯？",
+                "optional": true,
+                "options": [
+                  {
+                    "id": "enter_core_after",
+                    "label": "顺势拔芯",
+                    "then": {
+                      "op": "program",
+                      "code": [
+                        "$self",
+                        "CoreExtraction",
+                        1,
+                        "STATUS"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "CHOOSE_OPTION"
+          ]
+        }
+      },
+      "operation": {
+        "plscript": "Choose Gift",
+        "choices": {
+          "Gift": {
+            "title": "瞬拔·一线火",
+            "description": "是否在技能使用后进入拔芯？",
+            "optional": true,
+            "options": [
+              {
+                "id": "enter_core_after",
+                "label": "顺势拔芯",
+                "then": {
+                  "plscript": "Apply Effect.CoreExtraction +1 -> @S"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "classification": "A",
+      "number": 32,
+      "entry": {
+        "trigger": "after_skill_use",
+        "description": "【使用后】若场上无剑壳镇压，可选择解除拔芯并获得 2 护盾。",
+        "when": [
+          {
+            "left": {
+              "field": "$self.statuses",
+              "key": "CoreExtraction",
+              "default": 0
+            },
+            "op": "gt",
+            "right": 0
+          },
+          {
+            "left": {
+              "field": "$self.statuses",
+              "key": "ExternalScabbard",
+              "default": 0
+            },
+            "op": "eq",
+            "right": 0
+          }
+        ],
+        "operation": {
+          "op": "program",
+          "code": [
+            {
+              "literal": {
+                "title": "瞬拔·一线火",
+                "description": "是否解除拔芯并获得 2 护盾？",
+                "optional": true,
+                "options": [
+                  {
+                    "id": "sheath_and_shield",
+                    "label": "归鞘并获得 2 护盾",
+                    "then": {
+                      "op": "program",
+                      "code": [
+                        "$self",
+                        "CoreExtraction",
+                        -1,
+                        "STATUS",
+                        "$self",
+                        "normal",
+                        2,
+                        "SHIELD"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "CHOOSE_OPTION"
+          ]
+        }
+      },
+      "operation": {
+        "plscript": "Choose Gift",
+        "choices": {
+          "Gift": {
+            "title": "瞬拔·一线火",
+            "description": "是否解除拔芯并获得 2 护盾？",
+            "optional": true,
+            "options": [
+              {
+                "id": "sheath_and_shield",
+                "label": "归鞘并获得 2 护盾",
+                "then": {
+                  "plscript": "Apply Effect.CoreExtraction -1 -> @S | Operate Shield normal, 2 -> @S"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "classification": "A",
+      "number": 34,
+      "entry": {
+        "trigger": "on_skill_use",
+        "description": "【使用时】若处于拔芯且场上无剑壳镇压，可选择解除拔芯；获得 2 强化护盾与 1 偏转力场。",
+        "operation": {
+          "op": "program",
+          "code": [
+            "$self",
+            "reinforced",
+            2,
+            "SHIELD",
+            "$self",
+            "DeflectionField",
+            1,
+            "STATUS",
+            "$self",
+            "CoreExtraction",
+            "STATUS_COUNT",
+            0,
+            "GT",
+            "$self",
+            "ExternalScabbard",
+            "STATUS_COUNT",
+            0,
+            "EQ",
+            "AND",
+            [
+              {
+                "literal": {
+                  "title": "错身力场盾",
+                  "description": "是否于使用时解除拔芯？",
+                  "optional": true,
+                  "options": [
+                    {
+                      "id": "sheath_on_sidestep",
+                      "label": "解除拔芯",
+                      "then": {
+                        "op": "program",
+                        "code": [
+                          "$self",
+                          "CoreExtraction",
+                          -1,
+                          "STATUS"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              "CHOOSE_OPTION"
+            ],
+            "WHEN"
+          ]
+        }
+      },
+      "operation": {
+        "plscript": "Operate Shield reinforced, 2 -> @S | Apply Effect.DeflectionField +1 -> @S | Get @S Effect.CoreExtraction -> Val-Core | Get @S Effect.ExternalScabbard | Choose Gift If Val-Core > 0 && Val == 0",
+        "choices": {
+          "Gift": {
+            "title": "错身力场盾",
+            "description": "是否于使用时解除拔芯？",
+            "optional": true,
+            "options": [
+              {
+                "id": "sheath_on_sidestep",
+                "label": "解除拔芯",
+                "then": {
+                  "plscript": "Apply Effect.CoreExtraction -1 -> @S"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "classification": "A",
+      "number": 35,
+      "entry": {
+        "trigger": "after_skill_use",
+        "description": "【使用后】可选择解除拔芯并获得 3 护盾。",
+        "when": [
+          {
+            "left": {
+              "field": "$self.statuses",
+              "key": "CoreExtraction",
+              "default": 0
+            },
+            "op": "gt",
+            "right": 0
+          }
+        ],
+        "operation": {
+          "op": "program",
+          "code": [
+            {
+              "literal": {
+                "title": "归城回斩",
+                "description": "是否解除拔芯并获得 3 护盾？",
+                "optional": true,
+                "options": [
+                  {
+                    "id": "sheath_after_recall_slash",
+                    "label": "归鞘并获得 3 护盾",
+                    "then": {
+                      "op": "program",
+                      "code": [
+                        "$self",
+                        "CoreExtraction",
+                        -1,
+                        "STATUS",
+                        "$self",
+                        "normal",
+                        3,
+                        "SHIELD"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "CHOOSE_OPTION"
+          ]
+        }
+      },
+      "operation": {
+        "plscript": "Choose Gift",
+        "choices": {
+          "Gift": {
+            "title": "归城回斩",
+            "description": "是否解除拔芯并获得 3 护盾？",
+            "optional": true,
+            "options": [
+              {
+                "id": "sheath_after_recall_slash",
+                "label": "归鞘并获得 3 护盾",
+                "then": {
+                  "plscript": "Apply Effect.CoreExtraction -1 -> @S | Operate Shield normal, 3 -> @S"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "classification": "A",
+      "number": 40,
+      "entry": {
+        "trigger": "before_attack_target",
+        "subject": "any",
+        "when": [
+          {
+            "left": "$event.one_sided",
+            "op": "eq",
+            "right": true
+          },
+          {
+            "left": "$event.die",
+            "op": "ne",
+            "right": null
+          },
+          {
+            "left": "$event.die.can_attack_alone",
+            "op": "eq",
+            "right": true
+          },
+          {
+            "left": "$event.target.player",
+            "op": "eq",
+            "right": "$self.player"
+          },
+          {
+            "left": "$event.target",
+            "op": "ne",
+            "right": "$self"
+          },
+          {
+            "left": "$self.shield",
+            "op": "ge",
+            "right": 2
+          },
+          {
+            "left": {
+              "field": "$self.turn_state",
+              "key": "重盾顶退次数",
+              "default": 0
+            },
+            "op": "lt",
+            "right": 1
+          }
+        ],
+        "description": "即将有其他友方角色受到单方面攻击时，消耗 2 护盾转火至自身并以 -重盾顶退- 迎击（每回合 1 次，选择性触发）。",
+        "operation": {
+          "op": "program",
+          "code": [
+            {
+              "literal": {
+                "title": "重盾顶退 · 援护转火",
+                "description": "友方即将遭受单方面攻击，是否消耗 2 护盾替其接下攻击并使用 -重盾顶退- 迎击？",
+                "optional": true,
+                "options": [
+                  {
+                    "id": "guard_redirect",
+                    "label": "消耗 2 护盾顶退迎击",
+                    "then": {
+                      "op": "program",
+                      "code": [
+                        "$event.die",
+                        "$self",
+                        {
+                          "call": "REDIRECT_ATTACK",
+                          "result": "result",
+                          "default": false
+                        },
+                        [
+                          "$self",
+                          "normal",
+                          -2,
+                          "SHIELD",
+                          "$self",
+                          "重盾顶退次数",
+                          "$self.turn_state",
+                          "重盾顶退次数",
+                          0,
+                          "LOOKUP",
+                          1,
+                          "ADD",
+                          "SET_TURN_STATE",
+                          "$event.die",
+                          "重盾顶退已触发",
+                          "$self",
+                          "SET_DIE_STATE"
+                        ],
+                        "WHEN"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "CHOOSE_OPTION"
+          ]
+        }
+      },
+      "operation": {
+        "plscript": "Choose Gift",
+        "choices": {
+          "Gift": {
+            "title": "重盾顶退 · 援护转火",
+            "description": "友方即将遭受单方面攻击，是否消耗 2 护盾替其接下攻击并使用 -重盾顶退- 迎击？",
+            "optional": true,
+            "options": [
+              {
+                "id": "guard_redirect",
+                "label": "消耗 2 护盾顶退迎击",
+                "then": {
+                  "plscript": "Operate RedirectAttack @S -> @D | Log | Check Bool | True: | Operate Shield normal, -2 -> @S | Get @S Status.TurnState -> Inst-Turn | Get Inst-Turn Status.Val-Guards ?? 0 | Set Status.Val-Guards = Val + 1 -> Inst-Turn | Set Status.Inst-Guard = @S -> @D | Check-End"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "classification": "A",
+      "number": 41,
+      "entry": {
+        "trigger": "before_one_sided_attack",
+        "subject": "target",
+        "when": [
+          {
+            "left": "$event.die",
+            "op": "ne",
+            "right": null
+          },
+          {
+            "left": "$event.die.can_attack_alone",
+            "op": "eq",
+            "right": true
+          }
+        ],
+        "description": "自身受到单方面攻击（含援护转火）时，可使用 -重盾顶退- 迎击（每回合 1 次，选择性触发）。",
+        "operation": {
+          "op": "program",
+          "code": [
+            "$event.die.use_state",
+            "重盾顶退已触发",
+            null,
+            "LOOKUP",
+            "$self",
+            "IS",
+            [
+              "$self",
+              "$self.skill_data",
+              [
+                "$event.item.id",
+                "cang_feng_ji_lan_heavy_bash",
+                "EQ"
+              ],
+              "FILTER",
+              "FIRST",
+              "SKILL_COPY",
+              "respond_to_die",
+              "INSERT_SKILL"
+            ],
+            [
+              "$self.shield",
+              2,
+              "GE",
+              "$self.turn_state",
+              "重盾顶退次数",
+              0,
+              "LOOKUP",
+              1,
+              "LT",
+              "AND",
+              [
+                {
+                  "literal": {
+                    "title": "重盾顶退 · 迎击",
+                    "description": "自身即将遭受单方面攻击，是否消耗 2 护盾使用 -重盾顶退- 迎击？",
+                    "optional": true,
+                    "options": [
+                      {
+                        "id": "self_guard_bash",
+                        "label": "消耗 2 护盾使用 -重盾顶退-",
+                        "then": {
+                          "op": "program",
+                          "code": [
+                            "$self",
+                            "normal",
+                            -2,
+                            "SHIELD",
+                            "$self",
+                            "重盾顶退次数",
+                            "$self.turn_state",
+                            "重盾顶退次数",
+                            0,
+                            "LOOKUP",
+                            1,
+                            "ADD",
+                            "SET_TURN_STATE",
+                            "$self",
+                            "$self.skill_data",
+                            [
+                              "$event.item.id",
+                              "cang_feng_ji_lan_heavy_bash",
+                              "EQ"
+                            ],
+                            "FILTER",
+                            "FIRST",
+                            "SKILL_COPY",
+                            "respond_to_die",
+                            "INSERT_SKILL"
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                },
+                "CHOOSE_OPTION"
+              ],
+              "WHEN"
+            ],
+            "IF_ELSE"
+          ]
+        }
+      },
+      "operation": {
+        "plscript": "Get @D Status.Inst-Guard | Check Inst === @S | True: | Run Guard | False: | Get @S Status.Shield -> Val-Shield | Get @S Status.TurnState | Get Inst Status.Val-Guards ?? 0 | Choose Gift If Val-Shield >= 2 && Val < 1 | Check-End",
+        "choices": {
+          "Gift": {
+            "title": "重盾顶退 · 迎击",
+            "description": "自身即将遭受单方面攻击，是否消耗 2 护盾使用 -重盾顶退- 迎击？",
+            "optional": true,
+            "options": [
+              {
+                "id": "self_guard_bash",
+                "label": "消耗 2 护盾使用 -重盾顶退-",
+                "then": {
+                  "plscript": "Operate Shield normal, -2 -> @S | Get @S Status.TurnState -> Inst-Turn | Get Inst-Turn Status.Val-Guards ?? 0 | Set Status.Val-Guards = Val + 1 -> Inst-Turn | Run Guard"
+                }
+              }
+            ]
+          }
+        },
+        "runs": {
+          "Guard": "Get @S Status.SkillCards | Loop [List] -> Inst-Card | Get Inst-Card Status.ID | Continue If Inst != \"cang_feng_ji_lan_heavy_bash\" | Operate SkillCopy Inst-Card -> @S | Log -> Inst-Copy | Operate InsertSkill respond_to_die -> Inst-Copy | Break | Loop-End"
+        }
+      }
+    },
+    {
+      "classification": "A",
+      "number": 43,
+      "entry": {
+        "trigger": "BEFORE PAY_COST",
+        "subject": "source",
+        "hidden": true,
+        "when": [
+          {
+            "left": {
+              "field": "$self.rule_state",
+              "key": "plscript//Bool-FurnaceDiscount",
+              "default": false
+            },
+            "op": "eq",
+            "right": true
+          }
+        ],
+        "description": "本局首次使用时费用−1。",
+        "operation": {
+          "op": "program",
+          "code": [
+            "$event.card",
+            "$owner",
+            "IS",
+            [
+              1,
+              "SUB",
+              0,
+              "MAX"
+            ],
+            "WHEN"
+          ]
+        }
+      },
+      "operation": {
+        "plscript": "Adjust Cost -1 If @C === @O"
+      }
+    },
+    {
+      "classification": "A",
+      "number": 44,
+      "entry": {
+        "trigger": "BEFORE PAY_COST",
+        "subject": "source",
+        "when": [
+          {
+            "left": {
+              "field": "$event.card.use_state",
+              "key": "plscript//Bool-PassiveGuard",
+              "default": false
+            },
+            "op": "eq",
+            "right": true
+          }
+        ],
+        "description": "在开牌前被动迎击时，该技能费用−1。",
+        "operation": {
+          "op": "program",
+          "code": [
+            1,
+            "SUB",
+            0,
+            "MAX"
+          ]
+        }
+      },
+      "operation": {
+        "plscript": "Adjust Cost -1"
+      }
+    },
+    {
+      "classification": "A",
+      "number": 45,
+      "entry": {
+        "protection": true,
+        "trigger": "BEFORE RESOLVE_RANGE_DEFICIT",
+        "subject": "source",
+        "when": [
+          {
+            "left": {
+              "field": "$event.card.use_state",
+              "key": "plscript//Bool-PassiveGuard",
+              "default": false
+            },
+            "op": "eq",
+            "right": true
+          }
+        ],
+        "description": "在开牌前被动迎击时，该技能无视 1 级远程。",
+        "operation": {
+          "op": "program",
+          "code": [
+            1,
+            "SUB",
+            0,
+            "MAX"
+          ]
+        }
+      },
+      "operation": {
+        "plscript": "Adjust Range -1"
+      }
+    },
+    {
+      "classification": "A",
+      "number": 50,
+      "entry": {
+        "trigger": "BEFORE STATUS",
+        "subject": "target",
+        "when": [
+          {
+            "left": "$event.status",
+            "op": "eq",
+            "right": "Charge"
+          },
+          {
+            "left": "$pending.amount",
+            "op": "ge",
+            "right": 1
+          },
+          {
+            "left": {
+              "field": "$self.statuses",
+              "key": "PureEnergy",
+              "default": 0
+            },
+            "op": "ge",
+            "right": 3
+          }
+        ],
+        "operation": {
+          "op": "program",
+          "code": [
+            "POP",
+            0
+          ]
+        },
+        "description": "纯能不少于3层时，无法获得充能。"
+      },
+      "operation": {
+        "plscript": "Adjust Amount 0"
+      }
+    },
+    {
+      "classification": "A",
+      "number": 51,
+      "entry": {
+        "trigger": "BEFORE SPEND_STATUS",
+        "subject": "target",
+        "when": [
+          {
+            "left": "$event.status",
+            "op": "eq",
+            "right": "Charge"
+          },
+          {
+            "left": "$pending.amount",
+            "op": "ge",
+            "right": 1
+          },
+          {
+            "left": {
+              "field": "$self.statuses",
+              "key": "PureEnergy",
+              "default": 0
+            },
+            "op": "ge",
+            "right": 3
+          }
+        ],
+        "operation": {
+          "op": "program",
+          "code": [
+            1,
+            "ADD"
+          ]
+        },
+        "description": "纯能不少于3层时，定量消耗的充能+1。"
+      },
+      "operation": {
+        "plscript": "Adjust Amount +1"
+      }
+    },
+    {
+      "classification": "A",
+      "number": 54,
+      "entry": {
+        "trigger": "after_dice_use",
+        "operation": {
+          "op": "program",
+          "code": [
+            "$event.die.is_attack",
+            "$event.die.did_deal_damage",
+            "NOT",
+            "AND",
+            "$event.target.is_alive",
+            "AND",
+            [
+              "$self",
+              "Breakdown",
+              "STATUS_COUNT",
+              6,
+              "GE",
+              [
+                {
+                  "op": "damage",
+                  "amount": 2,
+                  "grade": "pierce",
+                  "credit": "die"
+                }
+              ],
+              [
+                {
+                  "op": "damage",
+                  "amount": 1,
+                  "grade": "pierce",
+                  "credit": "die"
+                }
+              ],
+              "IF_ELSE"
+            ],
+            "WHEN"
+          ]
+        },
+        "description": "【用骰后】进攻骰使用后，若本骰未成功造成任何直伤，则对目标造成1点穿甲伤害；自身崩析不少于6层则改为2点穿甲伤害。此追伤仍受远程压制。"
+      },
+      "operation": {
+        "plscript": "Get @D Status.IsAttack -> Bool-Attack | Get @D Status.DidDealDamage -> Bool-Hit | Get @T Status.IsAlive | Check Bool-Attack && Bool-Hit == False && Bool | True: | Get @S Effect.Breakdown | Set Val-N = 1 | Set Val-N = 2 If Val >= 6 | Operate Damage Val-N, pierce -> @T Credit @D | Check-End"
+      }
+    },
+    {
+      "classification": "A",
+      "number": 59,
+      "entry": {
+        "trigger": "on_dice_use",
+        "hidden": true,
+        "operation": {
+          "op": "program",
+          "code": [
+            "$owner.use_state",
+            "plscript//Bool-HighWind",
+            false,
+            "LOOKUP",
+            [
+              {
+                "op": "damage",
+                "amount": 1,
+                "grade": "pierce",
+                "credit": "die"
+              }
+            ],
+            "WHEN"
+          ]
+        },
+        "description": "高崩析分支中，每颗骰子使用时追加1点穿甲伤害。"
+      },
+      "operation": {
+        "plscript": "Get @O Status.Bool-HighWind ?? False | Operate Damage 1, pierce -> @T Credit @D If Bool"
+      }
+    }
+  ]
+}
