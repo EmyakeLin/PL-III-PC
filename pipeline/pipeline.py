@@ -1,7 +1,7 @@
 from collections import deque
 from contextlib import contextmanager
 from typing import TYPE_CHECKING
-from weakref import WeakSet
+from weakref import WeakKeyDictionary, WeakSet
 
 from models.card import CardState
 from models.duel import ClashPair, DuelSpace
@@ -65,6 +65,7 @@ class SidePipeline:
         self.current_node = None
         self.blocked_at = None
         self.card = None
+        self.use_id = None
         self.die = None
         self.paid = None
         self.payment = None
@@ -141,6 +142,8 @@ class Pipeline:
         self.is_finished = False
         self._frames = []
         self._rounds_started = 0
+        self._uses_started = 0
+        self._last_use = WeakKeyDictionary()
         self._closed_slots = WeakSet()
         self._pending_special_duels = []
 
@@ -692,6 +695,14 @@ class Pipeline:
             return None
         return next((p for p in enemies if p.lane == "front"), enemies[0])
 
+    def _bind_skill(self, pipe, card, *, resume=False):
+        # The same physical card may be played again. Only a resumed tail
+        # belongs to a previous use, even when it joins another track.
+        if not resume or card not in self._last_use:
+            self._uses_started += 1
+            self._last_use[card] = self._uses_started
+        pipe.card, pipe.use_id = card, self._last_use[card]
+
     def _play_slot(self, slot, pipes):
         for pipe in pipes:
             pipe.push_pack(steps.DUEL if pipe.lane == "front" else steps.REAR_DUEL)
@@ -751,7 +762,8 @@ class Pipeline:
                     card = self._slot_next_card(slot, pipe, advance=True)
                     if card is None:
                         continue
-                    pipe.card = card
+                    tail = pipe.lane == "front" and slot.tail_is_live(card)
+                    self._bind_skill(pipe, card, resume=tail)
                     pipe.paid = None
                     pipe.payment = None
                     pipe.withdrawn = pipe.used = False
@@ -769,7 +781,7 @@ class Pipeline:
                                    inherited_target if inherited_target is not None else
                                    slot.resolve_target_character(pipe.side)
                                    if frame.interrupt or frame.space is self.game.pre_reveal.space else None)
-                    if pipe.lane == "front" and (card in frame.pairing_copies.values() or slot.tail_is_live(card)):
+                    if tail or (pipe.lane == "front" and card in frame.pairing_copies.values()):
                         pipe.paid = pipe.used = True
                         frame.active_cards[pipe.side] = card
                         pipe.push_pack(steps.REMAINING_SKILL)
@@ -887,7 +899,8 @@ class Pipeline:
                     if p not in entrants:
                         p.push_pack(steps.SKILL[:steps.SKILL.index(steps.REMAINING_SKILL[0]) + 1])
                         entrants.append(p)
-                    p.card, p.die = replacement, None
+                    self._bind_skill(p, replacement)
+                    p.die = None
                     p.withdrawn = p.used = False
                     p.paid = p.payment = p.range_pairing = None
                 if all(self._card_live(p) for p in current):
@@ -1253,7 +1266,8 @@ class Pipeline:
         if skill is None and die is None:
             return False
         reply = SidePipeline(target.player.side, self.game)
-        reply.card, reply.die = skill or die.card, die
+        self._bind_skill(reply, skill or die.card)
+        reply.die = die
         reply.is_response = skill is None
         reply.paid = True if skill is None else None
 
@@ -1320,6 +1334,11 @@ class Pipeline:
             if skill is None:
                 reply.card._release_dice()
 
+    def _roll(self, pipe, *, clash=False):
+        score = pipe.die.roll(clash=clash)
+        self.game.context.record("die_rolled", side=pipe.side, lane=pipe.lane, value=pipe.die.value)
+        return score
+
     def _solo(self, pipe, *, attempted=None):
         if pipe.die.can_attack_alone:
             resolved = yield from self._resolve_attack_target(pipe)
@@ -1340,7 +1359,7 @@ class Pipeline:
             if not pipe.die.attack_redirected and event["target"] is None:
                 event["target"] = self.resolve_skill_target(pipe.card)
             with self.game.context.binding(**event):
-                score = pipe.die.roll()
+                score = self._roll(pipe)
                 pipe.die.resolve_value(OpCode.RESOLVE_FINAL_SCORE, score)
             if any(entry.trigger == "on_solo_score_ready" for entry in self.game.context.entries):
                 self.game.context.dispatch_pipeline("on_solo_score_ready", solo_score_ready=True, **event)
@@ -1717,7 +1736,7 @@ class Pipeline:
                                          reason=pipe.payment["failure_reason"])
         elif name == "logic_dice_clash":
             with self.game.context.binding(**event):
-                pipe.die.roll(clash=True)
+                self._roll(pipe, clash=True)
         elif name == "logic_dice_hit" and event["target"] and event["target"].is_alive:
             if self.game.context.resolve_hit(attempted=True, **event):
                 pipe.die.landed_hits += 1

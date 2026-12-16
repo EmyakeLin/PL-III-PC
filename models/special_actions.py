@@ -9,6 +9,7 @@ from entry.play_conditions import record_card_play
 from entry.predicates import compile_value, compile_when, read_value
 from models.card import Card, CardState
 from models.character import Character
+from models.costs import placement_authorized
 from models.observations import fact, observable
 from models.opcode import OpCode
 from models.pre_reveal import PreRevealDuel
@@ -560,8 +561,7 @@ class SpecialActions:
 
     def may_place(self, card):
         owner = card.character
-        return owner.used_duels < owner.max_duels and (
-            "place" in card.data.get("anytime_play", ()) or owner.ability_permission("place") is not None)
+        return owner.used_duels < owner.max_duels and placement_authorized(card, special=True, rear=False)
 
     def may_place_rear(self, card, duel_index):
         owner = card.character
@@ -574,10 +574,7 @@ class SpecialActions:
             return False
         if not any(c.character is owner for c in slot.all_side_cards(side)) and owner.used_duels >= owner.max_duels:
             return False
-        return (
-            "rear_duel" in card.data.get("anytime_play", ())
-            or owner.ability_permission("rear_duel") is not None
-        )
+        return placement_authorized(card, special=True, rear=True)
 
     @staticmethod
     def printed_replace(card, target):

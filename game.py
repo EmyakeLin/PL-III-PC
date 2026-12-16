@@ -7,6 +7,7 @@ from gamerule import GameRule
 from loader import base_effects
 from models.card import CardState
 from models.character import Character
+from models.costs import placement_authorized, placement_permission
 from models.duel import DuelSpace
 from models.observations import fact, observable
 from models.opcode import OpCode
@@ -271,11 +272,7 @@ class Game:
         owner = card.character
         if owner is None or not owner.is_alive:
             return False
-        return bool(
-            card.data.get("rear_duel")
-            or owner.data.get("rear_duel")
-            or owner.ability_permission("rear_duel") is not None
-        )
+        return placement_authorized(card, special=False, rear=True)
 
     def legal_rear_placements(self):
         if self.placing is None or self.pre_reveal.phase != "idle":
@@ -321,8 +318,8 @@ class Game:
                 if card not in rear_legal or rear_duel_index not in rear_legal[card]:
                     raise ValueError("这张手牌当前无法扣置到该后置交锋。")
                 owner = card.character
-                if not card.data.get("rear_duel") and not owner.data.get("rear_duel"):
-                    if not owner.spend_ability_effect(owner.ability_permission("rear_duel")):
+                if permission := placement_permission(card, special=False, rear=True):
+                    if not owner.spend_ability_effect(owner.ability_permission(permission)):
                         raise ValueError("当前无法开启后置交锋。")
                 placed = self.place_in_duel(player.side, card, rear_duel_index, rear=True, regular=True)
             else:

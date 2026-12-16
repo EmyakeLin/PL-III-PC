@@ -10,6 +10,7 @@ from pathlib import Path
 
 from loader import load_characters_from_packs
 from . import declarations as plans
+from .arena import project_arena
 from .bot import choose_draw_bottom, choose_inturn_move, choose_move
 from .engine import ArenaEngine, action_fields
 from .ruleset import (
@@ -658,8 +659,17 @@ class Room:
             if hotseat else self._has_human_special_options(eff_side)
         )
         ctrl_side = rev_side if hotseat else side
+        declarations = [dict(plan, id=key) for key, plan in self._plans.get(eff_side, {}).items()]
+        arena = None
+        if self.started:
+            reservations = (declarations if not hotseat and eff_side in self.human_seats
+                            and eff_side != self.bot_side and self.paused_by is None
+                            and self._disconnect_frozen_by is None and not self._continuation
+                            and not self._asked and not self.engine.required_sides() else None)
+            arena = project_arena(self.engine, eff_side, frame, options, extras, reservations)
 
         return {
+            "arena": arena,
             "position": self.ws_position(side, hotseat=hotseat),
             "revision": (max(self._revision[1], self._revision[2]) + self._state_epoch) if hotseat else self._revision[rev_side],
             "engine_revision": self.engine.revision,
@@ -681,7 +691,7 @@ class Room:
             "beat_remaining_ms": beat_remaining_ms,
             "pause_bank_ms": pause_bank_ms,
             "pause_remaining_ms": pause_remaining_ms,
-            "declarations": [dict(p, id=key) for key, p in self._plans.get(eff_side, {}).items()] if eff_side in SEATS else [],
+            "declarations": declarations,
             "frame": frame,
             "options": options,
             "started": self.started,
@@ -1646,13 +1656,10 @@ class Room:
                         bot_opts = self.engine.options(self.bot_side)
                         inturn_move = choose_inturn_move(bot_state, bot_opts)
                         if inturn_move is not None:
-                            self.engine.apply(self.bot_side, inturn_move)
-                            self._record(self.engine.event)
-                            if self.engine.game_over:
-                                break
-                            # Pause cleanly on this beat so the human player sees the AI's mid-turn play!
-                            if self.human_seats:
-                                break
+                            # All automatic actions must re-enter the same decision
+                            # loop. An interrupt may itself require another answer.
+                            automatic.append((self.bot_side, inturn_move, self._window()))
+                            process = False
                             continue
                 if self.paused_by is not None or self._disconnect_frozen_by is not None or required or self._asked:
                     for side in edges:

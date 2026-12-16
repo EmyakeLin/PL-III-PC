@@ -1,7 +1,22 @@
 <!doctype html><!--
 # Launch from this directory with python -x PL3-Arena.html
-import argparse, os, sys, threading, webbrowser
+import argparse, sys, threading, webbrowser
 from pathlib import Path
+
+def main():
+    root = Path(__file__).resolve().parent
+    candidates = [root / "V1.0.0", root, *root.parents]
+    project = next((path for path in candidates if (path / "battle_mcp" / "arena.py").is_file()), None)
+    if project is None:
+        raise SystemExit("PL3 backend not found.")
+    sys.path.insert(0, str(project))
+    import os
+    os.chdir(project)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--port", type=int, default=18789)
+    parser.add_argument("--seed", type=int)
+    parser.add_argument("--no-open", action="store_true")
+    args = parser.parse_args()
     from battle_mcp.transport import ArenaServer
     with ArenaServer(port=args.port, seed=args.seed) as server:
         link=server.invite_url+'/lobby/arena.html'
@@ -15,11 +30,10 @@ PAGE=r"""-->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><link rel="icon" href="data:,">
 <style>html,body{margin:0;background:#f7f3ec;overflow:hidden;width:100%;height:100%;overscroll-behavior:none}canvas{display:block;width:100%;height:100%;touch-action:none;user-select:none}</style></head>
-<body><script>if(location.protocol==='file:')location.replace('http://127.0.0.1:18787/lobby/arena.html')</script><canvas tabindex="0"></canvas>
+<body><script>if(location.protocol==='file:')location.replace('http://127.0.0.1:18789/lobby/arena.html')</script><canvas tabindex="0"></canvas>
 <script id="pl-parts">
 'use strict';
 globalThis.PLParts=(()=>{
-const GATES={"emyake_probe":[2,3],"liu_dismember":[3],"liu_armor":[1],"lin_yu_emyake_probe":[2,3],"player_carrier_parry":[0],"player_carrier_monster":[0,1,2,3,4],"player_carrier_crystal":[0],"cang_feng_he_lian_fly_city":[1,2]};
 let g=document.createElement('canvas').getContext('2d');
 const pic=new Map();
 const clip=(x,a,b)=>Math.min(b,Math.max(x,a)),pad=x=>String(x).padStart(2,'0');
@@ -180,7 +194,6 @@ function faceParts(src,d,status){
 
 // The scene and the individual components share only this data contract and the paint primitives.
 function model(card){
- const disabled=GATES[card.id+'|'+card.active_form]||GATES[card.id]||[];
  const dice=[];
  for(const [n,src] of (card.dice||[]).entries()){
   if(src.type==='skip')continue;
@@ -190,9 +203,7 @@ function model(card){
    for(const value of [...src.traits,...live.traits])active.set(typeof value==='string'?value:value.name,value);
    d.traits=Array.from(active.values())
   }
-  const late=!live&&(src.default_active==null
-   ? disabled.includes(n)||!!src.passive_activation||src.range_traits?.includes('被动激活')||/需激活/.test(src.printed_text||'')
-   : !src.default_active);
+  const late=!live&&(src.default_active===false||!!src.passive_activation);
   const broken=live?.destroyed||card.destroyed_die_positions?.includes(n+1);
   const status=broken?'已摧毁':late?'需激活':'';
   dice.push({raw:d,type:d.type,ordinal:n+1,status,late:late||broken,name:stage.dice[d.type]?.label||'空白',score:range(d),...faceParts(src,d,status),paint:dieTone(d)})
@@ -222,7 +233,7 @@ function shadow(fn,alpha=.16,blur=13,offset=4){
 }
 function diamond(x,y,r,col,edge){polyline([x,y-r,x+r,y,x,y+r,x-r,y],col,edge,1.3)}
 function chev(x,y,dir,col,r=6){polyline([x-dir*r*.6,y-r,x+dir*r*.42,y,x-dir*r*.6,y+r],null,col,2)}
-function role(m){return (/^#[\da-f]{6}$/i.test(m.source.character_color)&&m.source.character_color)||({emyake_lin_yu:'#396be7',nova_lin_qiu:'#168999',plan_b_annolin:'#1b8774',plan_b_sa:'#a83b47',plan_b_li_ling:'#c88520',plan_b_heck:'#b64f30'})[m.id]||AZURE}
+function role(m){return (/^#[\da-f]{6}$/i.test(m.source.character_color)&&m.source.character_color)||AZURE}
 const widths=new Map();
 function sizeOf(s,fs,heavy){
  let key=fs+'/'+heavy+'/'+s,v=widths.get(key);
@@ -1558,8 +1569,10 @@ const atelier=(()=>{
   return img.complete&&img.naturalWidth?img:null
  }
  function smallContext(q,m,repaint){
-  const printed=m.source.live_dice||m.source.destroyed_die_positions?model({...m.source,live_dice:null,destroyed_die_positions:[]}):m;
-  const ready=printed.dice.filter(die=>!die.late&&!die.raw.passive_activation);
+  const printed=m.dice;
+  const byFace=new Map(printed.map(d=>[d.ordinal,d]));
+  const ready=m.source.planned_faces?.map(f=>byFace.get(f.position)).filter(Boolean)
+    ?? printed.filter(die=>!die.late&&!die.raw.passive_activation);
   return {q,m,ready,die:ready[0],role:role(m),repaint}
  }
  function smallSymbol(ctx,ink,bg){
@@ -2640,32 +2653,10 @@ const icons={
  crown:'M4 17 2 6l6 5 4-8 4 8 6-5-2 11zM5 21h14', more:'M4 12h1M11 12h1M18 12h1'
 };
 const dieName={evade:'闪避',block:'招架',slash:'斩击',pierce:'突刺',blunt:'砸击',blank:'空白骰',skip:'跳过',guard:'招架',defend:'招架'};
-const modeName={placement:'技能扣置',pre_reveal:'开牌前交锋',combat:'交锋',reveal:'技能揭示',turn_end:'回合结束',draw_select:'整备手牌',skill_choice:'技能决策',timing:'决策时机',finished:'战斗结束',attack:'进攻',intercept:'迎击'};
-function makePairs(){
- const out=[];
- function add(d,kind){
- let both=groups.map(p=>d.sides?.find(x=>x.side===p.side)||{}),n=d.number??d.duel_number??out.length+1;
- let make=(cs,tag)=>{for(let j=0;j<Math.max(cs[0].length,cs[1].length,tag?0:1);j++){
-  let cards=cs.map(a=>a[j]);out.push({slot:d,kind,n,tag:tag||(j?'续':''),cards,idx:out.length})}};
- make(both.map(x=>x.cards||(x.card?[x.card]:[])),'');make(both.map(x=>x.rear_cards||[]),'后');
- }
- for(let d of f.pre_reveal?.duels||[])add(d,'pre_reveal');
- for(const draft of state.pre_reveal_plan||[]){
-  const c=draft.card||hand.find(c=>uid(c)===draft.card_id);
-  out.push({kind:'draft',draft,n:null,tag:'预',cards:[c,null],idx:out.length})
- }
- for(let d of f.duels||[])add(d,'regular');
- for(let d of f.special_duels||[])add(d,'instant');
- if(options.some(o=>o.kind==='place'||o.kind==='special_place'&&!o.duel_number)&&!out.some(q=>q.kind==='regular'&&!q.tag&&!q.cards[0]))add({number:(f.duels?.length||0)+1},'regular');
- const matching=out.filter(q=>q.kind===battle?.kind&&q.n===battle.duel_number);
- const exact=out.find(q=>!q.draft&&q.cards.some((c,i)=>c?.instance_id!=null&&active[i]?.card_instance_id===c.instance_id));
- const now=exact||matching[0];if(now)now.now=true;
- return out;
-}
+const modeName={placement:'技能扣置',pre_reveal:'开牌前交锋',combat:'交锋',reveal:'开牌',turn_end:'回合结束',timing:'交锋',finished:'战斗结束'};
 function getCard(i,a=active[i]){
  if(!a?.card_id)return null;
- const pool=pairs.flatMap(q=>q.cards[i]||[]).filter(c=>!c.hidden);
- return pool.find(c=>c.instance_id!=null&&c.instance_id===a.card_instance_id)||pool.find(c=>c.id===a.card_id&&c.character_id===a.character_id)||printedCard(a,i);
+ return view.cards.get(a.card_instance_id)??printedCard(a,i);
 }
 function printedCard(a,i){
  const skill=fromBook(a.character_id,i)?.skills?.find(c=>c.id===a.card_id);
@@ -2678,10 +2669,11 @@ const diceOf=c=>c?.dice||[],activePrint=new WeakMap();
 
 const INK='#182843',MUTED='#546981',DARK='#142035',GOLD='#f2c171',WHITE='#fff',BLUE='#205fde',RED='#cd4937',colors=[BLUE,RED],light=['#82c2ff','#ff9c86'],pale=['#e2edff','#ffebe5'];
 
-let W,H,R,U,C,S,px,frameDue=0,tickAt=0,state,f,cat,groups,battle,active,pairs=[],options=[],draw,hand=[],relics=[],end,token='',route='',notice='',busy=false,held=false,serial=0;
+let W,H,R,U,C,S,px,frameDue=0,tickAt=0,state,f,cat,groups,battle,active,pairs=[],view,hand=[],relics=[],end,token='',route='',notice='',busy=false,held=false,serial=0;
 const bySide=s=>s===groups[0].side?0:1;
 const person=(id,i)=>groups[i]?.characters.find(c=>c.id===id),fromBook=(id,i)=>cat?.players?.find(p=>p.side===groups[i].side)?.characters?.find(c=>c.id===id);
 const uid=c=>c?.action_key||c?.id;
+const characterInk=(id,i)=>stage.palette[id]||stage.palette[person(id,i)?.printed_id]||colors[i];
 const surface=document.querySelector('canvas'),g=surface.getContext('2d',{alpha:false});
 const pic=PLParts.sprites;
 function loadSprite(src,key){
@@ -2758,7 +2750,7 @@ const appearance=(()=>{
  function normalize(c,i){
   const owner=person(c.character_id,i);
   const key=owner?.printed_id||c.character_id;
-  const color=stage.palette[key]||stage.palette[c.character_id];
+  const color=characterInk(c.character_id,i);
   const live=(c.live_dice||[]).filter(Boolean);
   const dice=diceOf(c).map((d,j)=>{
    const v=live.findLast(x=>x.position===j+1);
@@ -2766,7 +2758,7 @@ const appearance=(()=>{
    // The visible card already includes the card and character roll modifiers.
    return {...d,type:v.type||d.type}
   });
-  return {...c,character_id:key,character_color:color,owner:owner?.name||c.owner||'',dice,
+  return {...c,planned_faces:view?.facts.cards?.[c.instance_id]?.planned_faces,character_id:key,character_color:color,owner:owner?.name||c.owner||'',dice,
    live_dice:live.map(v=>{
     let die=dice[v.position-1];
     return die&&die.printed_roll_max!==undefined?{...v,final_bonus:die.final_bonus}:v
@@ -2923,8 +2915,8 @@ function skillMini(c,i,x,y,w,{dim=false,keyIndex=null,focus=0,selected=false,hot
 }
 
 function resize(){
- S=Math.min(innerWidth/1440,innerHeight/810);px=Math.min(devicePixelRatio,2);
- W=innerWidth/S;H=innerHeight/S;R=404;U=W-R;C=U/2;
+ S=Math.min(innerWidth/(innerWidth<innerHeight?1170:1400),innerHeight/794);px=Math.min(devicePixelRatio,2);
+ W=innerWidth/S;H=innerHeight/S;R=426;U=W-R;C=U/2;
  surface.width=Math.round(innerWidth*px);surface.height=Math.round(innerHeight*px);g.setTransform(px*S,0,0,px*S,0,0);
  stage.resize();redraw()
 }
@@ -2968,20 +2960,10 @@ const stage={
  },
  sync(){
   this.three.setCombatFocus(!!battle);
-  this.pools=groups.map((p,i)=>ledger(p,i));
- },
- intent(dt,c){
-  if(c&&(draw||state.pre_reveal_plan?.some(v=>v.card_id===uid(c))))c=null;
-  const intent=c&&Number.isFinite(Number(c.cost))?c:null;
-  if(this.hoverId!==uid(intent)){
-   this.hoverId=uid(intent);
-   if(intent)this.audio.costMerge(.97,-.35)
-  }
-  this.intentCard=intent;
-  for(const pool of this.pools)pool.step(dt,pool.i?null:intent)
+
  },
  _triggerShake(p,d){this.shake=d;this.power=p/d},
- reset(){this.pools=[];this.intentCard=null;this.hoverId=null;this.speedFlash=0;this.origin=null;this.key=null;this.physics.clearMatch();this.three.clearMatchFx();this.shake=0},
+ reset(){this.speedFlash=0;this.origin=null;this.key=null;this.physics.clearMatch();this.three.clearMatchFx();this.shake=0},
  backdrop(dt){
   if(dt>0)this.physics.step(dt);
   this.speedFlash=Math.max(0,this.speedFlash-dt);
@@ -3002,6 +2984,116 @@ const stage={
   else this.fx.playDiceRoll(e,{onNumbersRevealed:()=>done(.22)})
  }
 };
+
+
+// A filtered view of a single room publication. No card data or game rules are
+// synthesized in the input layer. Objects are addressable independently of moves.
+const same=(a,b)=>a!=null&&b!=null&&String(a)===String(b);
+const areaName={instant:'即时',regular:'常规',pre_reveal:'开牌前',draft:'预排'};
+const subjectKey=r=>!r?'':r.type==='character'?'unit/'+r.side+'/'+r.id:
+ r.type==='slot'?'slot/'+r.kind+'/'+r.number+'/'+(r.lane||'')+'/'+(r.side??''):
+ r.type==='card'&&r.instance_id!=null?'instance/'+r.side+'/'+r.instance_id:
+ r.type==='card'&&r.zone==='board'?'location/'+[r.side,r.kind,r.number,r.lane,r.position].join('/'):
+ [r.type,r.side,r.zone,r.id??r.position].join('/');
+const unitRef=a=>({type:'character',id:a.id,side:a.side});
+const handRef=c=>({type:'card',id:uid(c),zone:'hand',side:groups[0].side,instance_id:c.instance_id});
+const slotRef=(q,side)=>({type:'slot',kind:q.kind,number:q.n,side});
+const boardRef=(q,i)=>({type:'card',zone:'board',side:groups[i].side,kind:q.kind,number:q.n,lane:q.lane,position:q.position,instance_id:q.cards[i]?.instance_id});
+// An intent is one relationship between actual objects. Payment sources
+// keep their own grants. Names and screen coordinates are never identities.
+function intents(items,picking){
+ const rows=[],index=new Map(),route=new Map();
+ for(const o of items){
+  const a=o.source,b=o.target;
+  if(picking||!a||!b){rows.push(o);route.set(o.id,o);continue}
+  const key=JSON.stringify([o.group,o.verb,subjectKey(a),a.ability_id,subjectKey(b)]);
+  let group=index.get(key);
+  if(!group){
+   group={...o,methods:[]};index.set(key,group);rows.push(group)
+  }
+  group.methods.push(o);route.set(o.id,group)
+ }
+ for(const row of rows)if(row.methods?.length>1)row.command=null;
+ return {rows,route}
+}
+class BattleView{
+ constructor(s){
+  const {arena,frame}=s;
+  if(arena?.version!==1)throw Error('请使用当前版本的对战服务');
+  this.decision=arena.decision;this.budget=arena.budget||{};this.facts=arena.facts;
+  this.picking=this.decision.source==='selection';
+  const {rows,route}=intents(this.decision.items,this.picking);
+  this.items=rows;this.route=route;this.grants=new Map(this.decision.items.map(o=>[o.id,o]));
+  this.seat=s.side;
+  this.groups=[...frame.players].sort((a,b)=>Number(b.side===s.side)-Number(a.side===s.side));
+  this.hand=(this.groups[0].hand||[]).filter(c=>!c.hidden);
+  this.handIndex=new Map(this.hand.map(c=>[uid(c),c]));
+  this.byId=new Map(this.items.map(o=>[o.id,o]));
+  this.byRef=new Map();this.cards=new Map();this.uses=new Map();
+  for(const o of this.items){
+   for(const r of [o.source,o.target]){
+    if(!r)continue;
+    const key=subjectKey(r);
+    if(!this.byRef.has(key))this.byRef.set(key,new Set());
+    this.byRef.get(key).add(o)
+   }
+  }
+  const series={regular:frame.duels,pre_reveal:frame.pre_reveal.duels,instant:frame.special_duels,draft:s.pre_reveal_plan};
+  this.lanes=this.facts.lanes||[];
+  this.combat=frame.combat;
+  this.active=this.groups.map(p=>{
+   const source=frame.combat?.sides.find(v=>v.side===p.side);if(!source)return null;
+   const project=(side,lane)=>{
+    if(!side)return null;
+    const fact=this.lanes.find(v=>v.side===p.side&&v.lane===lane);
+    return {...side,lane,fact,card_instance_id:fact?.instance_id??side.card_instance_id,target_id:fact?.hit_target_id??fact?.target_id??side.target_id,target_side:fact?.hit_target_side??fact?.target_side}
+   };
+   return {...project(source,'front'),rear:project(source.rear,'rear')}
+  });
+  this.rows=arena.board.map((row,idx)=>{
+   const {kind,index,number:n,lane,position}=row,slot=index==null?{number:n,sides:[]}:series[kind][index];
+   const destinations=[...new Set((row.destinations||[]).map(id=>route.get(id)).filter(Boolean))];
+   const draft=kind==='draft'?slot:null;
+   const cards=this.groups.map(p=>draft?(s.side===p.side?this.handIndex.get(slot.card_id):null):
+     slot.sides.find(v=>v.side===p.side)?.[lane==='front'?'cards':'rear_cards']?.[position-1]);
+   const now=row.active&&cards.some((c,i)=>c?.instance_id!=null&&c.instance_id===(lane==='rear'?this.active[i]?.rear:this.active[i])?.card_instance_id);
+   return {slot,draft,kind,n,lane,position,cards,now,idx,destinations,tag:lane+'/'+position};
+  });
+  if(!this.rows.some(q=>q.now)){
+   const q=this.rows.find(q=>q.kind===frame.combat?.kind&&q.n===frame.combat?.duel_number);
+   if(q)q.now=true
+  }
+  const remember=c=>{if(c&&!c.hidden&&c.instance_id!=null)this.cards.set(c.instance_id,c)};
+  for(const c of this.hand)remember(c);
+  for(const q of this.rows)q.cards.forEach(remember);
+  for(const o of this.items)if(!this.cards.has(o.card?.instance_id))remember(o.card);
+  for(const q of this.budget.uses||[])this.uses.set(q.instance_id,q);
+  this.open=this.rows.find(q=>q.destinations.length);
+
+ }
+ matches(ref){return this.byRef.get(subjectKey(ref))}
+ sourceCard(o){
+  const r=o.source;
+  return r?.type==='card'&&r.zone==='hand'?this.handIndex.get(r.id):null
+ }
+ cardFor(o){return this.sourceCard(o)??o.card}
+ quote(c,item){
+  const b=this.budget;
+  if(item?.methods?.length>1){
+   const [one,...rest]=item.methods.map(o=>b.by_option?.[o.id]);
+   return one&&rest.every(q=>q?.price===one.price&&q.personal===one.personal&&q.plan_remaining===one.plan_remaining)?one:null
+  }
+  if(item)return b.by_option?.[item.id]??(item.source?.zone==='hand'&&item.group==='place'?b.offers?.[item.source.id]:null);
+  const paid=this.uses.get(c?.instance_id);
+  if(paid)return paid;
+  if(!c||this.handIndex.get(uid(c))!==c)return null;
+  const options=Array.from(this.matches(handRef(c))||[]).filter(o=>input.allowed.has(o));
+  if(options.length===1&&b.by_option?.[options[0].id])return b.by_option[options[0].id];
+  if(this.picking&&!options.some(o=>o.preview))return null;
+  return b.offers?.[uid(c)]
+ }
+ sideFor(o){return this.sourceCard(o)?0:o.card?bySide(o.target?.side??this.seat):0}
+}
 
 async function api(path,body){
  let res=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body),signal:AbortSignal.timeout(12000)});
@@ -3037,10 +3129,8 @@ async function loadRoomArt(){
 async function live(fresh=false){
  const hash=new URLSearchParams(location.hash.slice(1));
  token=fresh?'':hash.get('token')||'';
- if(roomPrefix){
-  if(!token)return oldRoom();
-  route=roomPrefix
- }else if(token&&/^[a-f0-9]{32,34}$/.test(hash.get('room')))route='/rooms/'+hash.get('room');
+ if(roomPrefix)route=roomPrefix;
+ else if(/^[a-f0-9]{32,34}$/.test(hash.get('room')))route='/rooms/'+hash.get('room');
  else{
   token='';const created=await api('/api/rooms',{mode:'regular',variant:'solo',roster:ROSTER});
   route='/rooms/'+created.id;
@@ -3048,182 +3138,275 @@ async function live(fresh=false){
   history.replaceState({},'','#room='+created.id+'&token='+encodeURIComponent(token))
  }
  const s=await api(route+'/api/canvas/state',{});
- if(roomPrefix&&(!s.started||!s.bot_side||s.hotseat||s.seat_role==='spectator'))return oldRoom();
+ if(!s.started||!s.arena){
+  if(roomPrefix)return oldRoom();
+  return location.replace(route+'/canvas/#token='+encodeURIComponent(token))
+ }
  await loadRoomArt().catch(()=>{});
- receive(s,true)
+ receive(s,true);
+ if(!s.client_paced&&token)connect()
 }
 
 
-let queue=[],lastSeq=0,pollTimer=0;
+
+let pollTimer,lastSeq=0,lastFact=0,fetching=0;
+let liveSocket=null,subscribed=false,buffered=null;
+function flushRoom(){
+ if(!buffered||busy||appearance.opened)return;
+ const s=buffered;buffered=null;
+ if(!s.started){location.replace(route+'/canvas/#token='+encodeURIComponent(token));return}
+ if(s.match_number<state.match_number||s.position===state.position&&!notice)return;
+ if(s.match_number===state.match_number){
+  const version=state.position.split(':').map(Number);
+  if(s.position.split(':').some((v,i)=>Number(v)<version[i]))return
+ }
+ receive(s)
+}
+// The socket keeps this seat present and publishes snapshots. Commands always
+// use the same request/receipt endpoint, including during a reconnect.
+function connect(){
+ if(liveSocket||!state||state.client_paced||!token)return;
+ const url=new URL(route+'/ws',location.origin);
+ url.protocol=url.protocol==='https:'?'wss:':'ws:';
+ const socket=liveSocket=new WebSocket(url);
+ socket.onopen=()=>socket.send(JSON.stringify({type:'auth',token}));
+ socket.onmessage=({data})=>{
+  const message=JSON.parse(data);
+  if(socket!==liveSocket||!message.state)return;
+  if(!subscribed){subscribed=true;clearTimeout(pollTimer);++fetching}
+  buffered=message.state;flushRoom()
+ };
+ socket.onclose=()=>{
+  if(socket!==liveSocket)return;
+  liveSocket=null;subscribed=false;poll();
+  setTimeout(connect,2400)
+ }
+}
 function receive(s,reset=false){
  clearTimeout(pollTimer);
- const previousPairs=pairs,prev=state;reset||=s.match_number!==prev?.match_number;
- if(reset){queue=[];stage.reset();field.reset();ui.reset();sequence.reset();lastSeq=0;held=false}
- state=s;end=s.frame.is_over;f=s.frame;cat=s.catalog||prev?.catalog;options=s.options||[];
- groups=[f.players.find(p=>p.side===s.side)||f.players[0],f.players.find(p=>p.side!==s.side)||f.players[1]];
- draw=f.draw_select?.side===s.side?f.draw_select:null;
- hand=(draw?.candidates||groups[0].hand||[]).filter(c=>!c.hidden);
- battle=f.combat;active=groups.map(p=>battle?.sides?.find(a=>a.side===p.side));pairs=makePairs();
- relics=groups[0].relics??groups[0].accessories??f.relics??s.relics??[];if(!Array.isArray(relics))relics=[];
- let events=(s.fx_events||[]).filter(e=>e.seq>lastSeq);lastSeq=events.at(-1)?.seq??lastSeq;
- if(reset)events=events.filter(e=>e.turn===f.turn&&(battle?e.duel_number===battle.duel_number&&e.round_id===battle.round_id:f.turn===1&&!f.cards_revealed&&e.kind==='speed_roll'));
+ const prev=state, old=pairs;
+ reset||=s.match_number!==prev?.match_number||s.frame.viewer_side!==prev?.frame.viewer_side;
+ const next=new BattleView(s);
+ if(prev&&prev.match_number!==s.match_number)loadRoomArt().catch(()=>{});
+ if(reset){stage.reset();field.reset();ui.reset();sequence.reset();lastSeq=0;lastFact=0;held=false}
+ mem.clear();view=next;state=s;f=s.frame;end=f.is_over;cat=s.catalog||prev?.catalog;
+ groups=view.groups;battle=f.combat;active=view.active;pairs=view.rows;hand=view.hand;
+ relics=groups[0].relics??groups[0].accessories??f.relics??s.relics??[];
+ if(!Array.isArray(relics))relics=[];
+ const incoming=(s.fx_events||[]).filter(e=>e.seq>lastSeq);
+ lastSeq=incoming.at(-1)?.seq??lastSeq;
+ const seenFacts=(view.facts.events||[]).filter(e=>e.seq>lastFact);
+ lastFact=view.facts.seq;
+ // Never replay the history of a room just entered or a private handoff.
+ const events=reset?[]:incoming;
+
  stage.sync();
- if(reset||s.engine_revision==null||s.engine_revision!==prev?.engine_revision||prev?.frame.mode!==f.mode||events.length){
+ if(reset||s.engine_revision!==prev?.engine_revision||events.length||seenFacts.length){
   field.link(events);sequence.add(events);
-  if(!reset)sequence.collect(previousPairs);
-  ui.onBeat(prev)
+  if(!reset)sequence.collect(old)
  }
- if(canClaim()&&state.pre_reveal_eligible_cards?.length&&!state.pre_reveal_claimed&&ui.claimTurn!==f.turn){
-  ui.claimTurn=f.turn;send('claim_pre_reveal')
- }
- redraw();poll()
+ input.sync(reset);ui.onBeat(prev);notice='';redraw();poll()
 }
 function poll(){
  clearTimeout(pollTimer);
- if(!appearance.opened&&!end&&!busy&&!notice&&!state.can_advance&&!draw&&!options.some(o=>!o.kind.startsWith('special_'))&&!state.paused_by)
-  pollTimer=setTimeout(()=>send('state'),650)
+ if(buffered&&!busy&&!appearance.opened)flushRoom();
+ if(!state||busy||end||subscribed||appearance.opened||notice)return;
+ if(state.client_paced&&(state.can_advance||view.decision.required||state.paused_by||state.hotseat_handoff_side))return;
+ pollTimer=setTimeout(async()=>{
+  const stamp=++fetching;
+  try{
+   const s=await api(route+'/api/canvas/state',{after:state.position});
+   if(stamp!==fetching||busy)return;
+   if(!s.timeout&&s.position!==state.position)receive(s);
+   else poll()
+  }catch(e){if(stamp===fetching){notice=e.message;redraw()}}
+ },160)
 }
 async function send(cmd,body={}){
- if(busy){
-  if(!['state','next','again'].includes(cmd)&&!queue.some(([k])=>k===cmd))queue.push([cmd,body]);
-  return
- }
- clearTimeout(pollTimer);busy=true;
+ if(busy||!state)return;
+ ++fetching;clearTimeout(pollTimer);busy=true;
+ const read=()=>api(route+'/api/canvas/state',{});
  try{
-  notice='';
-  if(cmd==='again'){
-   if(!(state.can_rematch||state.can_restart))return;
-   cmd='rematch'
-  }
-  if(cmd==='claim_pre_reveal'&&(!canClaim()||state.pre_reveal_claimed))return;
-  if(cmd==='act'&&!options.some(o=>o.id===body.option_id))return;
-  const s=await api(route+'/api/canvas/'+(cmd==='state'?'state':'cmd'),cmd==='state'?{}:{cmd,...body,revision:state.revision,request_id:crypto.randomUUID()});
-  if(['act','draw_bottom','stage_pre_reveal','unstage_pre_reveal','commit_pre_reveal_plan'].includes(cmd)){ui.filter='';ui.pick.clear();ui.selected=-1;ui.pointerDown=null;ui.over=null;held=false}
-  if(cmd!=='state'||s.revision!==state.revision)receive(s)
+  const s=await (cmd==='state'?read():api(route+'/api/canvas/cmd',{...body,cmd,revision:state.revision,request_id:crypto.randomUUID()}));
+  if(!s.started){location.replace(route+'/canvas/#token='+encodeURIComponent(token));return}
+  held=false;
+  receive(s)
  }catch(e){
-  if(route)try{
-   const s=await api(route+'/api/canvas/state',{});
-   if(!state||s.revision!==state.revision){receive(s,!state);return}
-  }catch{}
-  notice=e.message;held=true;queue=[];
- }finally{
-  busy=false;if(state)poll();redraw();if(queue.length)send(...queue.shift())
- }
+  try{
+   const current=await read();
+   if(current.position!==state.position)receive(current);
+   else appearance.flash(e.message)
+  }catch{notice=e.message;held=true}
+ }finally{busy=false;flushRoom();redraw();poll()}
 }
-const isSpecialPlace=k=>k==='special_place'||k==='special_place_rear';
-const isPlace=k=>k==='place'||k==='place_rear'||isSpecialPlace(k);
-const isPre=k=>k==='stage_pre_reveal'||k==='unstage_pre_reveal'||k==='commit_pre_reveal_plan';
-const requestKind=k=>k==='Q'?'special_place':'special_replace';
-const waiting=k=>state.declarations?.find(x=>x.mode==='reserve'&&x.match?.kind===requestKind(k));
-const inWindow=(o,k)=>k==='Q'?isSpecialPlace(o.kind):o.kind==='special_replace';
-const canClaim=()=>f.mode==='placement'&&f.placing_side===state.side&&options.some(o=>o.kind==='end');
-const planMoves=()=>{
- const moves=[],add=(kind,label,card_id,target)=>moves.push({kind,label,card_id,target,id:kind+'/'+moves.length});
- if(canClaim())for(const c of hand){
-  const id=uid(c);
-  for(const t of state.pre_reveal_stage_targets?.[id]||[]){
-   const target=t.kind==='duel'?'常规交锋 '+t.number:person(t.id,1)?.name;
-   if(target)add('stage_pre_reveal',c.name+'  →  '+target,id,t)
+function issue(command){
+ if(!command||busy)return;
+ const {cmd,...body}=command;
+ send(cmd,body)
+}
+
+
+// The one input controller owns focus, ordered selections and the set of valid
+// moves left after intersecting any references the player has already indicated.
+const input={
+ get menuKeys(){return view.picking||this.scope||!hand.length||!ui.fan},
+ sync(reset){
+  const d=view.decision,key=[state.match_number,state.frame.viewer_side,d.id].join('/');
+  if(reset||this.key!==key){
+   this.key=key;this.clear();ui.pointerDown=null;ui.over=null
+  }else{
+   this.chosen=this.chosen.filter(id=>view.byId.has(id));
+   this.scope=this.scope?.filter(id=>view.byId.has(id))||null;
+   if(!this.scope?.length)this.scope=null
   }
- }
- const drafts=state.pre_reveal_plan||[];
- if(options.some(o=>o.kind==='end_attack')&&drafts.some(d=>d.valid))add('commit_pre_reveal_plan','发出预排交锋');
- for(const d of drafts)add('unstage_pre_reveal','撤回  '+d.card_name+'  ·  '+d.target_label,d.card_id);
- return moves
-};
-function useOption(o){
- if(!o)return;
- if(isPre(o.kind))return send(o.kind,{card_id:o.card_id,target:o.target});
- return send('act',{option_id:o.id})
-}
-const actions={
- forCard(c,q){
-  const id=uid(c);
-  let moves=options.filter(o=>o.card_id===id);
-  const plans=planMoves().filter(o=>o.card_id===id);
-  if(ui.filter==='Q'||ui.filter==='E')moves=moves.filter(o=>inWindow(o,ui.filter));
-  else if(ui.filter==='R')moves=plans;
-  else if(!moves.length||q?.kind==='draft')moves=plans;
-  if(q)moves=moves.filter(o=>{
-   if(o.kind==='stage_pre_reveal')return !q.draft&&q.kind==='regular'&&o.target.kind==='duel'&&o.target.number===q.n;
-   if(o.kind==='unstage_pre_reveal')return q.draft?.card_id===id;
-   if(q.draft)return false;
-   if(o.kind==='special_replace'||o.kind==='special_choose_slot'){
-    const t=o.effect_target;
-    if(t?.zone==='board'&&(t.kind!==q.kind||t.number!==q.n))return false;
-    if(o.kind==='special_choose_slot')return !!t&&!q.tag;
-    const old=q.cards[0];if(!old||old.hidden)return false;
-    if(t?.card?.instance_id!=null)return t.card.instance_id===old.instance_id;
-    if(t?.lane&&(t.lane==='rear')!==(q.tag==='后'))return false;
-    if(o.choice_key?.startsWith('instance:'))return o.choice_key==='instance:'+old.instance_id;
-    return o.target_card_id!=null&&[old.id,uid(old),'instance:'+old.instance_id].includes(o.target_card_id)
-   }
-   if(o.kind==='intercept'||o.kind==='special_intercept')return q.kind===(o.kind==='intercept'?'pre_reveal':'instant')&&o.response_number===q.n;
-   if(o.kind==='attack'||o.kind==='special_attack')return q.kind==='regular'&&o.duel_number===q.n;
-   if(!isPlace(o.kind)||q.kind!=='regular'||q.tag)return false;
-   if(o.duel_number!=null)return o.duel_number===q.n;
-   return q===openPair()
-  });
-  return moves
+  this.refresh()
  },
- choose(c,q){
-  if(draw){
-   const id=uid(c);if(ui.pick.has(id))ui.pick.delete(id);else if(ui.pick.size<draw.discard_count)ui.pick.add(id);
+ clear(){
+  this.chosen=[];this.scope=null;this.method=null;this.filter='';this.anchor='';this.fromTarget=false;this.cursor=-1;this.offset=0;
+  ui.selected=-1;ui.spotlight=null;ui.filter='';this.refresh()
+ },
+ refresh(){
+  this.list=this.scope?this.scope.map(k=>view.byId.get(k)).filter(Boolean):view.items;
+  this.exit=this.list.find(o=>o.group==='end');
+  this.pass=this.list.find(o=>o.group==='pass');
+  this.main=this.list.find(o=>o.group==='commit')||this.exit;
+  const simple=!this.scope&&!view.picking;
+  const menu=this.list.filter(o=>!simple||(
+   o!==this.pass&&o!==this.main&&
+   !(o.group==='place'&&o.target?.lane==='front'&&this.exit)&&
+   !(o.group==='stage'&&o.source)
+  ));
+  this.method=this.scope&&menu.length===1&&menu[0].methods?.length>1?menu[0]:null;
+  this.menu=this.method?.methods??menu;
+  // The subject belongs to the whole decision, regardless of how many
+  // targets or ways of paying are currently available for it.
+  const first=menu[0],card=first&&view.sourceCard(first);
+  this.subject=card&&menu.length&&menu.every(o=>view.sourceCard(o)===card)?first:null;
+  this.cursor=clip(this.cursor,-1,this.menu.length-1);
+  this.allowed=new Set(this.list);
+  ui.filter=this.filter||this.scope&&'focus'||'';
+  this.focused=new Set();
+  for(const item of this.list)for(const ref of [item.target,item.source])if(ref)this.focused.add(subjectKey(ref))
+ },
+ has(ref){return this.focused.has(subjectKey(ref))},
+ matches(n,within=this.allowed){
+  const out=new Set();
+  for(const ref of n?.refs||[]){
+   for(const o of view.matches(ref)||[])if(within.has(o))out.add(o)
+  }
+  for(const o of n?.destinations||[])if(within.has(o))out.add(o);
+  return [...out]
+ },
+ show(items,anchor='',filter=''){
+  if(!items.length)return;
+  this.scope=items.map(o=>o.id);this.anchor=anchor;this.filter=filter;
+  this.cursor=items.length===1&&!(items[0].methods?.length>1)?0:-1;this.offset=0;this.refresh()
+ },
+ choose(o){
+  if(!o||busy||!view.grants.has(o.id))return;
+  if(o.methods?.length>1){
+   const card=view.sourceCard(o);
+   if(card)ui.selected=hand.indexOf(card);
+   this.show([o],this.anchor||'intent/'+o.id);return
+  }
+  if(!view.picking){issue(o.command);return}
+  const {max}=view.decision;
+  const k=this.chosen.indexOf(o.id);
+  if(k>=0)this.chosen.splice(k,1);
+  else if(max===1||o.group==='decline')this.chosen=[o.id];
+  else{
+   this.chosen=this.chosen.filter(id=>view.byId.get(id)?.group!=='decline');
+   if(this.chosen.length>=max)return;
+   this.chosen.push(o.id)
+  }
+  this.cursor=this.menu.indexOf(o);
+  if(this.cursor>=0)this.offset=clip(this.offset,this.cursor-(this.visible||1)+1,this.cursor)
+ },
+ resolve(n,from){
+  const all=new Set(view.items);
+  const within=from?new Set(this.matches(from,all)):this.allowed;
+  const overlap=this.matches(n,within);
+  const anchored=!!from||!!this.anchor;
+  if(anchored&&overlap.length===1){
+   const o=overlap[0],keys=new Set((n.refs||[]).map(subjectKey));
+   const isEnd=keys.has(subjectKey(o.target))||n.destinations?.includes(o);
+   const isStart=keys.has(subjectKey(o.source));
+   if(isEnd||isStart&&this.fromTarget){
+    this.choose(o);return
+   }
+  }
+  const next=overlap.length?overlap:from?[...within]:this.matches(n,all);
+  const origin=from||n;
+  ui.spotlight=origin.actor||null;
+  if(origin.actor)ui.selected=-1;
+  if(origin.hand)ui.selected=hand.indexOf(origin.card);
+  if(next.length){
+   this.show(next,origin.id);
+   const refs=new Set((origin.refs||[]).map(subjectKey));
+   this.fromTarget=next.every(o=>o.target&&(refs.has(subjectKey(o.target))||origin.destinations?.includes(o)))
+   if(!from&&n.card&&!n.hand&&n.doc)ui.pin(n.doc,ui.preview)
+  }else if(!from&&n.doc){this.clear();ui.pin(n.doc,ui.preview)}
+ },
+ point(n){
+  if(n?.click){n.click();return}
+  if(!n)return this.back();
+  if(view.picking){
+   const matches=this.matches(n,new Set(view.items));
+   if(matches.length===1)this.choose(matches[0]);
+   else if(matches.length)this.show(matches,n.id);
+   else if(n.doc)ui.pin(n.doc,ui.preview);
    return
   }
-  const list=this.forCard(c,q);
-  if(list.length===1)useOption(list[0]);
-  else if(list.length){ui.filter=uid(c);ui.scoped=list.map(o=>o.id);ui.choices=0}
-  else if(!q)ui.pin(sheetFor(c,0))
+  if(this.anchor===n.id){this.clear();return}
+  this.resolve(n)
  },
- menu(){
-  if(ui.filter==='Q'||ui.filter==='E')return options.filter(o=>inWindow(o,ui.filter));
-  if(ui.filter==='R')return planMoves();
-  if(ui.filter)return [...options,...planMoves()].filter(o=>o.card_id===ui.filter&&(!ui.scoped||ui.scoped.includes(o.id)));
-  if(f.mode==='placement')return options.filter(o=>!isPlace(o.kind)&&!['end','pass','special_replace'].includes(o.kind));
-  if(f.mode==='pre_reveal')return [...planMoves().filter(o=>o.kind==='commit_pre_reveal_plan'),...options.filter(o=>o.kind!=='end_attack')];
-  return options.filter(o=>!state.can_advance||!isPlace(o.kind)&&o.kind!=='special_replace')
+ drop(origin,dest){
+  if(origin.id!==dest.id)this.resolve(dest,origin)
  },
- early(){
-  if(ui.filter==='R'){ui.filter='';return}
-  if(canClaim()&&!state.pre_reveal_claimed){
-   ui.claimTurn=f.turn;
-   send('claim_pre_reveal')
-  }
-  if(planMoves().length){ui.filter='R';ui.choices=0;ui.fan=true}
- },
- plan(k){
-  if(end||draw)return;
-  if(ui.filter===k){ui.filter='';return}
-  const old=waiting(k);
-  if(old)return send('prepare',{declaration:{cancel:old.id}});
-  if(options.some(o=>inWindow(o,k))){ui.filter=k;ui.choices=0;ui.fan=true;return}
-  send('prepare',{declaration:{mode:'reserve',event:'timing',when:{turn:f.turn},match:{kind:requestKind(k)}}})
- },
- toggle(){
-  if(end)return send('again');
-  if(notice){held=false;return state?send('state'):boot()}
-  if(state.paused_by){held=false;send('resume')}
-  else if(held)held=false;
-  else {held=true;if(state.can_pause)send('pause')}
+ canAnswer(){
+  const d=view.decision;
+  return this.chosen.length>=d.min&&this.chosen.length<=d.max&&this.chosen.every(id=>view.byId.has(id))
  },
  confirm(){
-  if(end)return send('again');
-  if(draw){if(ui.pick.size===draw.discard_count)send('draw_bottom',{card_ids:Array.from(ui.pick)});return}
-  let menu=this.menu();
-  if(ui.selected>=0&&hand[ui.selected]&&!ui.filter)return this.choose(hand[ui.selected]);
-  if(!ui.filter&&f.mode==='placement')return useOption(options.find(o=>o.kind==='end'));
-  if(!ui.filter&&options.some(o=>o.kind==='end_attack')){
-   const commit=menu.find(o=>o.kind==='commit_pre_reveal_plan');
-   return useOption(commit||options.find(o=>o.kind==='end_attack'))
+  if(notice){held=false;return send('state')}
+  if(state.hotseat_handoff_side)return send('hotseat_ready',{side:state.hotseat_handoff_side});
+  if(end){if(state.can_rematch||state.can_restart)send('rematch');return}
+  if(view.picking){
+   if((!this.chosen.length||!this.canAnswer())&&this.cursor>=0)return this.choose(this.menu[this.cursor]);
+   if(!this.canAnswer())return;
+   const batch=view.decision.command;
+   return issue(batch?{...batch,card_ids:[...this.chosen]}:view.byId.get(this.chosen[0])?.command)
   }
-  if(menu.length)return useOption(menu[clip(ui.choices,0,menu.length-1)]);
-  let finish=options.find(o=>o.kind==='end')||options.find(o=>o.kind==='pass');if(finish)return useOption(finish);
-  if(held||state.paused_by)this.toggle()
+  const o=this.menu[this.cursor]||(!this.scope?this.main:null)||(this.menu.length===1?this.menu[0]:null);
+  if(o)return this.choose(o);
+  if(!this.scope&&state.paused_by===state.side&&state.paused_by!=null)this.pause()
+ },
+ pause(){
+  if(end||notice||view.picking||state.hotseat_handoff_side)return;
+  if(state.paused_by!=null){
+   if(state.paused_by===state.side)send('resume')
+  }else if(state.can_pause)send('pause')
+ },
+ group(name){
+  if(view.picking||end)return;
+  if(name===this.filter)return this.clear();
+  const list=view.items.filter(o=>o.group===name);
+  if(list.length){this.clear();this.show(list,'',name);ui.fan=!!list.some(o=>o.source?.zone==='hand');return}
+  const timing=view.decision.reservations?.[name];
+  if(timing)issue(timing)
+ },
+ move(step){
+  if(!this.menu.length){ui.rail+=step;return}
+  this.cursor=clip(this.cursor<0?(step>0?0:this.menu.length-1):this.cursor+step,0,this.menu.length-1);
+  this.offset=clip(this.offset,this.cursor-(this.visible||1)+1,this.cursor)
+ },
+ back(){
+  if(this.chosen.length){this.chosen.pop();return}
+  if(this.scope||this.cursor>=0){this.clear();return}
+  if(ui.panels.length)ui.panels.pop();
+  else ui.fan=false
  }
 };
-const openPair=()=>pairs.find(q=>q.kind==='regular'&&!q.tag&&!q.cards[0]);
-
 
 // World model. Coordinates survive snapshots. An encounter is a set of participants plus directed contacts.
 const blend=(a,b,t)=>a+(b-a)*t,curve=t=>t*t*(3-2*t);
@@ -3235,22 +3418,23 @@ class Battlefield{
   for(let [i,p] of groups.entries())for(let [index,c] of p.characters.entries()){
    let key=p.side+'/'+c.id,a=this.units.get(key),count=p.characters.length;
    if(!a){
-    let col=index===0?0:count-index,dir=i?-1:1;
-    a={key,i,id:c.id,side:p.side,pose:{},x:-dir*(108+col*169),y:col===0?0:col%2?27:-41};
+    const depth=Math.max(1,Math.ceil(Math.sqrt(count/5)));
+    const row=index%depth,col=Math.floor(index/depth),dir=i?-1:1;
+    a={key,i,id:c.id,side:p.side,pose:{},x:-dir*(108+col*169),y:depth>1?(row-(depth-1)/2)*212:(col===0?0:col%2?27:-41)};
     this.units.set(key,a)
    }
    a.c=c;
   }
   let set=new Set(),take=(id,side)=>{let a=this.get(id,side);if(a)set.add(a);return a};
   let mains=active.map((s,i)=>take(s?.character_id,groups[i].side));
-  const targets=active.map((s,i)=>take(s?.target_id??s?.focus_target_id,groups[1-i].side));
+  const targets=active.map((s,i)=>take(s?.target_id??s?.focus_target_id,s?.target_side??groups[1-i].side));
   for(let [i,s] of active.entries()){
    mains[i]??=targets[1-i];const rear=take(s?.rear?.character_id,groups[i].side);
-   const victim=take(s?.rear?.target_id??s?.rear?.focus_target_id,groups[1-i].side);
+   const victim=take(s?.rear?.target_id??s?.rear?.focus_target_id,s?.rear?.target_side??groups[1-i].side);
    if(rear)mains[i]??=rear;
    if(victim)mains[1-i]??=victim
   }
-  if(battle)for(let q of pairs)if(q.kind===battle.kind&&q.n===battle.duel_number)
+  if(battle)for(let q of pairs)if(q.now)
    q.cards.forEach((card,i)=>take(card?.character_id,groups[i].side));
   for(let e of events){
    if(e.kind==='combat_strike'){
@@ -3271,7 +3455,7 @@ class Battlefield{
     const slot=pairs.find(q=>q.now)?.slot;
     const targetId=other.target_id??slot?.resolved_target_id??other.focus_target_id;
     const living=groups[i].characters.filter(x=>x.alive);
-    const target=take(targetId,groups[i].side)||(living.length===1?take(living[0].id,groups[i].side):null);
+    const target=take(targetId,groups[i].side);
     if(!target)for(const c of living)take(c.id,groups[i].side);
     if(target)mains[i]=target
    }
@@ -3318,7 +3502,7 @@ class Battlefield{
   let ease=1-Math.exp(-dt*8);
   camera.x=blend(camera.x,mid,ease);camera.y=blend(camera.y,cy,ease);
   camera.k=Math.min(z,blend(camera.k,z,ease));
-  const k=camera.k,ax=C+camera.x*.25,ay=H*(this.present.size?.393:.422)+camera.y*.29;
+  const k=camera.k,ax=C+camera.x*.25,ay=H*(this.present.size?.438:.47)+camera.y*.29;
   camera.dx=clip(ax-k*camera.x,82-k*l,U-82-k*r);
   camera.dy=clip(ay-k*camera.y,193-k*t,H-191-k*b)
  }
@@ -3338,7 +3522,7 @@ class Battlefield{
  at(id,side){let u=this.get(id,side);return u?this.project(u):{x:C,y:H/2}}
  center(){
   let leads=this.leads.map(a=>this.project(a)),avg=k=>leads.reduce((s,p)=>s+p[k],0)/leads.length;
-  return leads.length?{x:clip(avg('x'),251,U-251),y:Math.max(160,avg('y')-avg('size')*.46)}:{x:C,y:H*.37}
+  return leads.length?{x:clip(avg('x'),251,U-251),y:Math.max(192,avg('y')-avg('size')*.36)}:{x:C,y:H*.37}
  }
 }
 const field=new Battlefield();
@@ -3369,11 +3553,11 @@ const sequence={
    if(e.kind==='status_change'&&e.delta)this.steps.push({kind:'pulse',e});
    if(e.kind==='cost_pay'&&!e.paid)this.steps.push({kind:'label',e:{...e,message:e.failure_reason||'支付失败'}});
 
-   if(['heal','lose_hp','lightcore_damage','lightcore_healed','shield_gain','damage'].includes(e.kind)&&(e.hp_lost||e.amount))this.steps.push({kind:'label',e});
+   if(['heal','lose_hp','lightcore_damage','lightcore_healed','shield_gain','damage'].includes(e.kind)&&(e.hp_lost??e.amount))this.steps.push({kind:'label',e});
    if(e.kind==='cost_pay'&&e.paid)stage.audio.coinClink(.92);
    if(e.kind==='cards_reveal')stage.audio.cardFlip()
   }
-  this.steps.push({kind:'hold',time:events.some(e=>['dice_roll','dice_clash','combat_strike'].includes(e.kind))?.075:f.mode==='reveal'?1.04:.49})
+  this.steps.push({kind:'hold',time:!state.client_paced?.02:events.some(e=>['dice_roll','dice_clash','combat_strike'].includes(e.kind))?.075:f.mode==='reveal'?1.04:.49})
  },
  collect(previous){
   const fromHand=new Map(ui.nodes.filter(n=>n.hand&&n.card.instance_id!=null).map(n=>[n.card.instance_id,n]));
@@ -3422,8 +3606,8 @@ const sequence={
    let a=field.get(e.attacker_id,e.attacker_side),b=field.get(e.target_id,e.target_side);
    if(!a||!b)return;
    let s=active[a.i];if(e.lane==='rear')s=s?.rear;
-   let position=e.position??(s?.card_id===e.card_id&&s.die_number===e.die_number?s.die?.position:null)??e.die_number;
-   let key=e.card_id+'#'+position,fx=attackRegistry.get(key);
+   let position=e.position??(e.die_id!=null&&e.die_id===s?.fact?.die_id?s.fact.position:null);
+   let key=e.card_id+'#'+position,fx=position?attackRegistry.get(key):null;
    this.strike={a,b,fx,key,age:0,length:fx?fx.duration/1000:.61,event:Object.freeze({...e,position})};
    this.wait=this.strike.length;
    while(this.steps[0]?.kind==='label')this.labels.push({e:this.steps.shift().e,age:0,delay:this.wait*.39})
@@ -3442,7 +3626,7 @@ const sequence={
   while(this.wait<=0&&this.steps.length)this.play(this.steps.shift());
   if(this.wait<=0){
    this.phase='rest';
-   if(state.can_advance&&!busy&&!end&&!ui.filter&&!notice)send('next')
+   if(state.client_paced&&state.can_advance&&!view.decision.required&&!busy&&!end&&!ui.filter&&input.cursor<0&&!notice&&!ui.pointerDown&&!ui.drag)send('next')
   }
  },
  effects(){
@@ -3479,12 +3663,13 @@ const sequence={
    const {x,y,size}=field.project(target);let t=(age-delay)/.78;
    g.save();g.globalAlpha=clip((1-t)*3,0,1);
    const loss=['damage','lose_hp','lightcore_damage'].includes(e.kind);
-   const caption=e.message||((loss?'−':'+')+(e.hp_lost||e.amount));
+   const caption=e.message||((loss?'−':'+')+(e.hp_lost??e.amount));
    txt(caption,x+size*.22,y-size*(.24+.51*t),e.message?17:37,e.message||loss?RED:e.kind==='heal'?'#23826d':BLUE,'center',true,190);
    g.restore()
   }
  }
 };
+
 
 
 // Geometry and input share the same painter's order. Inspection never resizes or stops the scene.
@@ -3493,36 +3678,40 @@ const fanPitch=()=>clip(appearance.width+21,145,278);
 const deckSlots=()=>clip(Math.floor((U-36)/fanPitch()),1,9);
 const ui={
  reset(){
-  Object.assign(this,{over:null,pointerDown:null,mouse:{x:-1,y:-1},nodes:[],panels:[],claimTurn:null,filter:'',pick:new Set(),selected:-1,rail:0,rowCount:1,current:-1,choices:0,start:0,relic:0,fan:false,peek:0,hoverTime:0,scrollMax:0,fanOpen:0})
+  Object.assign(this,{over:null,pointerDown:null,mouse:{x:-1,y:-1},nodes:[],panels:[],filter:'',selected:-1,rail:0,rowCount:1,current:-1,start:0,relic:0,fan:false,peek:0,hoverTime:0,fanOpen:0})
  },
  onBeat(prev){
-  if(draw||f.mode==='placement'){this.fan=true}
-  else if(prev?.frame.mode==='placement'||prev?.frame.mode==='draw_select')this.fan=false;
-  if(prev?.frame.turn!==f.turn){this.start=0;this.rail=0;this.selected=-1;this.pick.clear()}
+  if(f.mode==='placement'||view.picking&&view.items.some(o=>o.target?.zone==='hand'&&o.target.side===state.side))this.fan=true;
+  else if(prev?.frame.mode!==f.mode)this.fan=false;
+  if(prev?.frame.turn!==f.turn){this.start=0;this.rail=0;this.current=-1}
   this.start=clip(this.start,0,Math.max(0,hand.length-deckSlots()));
-  this.choices=0;this.peek=0;this.scoped=null;
-  if(this.filter&&!actions.menu().length)this.filter='';
-  const now=pairs.find(q=>q.now)||(f.mode==='placement'&&openPair());
-  if(now&&this.current!==now.idx){this.current=now.idx;this.rail=clip(this.rail,now.idx-Math.max(0,this.rowCount-2),now.idx)}
-  if(options.some(o=>o.kind==='decline'))this.filter='';
-  for(let panel of this.panels){
+  const now=pairs.find(q=>q.now)||view.open;
+  if(now&&now.idx!==this.current){this.current=now.idx;this.rail=clip(this.rail,now.idx-Math.max(0,this.rowCount-2),now.idx)}
+  for(const panel of [...this.panels]){
    const d=panel.doc;
    if(d.actor)panel.doc=actorSheet(d.actor);
    if(d.card?.instance_id!=null){
-    let card=[...hand,...pairs.flatMap(q=>q.cards)].find(c=>c&&!c.hidden&&c.instance_id===d.card.instance_id);
-    if(card)panel.doc=sheetFor(card,d.i)
+    const c=view.cards.get(d.card.instance_id);
+    if(c)panel.doc=sheetFor(c,d.i);
+    else this.close(panel)
    }
+   if(d.refresh)panel.doc=d.refresh()
   }
  },
  region(id,x,y,w,h,props={}){
   let node={id,x,y,w,h,...props};this.nodes.push(node);return this.over?.id===id
  },
  find({x,y}=this.mouse,accept=()=>true){return this.nodes.findLast(n=>hit(n,x,y)&&accept(n))},
- move(){
-  let n=this.find();
-  if(n?.id!==this.over?.id){this.hoverTime=performance.now();this.peek=0;this.follow=true}
+ move(pointerMoved=false){
+  const n=this.find();
+  const key=n?.inspection||n?.id;
+  if(key!==(this.over?.inspection||this.over?.id)){
+   this.hoverTime=performance.now();this.peek=0;this.follow=true;this.hoverArmed=false
+  }
+  if(pointerMoved)this.hoverArmed=true;
   this.over=n;
-  surface.style.cursor=this.pointerDown?.moved?'grabbing':n?.panel?'grab':n&&(n.doc||n.click||n.card)?'pointer':'default'
+  const cursor=this.pointerDown?.moved?'grabbing':n?.panel?'grab':n&&(n.doc||n.click||n.card||n.destinations?.length||n.refs?.some(r=>input.has(r)))?'pointer':'default';
+  if(surface.style.cursor!==cursor)surface.style.cursor=cursor
  },
  pin(doc,from){
   let old=this.panels.find(p=>p.doc.key===doc.key);
@@ -3551,7 +3740,13 @@ function actorSheet(a){
  for(const [k,v] of Object.entries(c.statuses||{})){
   if(v)rows.push({title:k+'  '+v,text:statusText(c,k)})
  }
- for(const p of fromBook(c.id,i)?.passives||[])rows.push({title:p.name,text:p.description||p.display_lines?.join('\n')});
+ const profile=fromBook(c.id,i)||{};
+ for(const [key,count] of Object.entries(c.ability_effects||{}))rows.push({title:(key)+' × '+count,text:cat.ability_effects?.[key]});
+ for(const die of c.reserved_dice||[])rows.push({title:die.skill+' · 第 '+die.position+' 骰',text:'迎击剩余 '+die.remaining+' 次'});
+ for(const p of [...(profile.passives||[]),...(profile.faction_passives||[])]){
+  const val=c.passive_values?.[p.name];
+  rows.push({title:p.name+(val!=null?'   '+val:''),text:p.display_lines?.join('\n')||p.description||(p.entries||[]).join('\n')})
+ }
  const page={key:a.key,actor:a,name:c.name,rows,i};actorPages.set(c,page);return page
 }
 function statusText(c,k){
@@ -3617,7 +3812,7 @@ function measure(doc,scale=1,focus=0){
 function paper(p,scale=1,mode='peek'){
  const {doc}=p,attached=mode==='world',pinned=mode==='pin';
  const metric=measure(doc,scale,p.focus),{item,w,ratio}=metric;
- let h=metric.h;
+ let h=attached?Math.min(metric.h,Math.max(130,H-p.y-14)):metric.h;
  const right=attached?U:W,margin=pinned?18:10;
  const x=p.x=clip(p.x,margin,right-w-margin);
  let y=p.y=clip(p.y,margin,H-h-margin);
@@ -3657,12 +3852,34 @@ function inspections(){
  for(const p of ui.panels)paper(p,1,'pin');
  const n=ui.over;
  ui.preview=null;
- if(!ui.pointerDown&&n?.doc&&!ui.panels.some(p=>p.doc.key===n.doc.key)&&performance.now()-ui.hoverTime>85){
+ if(ui.hoverArmed&&!ui.pointerDown&&n?.doc&&!n.noPeek&&!ui.panels.some(p=>p.doc.key===n.doc.key)&&performance.now()-ui.hoverTime>85){
   const {w,h}=measure(n.doc,1,n.focus);
   let x=n.hand?n.x+(n.w-w)/2:n.x+n.w+w+15<W?n.x+n.w+12:n.x-w-12;
   let y=n.hand?n.y-h-12:n.y+n.h*.5-h*.5;
-  if(n.pair)x=U-w-14;
+  if(n.pair||n.item||n.inspection)x=U-w-14;
+  if(n.inspection)y=H-h-25;
   if(n.hand&&y<10)x=n.x>C?n.x-w-16:n.x+n.w+16;
+  // Favor unoccupied space. An inspection stays in one place for the duration of the hover.
+  const pos=ui.previewPos;
+  if(pos&&pos.key===(n.inspection||n.id)&&pos.stamp===ui.hoverTime&&pos.width===W&&pos.height===H){
+   x=pos.x;y=pos.y
+  }else{
+   const preferred={x,y};
+   const options=[preferred,{x,y:79},{x,y:H-h-18}];
+   if(n.hand||n.pair||n.item){
+    for(const dx of [16,U-w-16])for(const dy of [78,H-h-18])options.push({x:dx,y:dy})
+   }
+   const protect=ui.nodes.filter(b=>b.actor||b.panel||b.hand||b.choice||b.id.startsWith('die/'));
+   let score=Infinity;
+   for(const loc of options){
+    const l=clip(loc.x,12,W-w-12),t=clip(loc.y,12,H-h-12);
+    const overlap=b=>Math.max(0,Math.min(b.x+b.w,l+w)-Math.max(b.x,l))*Math.max(0,Math.min(b.y+b.h,t+h)-Math.max(b.y,t));
+    const cost=protect.reduce((s,b)=>s+overlap(b)*(b.panel||b.hand||b.choice?3:1),0)+
+     Math.hypot(l-preferred.x,t-preferred.y)*25;
+    if(cost<score){score=cost;x=l;y=t}
+   }
+   ui.previewPos={key:n.inspection||n.id,stamp:ui.hoverTime,x,y,width:W,height:H}
+  }
   const p=ui.preview={doc:n.doc,focus:n.focus,x,y,scroll:ui.peek,follow:ui.follow};
   paper(p);ui.peek=p.scroll;ui.follow=false
  }
@@ -3671,6 +3888,7 @@ function inspections(){
   skillMini(ui.drag,0,ui.mouse.x-w/2,ui.mouse.y,w,{selected:true,height:100})
  }
 }
+
 
 
 function terrain(){
@@ -3722,14 +3940,16 @@ function units(){
    g.beginPath();g.ellipse(xy+dir*size*.3,yy,size*.086,size*.27,dir*-.15,0,Math.PI*2);
    g.strokeStyle='#599ddd';g.lineWidth=3;g.stroke();g.restore()
   }
-  let w=clip(154*field.camera.k,113,158),l=clip(xy-w/2,9,U-w-9),foot=yy+size*.349,hue=colors[i];
-  if(!still){
-   const heldCard=ui.drag||hand[ui.selected];
-   const targets=i&&heldCard?[...options,...planMoves()].filter(o=>o.card_id===uid(heldCard)&&(
-    o.character_id===c.id&&['attack','special_attack'].includes(o.kind)||o.target?.kind==='character'&&o.target.id===c.id
-   )):[];
-   const target=targets.find(o=>ui.filter==='R'?o.kind==='stage_pre_reveal':o.kind!=='stage_pre_reveal')||targets[0];
-   const hot=ui.region('unit/'+a.key,xy-size*.38,yy-size*.465,size*.76,size+63,{doc:actorSheet(a),actor:a,target});
+  let w=clip(154*field.camera.k,28,158),l=clip(xy-w/2,9,U-w-9),foot=yy+size*.349,hue=colors[i];
+  if(!still&&w<105){
+   const ref=unitRef(a),hot=ui.region('unit/'+a.key,x-size*.4,y-size*.5,size*.8,size,{doc:actorSheet(a),actor:a,refs:[ref]});
+   const can=(input.scope||view.picking)&&input.has(ref);
+   box(l,foot+1,w,3,'#b5c4d5');box(l,foot+1,w*c.hp/Math.max(1,c.max_hp),3,'#18846a');
+   if(hot||can)ellipse(x,foot,w/2,w*.1,null,GOLD,2)
+  }
+  if(!still&&w>=105){
+   const ref=unitRef(a),target=(view.picking||input.scope||ui.drag)&&input.has(ref);
+   const hot=ui.region('unit/'+a.key,xy-size*.38,yy-size*.465,size*.76,size+63,{doc:actorSheet(a),actor:a,refs:[ref]});
    if(target){
     ellipse(xy,y+size*.34,size*.365,size*.059,null,hot?'#ba7520':'#ca912f',hot?3:1.5)
    }
@@ -3784,13 +4004,13 @@ function encounterSheets(){
    const anchorX=x+(pose?.dx||0)*.46,anchorY=y+(pose?.dy||0)*.45;
    const focus=lane.die?.position??lane.die_number??0,doc=sheetFor(c,i);
    const full=appearance.full(c,i,focus);
-   const z=Math.min(.94,(U*.47-19)/full.w,Math.max(180,H-anchorY-size*.35-94)/full.h);
+   const z=Math.min(.94,(U*.42-24)/full.w,Math.max(.64,(H-anchorY-size*.35-100)/full.h));
    const same=used.has(a);used.add(a);
    const wing=i?1:-1,edge=anchorX+wing*(size*.39+13);
    const left=clip(i?edge:edge-full.w*z,12,U-full.w*z-12);
    const safe=anchorY+size*.35+77;
    const sideRoom=i?left>anchorX+size*.33:left+full.w*z<anchorX-size*.33;
-   const baseY=sideRoom?Math.max(anchorY+size*.11,Math.min(safe,H-full.h*z-22)):safe;
+   const baseY=sideRoom?Math.max(anchorY-size*.29,Math.min(safe,H-full.h*z-22)):safe;
    if(same||order){
     const width=Math.min(176,full.w*z),x0=i?U-width-15:15,cy=clip(baseY-35,124,H-52);
     skillMini(c,i,x0,cy,width,{height:56,focus});
@@ -3798,10 +4018,10 @@ function encounterSheets(){
    }else paper({x:left,y:baseY,doc,focus},z,'world');
    if(!lane.die||lane.die.type==='skip'||same)continue;
    const item=appearance.face(c,i,focus,lane.die);if(!item)continue;
-   const scale=Math.min(1,(U*.39-30)/item.w,Math.max(84,anchorY-size*.28-94)/item.h);
+   const scale=Math.min(1,(U*.39-30)/item.w,Math.max(80,anchorY-size*.53-120)/item.h);
    const w=item.w*scale,center=anchorX+wing*size*.64;
    const l=clip(center-w*.5,14,U-w-14);
-   const h=item.h*scale,ty=Math.max(81,anchorY-size*.435-h-18);
+   const h=item.h*scale,ty=Math.max(79,anchorY-size*.56-h-44);
    g.save();g.shadowColor='#172f4e36';g.shadowOffsetY=4;g.shadowBlur=12;
    cut(l+1,ty+1,w-2,h-2,'#f8fbff',9);g.restore();
    clipRect(l-1,ty-1,w+2,h+2);appearance.paint(item,l,ty,scale);g.restore();
@@ -3814,433 +4034,559 @@ function encounterSheets(){
  }
 }
 
-// Presentation only. Payment, affordability and resolution stay in the room.
-function ledger(player,i){
- const before=stage.pools?.[i],actual=player.cost.available;
- const accounts=new Map(player.characters.map(c=>[c.id,{c,value:c.cost.available}]));
- const split=(cash,personal,cost)=>{
-  const own=Math.min(Math.max(0,personal),Math.max(0,cost));
-  return {own,shared:cost-own,balance:cash-cost+own}
+
+const tone={navy:'#102138',paper:'#f5f9fd',fine:'#c5d3e2',quiet:'#8fa7bf',teal:'#047e78',amber:'#ad670a'};
+function liveNotes(key,name,i,rows,refresh){return {key,name,i,rows,refresh}}
+const cardTitle=(id,i)=>fromBook(id,i)?.name||person(id,i)?.name||'';
+function quoteText(q){
+ if(!q)return '';
+ const unit=q.resource;
+ return [(q.uncertain?'约 ':'')+[q.personal&&'个人 '+q.personal,q.common&&'通用 '+q.common].filter(Boolean).join(' + '),
+  unit&&unit.status+' '+unit.amount+(unit.shortfall?'（缺 '+unit.shortfall+'）':''),q.shortfall&&'通用缺 '+q.shortfall].filter(Boolean).join(' · ')||'无需费用'
+}
+function budgetNotes(i){
+ const p=groups[i],b=i?{}:view.budget,rows=[];
+ rows.push({title:'通用余量 '+p.cost.available+'    已支付 '+p.cost.spent});
+ for(const c of p.characters){
+  const n=c.cost?.available||0;
+  if(n)rows.push({title:c.name+'    个人 '+n,text:personPlan(i).get(c.id)?'待用 '+personPlan(i).get(c.id):''})
+ }
+ if(b.uses?.length)rows.push({title:'待用预计 '+b.planned+'    预计剩余 '+b.remaining});
+ for(const u of b.uses||[]){
+  const c=view.cards.get(u.instance_id);
+  if(c)rows.push({title:c.name+'   '+cardTitle(c.character_id,i),text:quoteText(u)})
+ }
+ for(const e of view.facts.events.filter(e=>e.turn===f.turn&&e.side===p.side&&e.payment)){
+  const q=e.payment,who=cardTitle(e.character_id,i),what=fromBook(e.character_id,i)?.skills?.find(c=>c.id===e.card_id)?.name;
+  rows.push({title:[who,what].filter(Boolean).join(' · '),text:q.paid?'已付 '+q.cost+'    个人 '+(q.personal_paid??0)+'    通用 '+(q.common_paid??0):q.failure_reason})
+ }
+ return liveNotes('budget/'+i,'费用',i,rows,()=>budgetNotes(i))
+}
+function journal(){
+ return liveNotes('journal','战况',0,[...(state.history||[])].reverse().map(text=>({text})),journal)
+}
+function teamInfo(i){
+ const p=groups[i],rows=[];
+ for(const c of p.characters)rows.push({title:c.name+'    '+c.hp+' / '+c.max_hp,
+  text:['速度 '+c.speed,'交锋 '+(c.duels?.used??'—')+' / '+c.duels?.max,...Object.entries(c.statuses||{}).map(([k,v])=>k+' '+v)].join('   ')});
+ for(const [k,v] of Object.entries(p.team_statuses||{}))rows.push({title:k+'  '+v,text:statusText({status_details:p.team_status_details},k)});
+ for(const [name,list] of [['延迟弃牌',p.delayed_discard],['场外',p.out_of_combat]])if(list?.length)rows.push({title:name,text:list.map(c=>c.name).join('、')});
+ return liveNotes('team/'+i,p.name,i,rows,()=>teamInfo(i))
+}
+function costFocus(){
+ const cursor=input.menu[input.cursor],n=ui.over;
+ const c=ui.drag||hand[ui.selected];
+ const candidates=n&&c?input.matches(n,new Set(view.matches(handRef(c))||[])):[];
+ const item=n?.item??(candidates.length===1?candidates[0]:!n?.hand?cursor:null);
+ if(item)return view.quote(view.cardFor(item),item);
+ const source=n?.hand?n.card:c;
+ if(source)return view.quote(source)
+}
+function personPlan(i){
+ return cached('funds/'+i,()=>{
+  const plan=new Map();
+  if(!i)for(const u of view.budget.uses||[])if(u.affordable&&u.personal)plan.set(u.character_id,(plan.get(u.character_id)||0)+u.personal);
+  return plan
+ })
+}
+function ownerFocus(i){
+ const n=ui.over;
+ const actor=n?.actor,card=n?.doc?.card;
+ if(ui.drag)return !i?ui.drag.character_id:null;
+ if(n?.hand||n?.item||card&&n?.pair)return n.doc?.i===i?card?.character_id:null;
+ if(ui.selected>=0)return !i?hand[ui.selected]?.character_id:null;
+ if(actor&&ui.hoverArmed)return actor.i===i?actor.id:null;
+ const obj=ui.panels.at(-1)?.doc;
+ if(obj?.i===i&&(obj.actor||obj.card))return obj.actor?.id??obj.card.character_id;
+ return ui.spotlight?.i===i?ui.spotlight.id:null
+}
+// Draw by resource spans. The cost of a very large balance is bounded by the
+// meter width, even when a status or script grants thousands of points.
+function funds(i,p,x,width,balance,total,hover){
+ const owner=ownerFocus(i),plan=personPlan(i),pool=p.cost.available;
+ const personal=p.characters.filter(c=>c.alive&&c.cost?.available>0);
+ const cap=personal.reduce((v,c)=>v+c.cost.available,pool);
+ const step=Math.min(22,(width-8)/Math.max(1,cap)),gap=Math.min(3,step*.19);
+ const block=(from,count,color,mark=null)=>{
+  if(count<=0)return;
+  const pieces=step>=5?count:1,span=step*count/pieces;
+  for(let j=0;j<pieces;j++){
+   const l=69+from*step+j*span,r=l+span-(step>=5?gap:0);
+   polyline([x(l+7),17,x(r+7),17,x(r),37,x(l),37],color);
+   if(mark&&r-l>4)line(x(l+2),34,x(r),34,mark,2)
+  }
  };
- const plans=new Set(),unfunded=new Set();
- const planning=!i&&!f.cards_revealed&&!f.combat&&['placement','pre_reveal'].includes(f.mode);
- const pending=planning?pairs.filter(q=>!q.draft||q.draft.valid).map(q=>q.cards[0]).filter(c=>c&&!c.hidden&&!c.used&&!c.destroyed&&!c.skipped):[];
- function project(extra,into){
-  const rest=new Map([...accounts].map(([id,a])=>[id,a.c.cost.available]));
-  let cash=actual,ask=null;
-  const charge=c=>{
-   const id=c.character_id,n=rest.get(id)||0;
-   const change=split(cash,n,Number(c.cost)||0);
-   if(c===extra)ask=change;
-   if(change.balance<0){
-    if(!extra)unfunded.add(c);
-    return
-   }
-   cash=change.balance;rest.set(id,n-change.own)
-  };
-  for(const c of pending){
-   if(c===into){if(extra)charge(extra);continue}
-   if(c.instance_id!=null){
-    if(plans.has(c.instance_id))continue;
-    plans.add(c.instance_id)
-   }
-   charge(c)
-  }
-  plans.clear();
-  if(extra&&!ask)charge(extra);
-  return {cash,rest,ask}
+ const pending='#ffda92',preview='#e1fbff';
+ const left=Math.min(total,balance),right=Math.max(total,balance);
+ block(0,left,colors[i]);
+ block(left,right-left,balance>total?'#73d1c5':'#64bdda',preview);
+ block(right,Math.max(0,pool-right),'#e4aa4f',pending);
+ let n=pool,waiting=0,amount=0;
+ for(const a of personal){
+  const cash=a.cost.available,used=Math.min(cash,plan.get(a.id)||0);
+  const forecast=hover?.affordable&&hover.character_id===a.id?Math.min(cash-used,hover.personal):0;
+  const ink=characterInk(a.id,i),active=owner==null||owner===a.id;
+  // Occupancy comes from the balance. Focus affects opacity only.
+  g.save();
+  if(!active)g.globalAlpha*=.16;
+  block(n,cash-used-forecast,ink);
+  block(n+cash-used-forecast,forecast,ink,preview);
+  block(n+cash-used,used,ink,pending);
+  g.restore();
+  n+=cash;
+  if(active){waiting+=used;amount+=cash}
  }
- const base=project();
- for(const [id,a] of accounts)a.value=base.rest.get(id);
- return {i,accounts,unfunded,actual,planning,base,focus:null,preview:base,
-  progress:before?.progress||0,flash:before&&base.cash!==before.base.cash?1:before?.flash||0,
-  step(dt,card){
-   const into=ui.over?.pair?.cards?.[0];
-   const replace=card&&into&&actions.forCard(card,ui.over.pair).some(m=>m.kind==='special_replace')?into:null;
-   if(this.intent!==card||this.into!==replace){
-    this.into=replace;this.intent=card;
-    this.preview=card?project(card,replace):base;
-    if(card){this.focus=card.character_id;this.sample=this.preview.ask}
-   }
-   this.flash=Math.max(0,this.flash-dt*3.4);
-   this.progress=blend(this.progress,card?1:0,1-Math.exp(-dt*17));
-   if(this.progress<.005&&!card){this.progress=0;this.focus=null}
+ return {waiting,owner:owner!=null?person(owner,i):null,amount}
+}
+function band(){
+ const focus=costFocus();
+ box(0,0,U,64,'#f9fbfe');line(0,64,U,64,tone.fine,1.4);
+ for(let i=0;i<2;i++){
+  const p=groups[i],dir=i?-1:1,x=t=>i?U-t:t,ink=colors[i],b=!i&&view.budget.side===p.side?view.budget:null;
+  const activeBudget=b?.active??view.budget.active??!!(p.cost.refill||p.cost.available||p.cost.spent);
+  const estimate=b?.planned??0,hover=i?null:focus;
+  const total=b?.remaining??p.cost.available;
+  const balance=hover?.plan_remaining??(hover?.plan_remaining===null?total:hover?.remaining??total);
+  const width=clip(C-259,82,205),left=i?U-69-width:69;
+  const control=ui.region('cost/'+i,left-(i?2:67),1,width+69,62,{doc:cached('cost'+i,()=>budgetNotes(i))});
+  const read=activeBudget?balance:'—';
+  digit(read,x(35),26,31,hover?.shortfall?RED:ink,'center',55);
+  txt('通用',x(35),49,13,MUTED,'center',true);
+  if(activeBudget){
+   const {waiting,owner,amount}=funds(i,p,x,width,balance,total,hover);
+   const selected=owner&&amount?owner.name+'  个人 '+amount:'';
+   const projected=estimate+waiting;
+   const msg=hover?quoteText(hover):selected||(b?.failed_count?b.failed_count+' 项不足':
+     projected?'待用 '+(b?.uncertain?'约 ':'')+projected:amount?'个人 '+amount:'');
+   if(msg)txt(msg,x(69+width/2),52,13,(hover?!hover.affordable:b?.failed_count)?RED:owner?characterInk(owner.id,i):!projected&&!hover?MUTED:tone.amber,'center',true,width+12)
   }
+  if(control)line(left,62,left+width,62,ink,1.6);
+  const info=69+width+20,distance=Math.max(43,(C-info-51)/3);
+  for(const [j,[k,value]] of [['deck',p.draw_count],['hand',p.hand_count],['speed',p.speed==null?'—':Number(Number(p.speed).toFixed(2))]].entries()){
+   let mid=info+distance*(j+.5);
+   icon(k,x(mid)-12,31,17,MUTED);
+   digit(value,x(mid)+10,30,16,INK,'center',distance-17)
+  }
+  const a=x(info),z=x(C-49);
+  ui.region('team/'+i,Math.min(a,z),3,Math.abs(z-a),55,{doc:cached('team'+i,()=>teamInfo(i))});
+  if(p.side===f.first_side){
+   line(x(C-90),62,x(C-46),62,'#bd862e',3);
+   txt('先手',x(C-71),50,12,'#96610f','center',true)
+  }
+  const team=Object.entries(p.team_statuses||{}).filter(([,v])=>v);
+  for(let j=0;j<Math.min(Math.floor((C-82)/56),team.length);j++){
+   const [k,v]=team[j],asset=pic.get('@'+k+'@'+v)||pic.get('@'+k),at=x(29+j*56);
+   if(asset)g.drawImage(asset,at-19,76,22,22);else txt(k,at-8,86,12,INK,'center',true,30);
+   digit(v,at+14,86,15);ui.region('team-status/'+i+'/'+k,at-23,71,55,30,{doc:notes(k,statusText({status_details:p.team_status_details},k),i)})
+  }
+ }
+ polyline([C-45,0,C+45,0,C+36,53,C,66,C-36,53],tone.navy);
+ digit(pad(f.turn),C,21,26,WHITE,'center',66);txt('回合',C,44,12,'#c3d5ee','center',true);
+ const headline=end?(f.winner_side==null?'平局':state.seat_role==='spectator'?groups.find(p=>p.side===f.winner_side)?.name+' 获胜':f.winner_side===state.side?'胜利':'败北'):state.paused_by?'暂停':view.picking?'':f.timing||modeName[f.mode]||'';
+ if(headline){
+  const y=end?H*.69:99;
+  txt(headline,C,y,end?37:17,INK,'center',true,U*.44)
  }
 }
-function playerStrip(i){
- const p=groups[i],pool=stage.pools[i],col=colors[i],y=32;
- const mirror=v=>i?U-v:v,edge=C-65;
- const {base,preview,accounts,progress,focus,intent}=pool;
- const cash=preview.cash,short=preview.ask?.balance<0;
- const accent=short?'#bc352b':col;
- const right=edge-193,span=Math.min(75,right*.35);
- const cap=Math.max(1,p.cost.refill||0,base.cash),ticks=Math.min(12,cap),dx=(span-15)/ticks;
- const value=short?preview.ask.balance:cash;
- digit(value,mirror(27),y-4,29+3*pool.flash,accent,'center',48);
- for(let k=0;k<ticks;k++){
-  const at=v=>k<Math.floor(v*ticks/cap),x=54+k*dx;
-  const tint=at(cash)?col:at(base.cash)?'#d89c30':at(pool.actual)?'#a6b9d1':'#dae2eb';
-  const fill=at(cash)||at(base.cash);
-  polyline([mirror(x),y+6,mirror(x+dx*.72),y+6,mirror(x+dx*.72+5),y-10,mirror(x+5),y-10],tint);
-  if(!fill&&at(pool.actual))line(mirror(x+1),y+4,mirror(x+dx*.7+4),y-8,'#edf3fa',1.5)
- }
- const title=short?'差额':pool.planning&&base.cash!==pool.actual?'通用余量':'通用';
- txt(title,mirror(26),y+18,11,accent,'center',true,51);
- const entries=[...accounts.values()].filter(a=>a.c.alive&&(a.c.cost.refill||a.c.cost.available||a.c.id===focus));
- const begin=span+55,width=right-begin,limit=Math.max(1,Math.floor(width/30));
- let show=entries.length>limit?entries.slice(0,Math.max(0,limit-1)):entries;
- const focusAccount=accounts.get(focus);
- if(focusAccount&&!show.includes(focusAccount))show=[focusAccount,...show.slice(0,Math.max(0,limit-2))];
- const extra=entries.length-show.length;
- const size=width/Math.max(1,show.length+(extra>0?1:0));
- for(const [k,a] of show.entries()){
-  const {c}=a,owner=c.id===focus,t=owner?progress:0;
-  const hue=stage.palette[c.printed_id]||stage.palette[c.id]||col;
-  const x=mirror(begin+(k+.5)*size),dest=mirror(span+38),cx=blend(x,dest,t);
-  const v=preview.rest.get(c.id);
-  if(!owner)g.globalAlpha=1-progress*.58;
-  digit(v,cx,y-3,21+4*t,v?hue:MUTED,'center',30);
-  line(cx-10,y+12,cx+10,y+12,hue,2.5);
-  g.globalAlpha=1;
-  ui.region('fee/'+i+'/'+c.id,cx-14,8,28,47,{doc:notes(c.name+' · 专属费用','剩余 '+v+'    已结算 '+c.cost.spent,i)})
- }
- if(extra>0)txt('+'+extra,mirror(right-size*.5),y,14,MUTED,'center',true,size);
- if(intent&&focusAccount){
-  const fee=preview.ask,owner=focusAccount.c;
-  const feeText=short?'差 '+(-fee.balance):'专属 −'+fee.own+'   通用 −'+fee.shared;
-  const x=mirror(56);
-  txt(owner.name+'   '+feeText,x,51,12,short?accent:INK,i?'right':'left',true,right-65)
- }
- ui.region('shared/'+i,Math.min(mirror(3),mirror(begin-4)),3,begin-7,57,{doc:notes('通用费用','持有 '+pool.actual+'    已结算 '+p.cost.spent+'    预计剩余 '+base.cash,i)});
- if(extra>0)ui.region('fees/'+i,mirror(right-size*.5)-size/2,4,size,52,{doc:notes('专属费用',entries.map(a=>a.c.name+'    '+preview.rest.get(a.c.id)).join('\n'),i)});
- const personalEnd=right;
- let pos=personalEnd+11;
- line(mirror(personalEnd),15,mirror(personalEnd),50,'#c2d1e0');
- for(const [ic,v] of [['hand',p.hand_count],['deck',p.draw_count],['speed',p.speed]]){
-  icon(ic,mirror(pos+4),y,18,MUTED);
-  digit(v,mirror(pos+28),y,17+(ic==='speed'?stage.speedFlash*8:0),INK,'center',29);pos+=50
- }
- if(p.side===f.first_side){
-  icon('crown',mirror(edge-15),18,17,'#9d681c');
-  txt('先手',mirror(edge-15),42,13,'#86540f','center',true)
- }
-}
-function header(){
- box(0,0,U,66,gradient(0,0,0,66,'#ffffff','#f0f5fc'));line(0,66,U,66,'#baccdf');
- playerStrip(0);playerStrip(1);
- polyline([C-57,0,C+57,0,C+43,57,C,76,C-43,57],INK);
- line(C-39,56,C,72,GOLD,1.5);line(C,72,C+39,56,GOLD,1.5);
- digit(pad(f.turn),C,19,29,WHITE,'center');txt('回 合',C,44,13,'#bbd0ea','center',true);
- const label=end?'战斗结束':held||state.paused_by?'暂停':battle?(({pre_reveal:'开牌前交锋',instant:'即时交锋'})[battle.kind]||'常规交锋')+'  '+(battle.duel_number||''):modeName[f.mode]||f.timing||'交锋';
- txt(label,C,106,18,INK,'center',true,151);
- line(C-120,106,C-62,106,'#a2b5ce');line(C+62,106,C+120,106,'#a2b5ce');
- ui.region('clock',C-57,0,114,75,{click:()=>actions.toggle()});
- if(relics.length){
-  const available=battle?U*.28:U-48;
-  const step=118,count=Math.max(1,Math.floor(available/step));ui.relicMax=Math.max(0,relics.length-count);
-  ui.relic=clip(ui.relic,0,ui.relicMax);
-  const left=C-count*step*.5,cy=H-(ui.fanOpen>.15?184:52);
-  for(const [j,r] of relics.slice(ui.relic,ui.relic+count).entries()){
-   const x=left+j*step,n=ui.relic+j;
-   const hover=ui.region('relic/'+n,x,cy-17,step,34,{doc:notes(r.name,r.description),relic:true});
-   txt(r.name,x+step*.5,cy,15,hover?BLUE:INK,'center',true,step-10)
-  }
-  if(count<relics.length){
-   line(left,cy+17,left+count*step,cy+17,'#b2c4da');
-   const dx=step*count/relics.length;
-   line(left+ui.relic*dx,cy+17,left+(ui.relic+count)*dx,cy+17,'#5276a3',2)
-  }
- }
-}
+let mem=new Map();
+function cached(key,fn){if(!mem.has(key))mem.set(key,fn());return mem.get(key)}
 
-function rail(){
- const list=actions.menu(),count=Math.min(4,list.length),footer=150,choiceH=count?count*44+35:0;
- const start=96,bottom=H-footer-choiceH,step=82,mid=U+R/2;
- ui.rowCount=Math.max(1,Math.floor((bottom-start)/step));
- ui.scrollMax=Math.max(0,pairs.length-ui.rowCount);
- ui.rail=clip(Math.floor(ui.rail),0,ui.scrollMax);
- const open=openPair(),chosen=ui.drag||hand[ui.selected];
- box(U,0,R,H,gradient(U,0,W,H,'#1b304d','#162943','#101d32'));
- line(U+1,0,U+1,H,'#0a172b',2);line(U+3,0,U+3,H,'#6282a7');
- txt('交锋序列',U+23,30,21,WHITE,'left',true);
 
- const history=ui.region('log',W-66,5,60,49,{click:()=>ui.pin(notes('战斗记录',[...(state.history||[])].reverse().join('\n')))});
- icon('log',W-33,30,22,history?WHITE:'#9ab6d6');
- line(U+20,57,W-20,57,'#405979');
- for(const i of [0,1]){
-  const x=i?W-18:U+19;
-  txt(i?'敌方':'我方',x,76,15,light[i],i?'right':'left',true);
-  const buffs=Object.entries(groups[i].team_statuses||{}).filter(([,v])=>v).map(([k,v])=>k+' '+v);
-  txt(buffs.join(' · '),x+(i?-43:43),76,13,'#dae6f8',i?'right':'left',true,R*.5-85);
-  if(buffs.length)ui.region('team/'+i,i?mid+12:U+15,60,R*.5-28,33,{doc:notes(i?'敌方':'我方',buffs.join('\n'),i)})
- }
- const lineEnd=ui.rowCount*step+start;
- line(mid,start,mid,lineEnd,'#3e5575');
- for(const q of pairs.slice(ui.rail,ui.rail+ui.rowCount)){
-  const y=start+(q.idx-ui.rail)*step,cy=y+step/2;
-  const legal=!!chosen&&actions.forCard(chosen,q).length>0;
-  const current=q.now,empty=q===open&&f.mode==='placement'&&!q.cards[1];
-  const hover=ui.over?.pair===q;
-  const place=()=>{if(legal)actions.choose(chosen,q)};
-  ui.region('pair/'+q.idx,U,y,R,step,{pair:q,drop:legal,click:place});
-  if(current||empty||hover||legal){
-   const color=current?GOLD:legal?'#95ddff':'#69acff';
-   box(U+4,y,R-4,step,gradient(U,y,W,y,current?'#354e73':legal?'#255781':'#243f62','#213755',current?'#47374c':'#21334e'));
-   if(current||empty||legal){
-    line(U+4,y,W,y,color);line(U+4,y+step,W,y+step,color);
-    box(U+3,y+1,3,step-2,color);
-    polyline([U+6,cy-7,U+12,cy,U+6,cy+7],color)
-   }
-  }else line(U+15,y,W-15,y,'#344b68');
-  for(const i of [0,1]){
-   const left=i?mid+22:U+12,w=R/2-34,c=q.cards[i];
-   if(c&&!c.hidden){
-    const lane=q.tag==='后'?active[i]?.rear:active[i];
-    const focus=current?lane?.die?.position:0;
-    const over=ui.region('slot/'+q.idx+'/'+i,left,y+3,w,step-6,{pair:q,doc:sheetFor(c,i),focus,drop:legal});
-    const flight=sequence.arrivals.get(c.instance_id);
-    const drawSkill=()=>skillMini(c,i,-w/2,0,w,{dim:!!(c.destroyed||c.skipped||c.used&&!current),focus,hot:over,height:step-12});
-    const tx=left+w/2;
-    if(flight?.origin){
-     ui.flights.push(()=>{
-      const origin=flight.origin,t=curve(clip(flight.age/flight.duration,0,1));
-      g.save();g.translate(blend(origin.x+origin.w/2,tx,t),blend(origin.y+origin.h/2,cy,t)-Math.sin(t*Math.PI)*80);
-      g.rotate(.08*Math.sin(t*Math.PI));drawSkill();g.restore()
-     })
-    }else{
-     g.save();g.translate(tx,cy);
-     if(flight){
-      const t=curve(clip(flight.age/flight.duration,0,1));
-      if(flight.flip)g.scale(Math.max(.02,t),1);else{g.globalAlpha=t;g.translate((i?1:-1)*(1-t)*29,0)}
-     }
-     drawSkill();g.restore()
-    }
-   }else if(c?.hidden){
-    txt('已扣置',left+w/2,cy,15,'#adc4e2','center',true)
-    if(!i&&stage.pools[0].unfunded.has(c))txt('费用不足',left+w-2,y+step-8,12,'#ffbe8e','right',true);
-   }else if(q.draft){
-    const d=q.draft;
-    const over=ui.region('undo/'+d.card_id,left,y+3,w,step-6,{pair:q,click:()=>send('unstage_pre_reveal',{card_id:d.card_id})});
-    txt(d.target_label,left+w/2,cy-10,15,WHITE,'center',true,w-6);
-    txt(over?'撤回':d.reason||'待发出',left+w/2,cy+13,13,over||d.reason?GOLD:light[0],'center',true,w-6)
-   }else if(!i&&(empty||legal)){
-    icon('plus',left+w/2,cy,23,legal?WHITE:'#95ccfe')
-   }else{
-    const target=q.slot.target,other=q.cards[1-i],victim=q.now?field.leads.find(a=>a.i===i):null;
-    const subject=target?.kind==='duel'?'常规交锋 '+target.number:target?.name;
-    const actor=victim?.c||person(q.slot.resolved_target_id,i);
-    const title=actor?.name||subject;
-    if(other&&title){
-     txt(title,left+w/2,cy,16,light[i],'center',true,w-12);
-     if(actor)ui.region('victim/'+q.idx,left,y,w,step,{pair:q,doc:actorSheet(field.get(actor.id,groups[i].side)),drop:legal})
-    }else line(left+w*.43,cy,left+w*.57,cy,'#8da6c1',1.5)
-   }
+// Card references, hand objects and pending targets use the same component.
+// Only the caller supplies a location, never a replacement copy of the hand.
+function cardAt(c,i,x,y,w,h,id,props={}){
+ const hot=ui.over?.id===id,selected=props.selected||input.anchor===id;
+ const linked=(props.refs?.some(r=>input.has(r))||props.destinations?.some(o=>input.allowed.has(o)))&&(view.picking||input.scope||ui.drag);
+ if(!c||c.hidden){
+  const name=c?.hidden?'扣置':props.label||'';
+  if(name){
+   line(x+17,y,x+w-17,y,linked?'#dbba73':'#415674',1.3);
+   box(x+w/2-28,y-10,56,20,props.bg||'#192d47');
+   txt(name,x+w/2,y,14,hot||linked?GOLD:'#a1b6d0','center',true)
   }
-  polyline([mid,cy-16,mid+16,cy,mid,cy+16,mid-16,cy],current?GOLD:'#11213a',current?'#ffdfa3':'#4f6889');
-  const tag=q.draft?'预':q.n;
-  txt(tag,mid,cy,14,current?INK:'#c8dbf4','center',true,23,true);
-  const group=q.draft?'预排':q.kind==='instant'?'即时':q.kind==='pre_reveal'?'开牌前':'';
-  if(group)txt(group,mid,cy-26,12,current?GOLD:'#c1d6ef','center',true,39);
-  if(q.tag&&!q.draft)txt(q.tag,mid,cy+26,12,'#d7e5f9','center',true);
+  if(!props.item)ui.region(id,x,y-h/2,w,h,props);
+  return
  }
- if(ui.scrollMax>0){
-  const unit=step*ui.rowCount/pairs.length;
-  box(W-5,start+ui.rail*unit,3,unit*ui.rowCount,'#92afd4')
- }
- if(count){
-  ui.choices=clip(ui.choices,0,list.length-1);
-  const offset=clip(ui.choices-1,0,list.length-count);
-  box(U+3,bottom,R-3,choiceH,'#213956');
-  line(U+3,bottom,W,bottom,'#5c7fa5');
-  txt(ui.filter==='Q'?'置卡':ui.filter==='E'?'换卡':ui.filter==='R'?'开牌前交锋':f.mode==='pre_reveal'?(f.pre_reveal.phase==='intercept'?'迎击':'开牌前进攻'):f.timing||'决策',U+21,bottom+17,15,light[0],'left',true,R-110);
-  digit((ui.choices+1)+' / '+list.length,W-19,bottom+17,15,light[0],'right');
-  for(const [k,option] of list.slice(offset,offset+count).entries()){
-   const y=bottom+35+k*44;
-   const source=hand.find(c=>uid(c)===option.card_id);
-   const doc=option.description?notes(option.label,option.description):source?sheetFor(source,0):null;
-   const over=ui.region('choice/'+option.id,U+4,y,R-4,44,{choice:true,doc,click:()=>useOption(option)});
-   if(offset+k===ui.choices||over)box(U+4,y,R-4,43,over?'#3b618a':'#304f73');
-   digit(k+1,U+24,y+21,16,GOLD,'center');
-   txt(option.label,U+45,y+21,16,WHITE,'left',true,R-62)
+ const focus=props.focus||0,quote=i?null:view.quote(c,props.item);
+ const from=sequence.arrivals.get(c.instance_id);
+ const k=from&&props.pair?curve(clip(from.age/from.duration,0,1)):1;
+ const paint=(l,cy,span,high)=>{
+  const tile=appearance.mini(c,i),scale=Math.min(span/tile.w,high/tile.h,1.22);
+  skillMini(c,i,l,cy,span,{height:high,dim:props.dim,hot:hot||linked,selected,focus});
+  if(quote&&quote.price>0&&view.budget.active){
+   const cost=tile.zones.find(z=>z.name==='miniCost'),size=tile.w*scale;
+   const start=cost?l+span/2-size/2+cost.x*scale:l+span/2-size*.42;
+   const length=cost?Math.max(10,cost.w*scale):size*.84,base=cost?cy+(cost.y+cost.h-tile.h*.5)*scale:cy+tile.h*scale*.5;
+   const a=length*quote.personal/quote.price;
+   if(a)line(start,base,start+a,base,characterInk(c.character_id,i),3);
+   if(a<length)line(start+a,base,start+length,base,quote.affordable?'#8ebaff':'#ff896c',3)
   }
- }
- const command=(id,x,y,w,label,fn,on=false)=>{
-  const over=ui.region(id,x-w/2,y-21,w,42,{click:fn});
-  txt(label,x,y,16,over?WHITE:on?GOLD:'#b9d1ee','center',true,w-9);
-  if(over)line(x-w*.3,y+15,x+w*.3,y+15,on?GOLD:'#7abfff',1.6)
  };
- const pass=options.find(o=>o.kind==='pass'),finish=options.find(o=>o.kind==='end');
- const stop=options.find(o=>o.kind==='end_attack'),draftable=canClaim()&&(state.pre_reveal_eligible_cards?.length||state.pre_reveal_claimed||state.pre_reveal_plan?.length);
- line(U+20,H-footer,W-20,H-footer,'#496582');
- if(draw||finish||end||stop){
-  const done=()=>draw||end?actions.confirm():useOption(finish||stop);
-  const hasPlan=!!stop&&state.pre_reveal_plan?.some(d=>d.valid);
-  const note=draw?'置底 '+ui.pick.size+' / '+draw.discard_count:end?'再战':stop?'结束进攻':'结束置卡';
-  command('main',mid+77,H-121,205,(ui.filter||hasPlan?'':'Enter   ')+note,done,true);
-  if(pass)command('pass',U+83,H-121,142,'P   让过',()=>useOption(pass));
-  else if(hasPlan)command('commit',U+88,H-121,162,'Enter   发出预排',()=>send('commit_pre_reveal_plan'),true)
+ if(k<1&&from.origin){
+  const a=from.origin;
+  ui.flights.push(()=>paint(blend(a.x,x,k),blend(a.y+a.h*.5,y,k),blend(a.w,w,k),h))
  }else{
-  command('main',U+96,H-121,164,'Space   '+(held||state.paused_by?'继续':'暂停'),()=>actions.toggle(),true);
-  if(pass)command('pass',mid+93,H-121,135,'P   让过',()=>useOption(pass));
-  else txt(f.timing||modeName[f.mode]||'',W-25,H-121,15,'#b4ceea','right',true,175)
+  g.save();g.translate(x+w*.5,y);g.scale(from?.flip?.08+.92*k:1,.92+.08*k);g.translate(-x-w*.5,-y);
+  paint(x,y,w,h);g.restore()
  }
- if(draw||end){
-  txt(end?(f.winner_side==null?'平局':f.winner_side===groups[0].side?'胜利':'败北'):'整备手牌',mid,H-78,16,'#cadcf1','center',true)
- }else{
-  const stride=draftable?R/3:R/2;
-  for(const [k,i] of [['Q',0],['E',1]]){
-   const pending=waiting(k),ready=options.some(o=>inWindow(o,k));
-   const label=k+'   '+(i?'换卡':'置卡')+(pending?' · 已声明':ready?'':'声明');
-   command('prepare/'+k,U+stride*(i+.5),H-78,stride-4,label,()=>actions.plan(k),!!pending||ui.filter===k||ready)
-  }
-  if(draftable)command('early',W-stride/2,H-78,stride-6,'R   开牌前交锋',()=>actions.early(),ui.filter==='R'||!!state.pre_reveal_plan?.length)
- }
- line(U+20,H-54,W-20,H-54,'#354e6e');
- if(state.can_restart&&!end)command('again',U+60,H-27,96,ui.again?'确认重开':'重开',()=>{if(ui.again)send('again');else{ui.again=true;setTimeout(()=>ui.again=false,2200)}},ui.again);
- command('lobby',W-51,H-27,78,'大厅',()=>location.assign('/lobby/'))
+ if(!props.item)ui.region(id,x,y-h/2,w,h,{card:c,doc:sheetFor(c,i),...props})
 }
-
+function turnPage(n){
+ ui.start=clip(ui.start+n,0,Math.max(0,hand.length-deckSlots()));
+ ui.over=null
+}
 function fan(dt){
- const raised=!!(draw||f.mode==='placement'||ui.fan||ui.drag);
- ui.fanOpen=blend(ui.fanOpen,+raised,1-Math.exp(-dt*23));
- if(Math.abs(ui.fanOpen-Number(raised))<.004)ui.fanOpen=+raised;
- const count=Math.min(deckSlots(),hand.length),pitch=fanPitch();
- ui.start=clip(ui.start,0,hand.length-count);
- if(ui.fanOpen>.003)for(let j=0;j<count;j++){
-  const n=ui.start+j,c=hand[n],u=j-(count-1)/2,bend=u/Math.max(1,(count-1)/2);
-  const x=C+u*pitch,y=H+78-ui.fanOpen*(169-bend*bend*15);
-  const selected=n===ui.selected||ui.pick.has(uid(c));
-  const over=ui.region('hand/'+uid(c),x-pitch/2,y-68,pitch,121,{card:c,index:n,hand:true,doc:sheetFor(c,0)});
-  const usable=!!draw||actions.forCard(c).length>0;
-  const staged=state.pre_reveal_plan?.some(d=>d.card_id===uid(c));
-  g.save();g.translate(x,y-(over?14:selected?9:0));g.rotate(bend*.076);
-  const w=pitch-14;
-  skillMini(c,0,-w/2,0,w,{dim:!!staged||!usable&&f.mode==='placement',keyIndex:j+1,selected,hot:over,height:86});
-  if(staged)txt('已预排',0,-50,14,INK,'center',true);
-  g.restore()
+ if(!hand.length||state.hotseat_handoff_side)return;
+ const reveal=ui.fan||ui.drag||input.anchor.startsWith('hand/');
+ ui.fanOpen=blend(ui.fanOpen,reveal?1:0,1-Math.exp(-dt*19));
+ if(ui.fanOpen<.008)return;
+ const count=Math.min(deckSlots(),hand.length),pitch=Math.min(fanPitch(),(U-74)/count);
+ ui.start=clip(ui.start,0,Math.max(0,hand.length-count));
+ const top=H+70-145*ui.fanOpen;
+ const order=Array.from({length:count},(_,j)=>j);
+ for(const j of order){
+  const index=ui.start+j,card=hand[index],id='hand/'+(card.instance_id??uid(card)),ref=handRef(card);
+  const offset=j-(count-1)/2,selected=ui.selected===index;
+  const chosen=input.chosen.some(key=>view.byId.get(key)?.target?.instance_id===card.instance_id);
+  const playable=input.has(ref),hot=ui.over?.id===id;
+  const x=C+pitch*offset-(pitch-9)*.5,cy=top+(offset**2/Math.max(1,count))*12;
+  const a=hot||selected||chosen?12:0;
+  cardAt(card,0,x,cy-a,pitch-9,73,id,{hand:true,refs:[ref],selected:selected||chosen,dim:(view.picking||view.decision.required)&&!playable&&!selected});
+  const node=ui.nodes.at(-1);node.h+=a+19;
+  if(!input.menuKeys)digit(j+1,x+pitch/2-5,cy+43,14,selected?BLUE:MUTED,'center')
  }
- if(hand.length>count&&ui.fanOpen>.05){
-  const text=(ui.start+1)+' – '+(ui.start+count);
-  digit(text,C,H-14,14,INK,'center');
-  for(const sign of [-1,1]){
-   const x=C+sign*84;
-   if((sign<0&&ui.start===0)||(sign>0&&ui.start+count===hand.length))continue;
-   const hover=ui.region('page'+sign,x-18,H-34,36,34,{click:()=>fanPage(sign*count)});
-   polyline([x+4*sign,H-15,x-3*sign,H-21,x-3*sign,H-9],hover?BLUE:INK)
-  }
- }else if(hand.length&&ui.fanOpen<=.05){
-  line(C-47,H-4,C+47,H-4,'#728cad',2);
+ for(const dir of [-1,1]){
+  if(dir<0?!ui.start:ui.start+count>=hand.length)continue;
+  const x=dir<0?22:U-22;
+  const hot=ui.region('handPage/'+dir,x-21,top-26,42,64,{click:()=>turnPage(dir*count)});
+  polyline([x-dir*6,top-9,x+dir*5,top,x-dir*6,top+9],null,hot?BLUE:MUTED,3)
+ }
+}
+function accessories(){
+ if(!relics.length)return;
+ const count=Math.min(Math.max(1,Math.floor((U-80)/48)),relics.length);
+ ui.relic=clip(ui.relic,0,relics.length-count);
+ for(let j=0;j<count;j++){
+  const r=relics[j+ui.relic],name=r.name||String(r),x=C+(j-(count-1)/2)*48,y=137;
+  const sprite=pic.get(r.id)||pic.get('@'+r.id);
+  if(sprite)g.drawImage(sprite,x-14,y-14,28,28);else txt(name,x,y,14,INK,'center',true,45);
+  ui.region('relic/'+(j+ui.relic),x-23,y-18,46,36,{relic:true,doc:notes(name,r.description||'')})
+ }
+}
+function railRow(q,y,depth){
+ const hover=ui.mouse.x>=U&&Math.abs(ui.mouse.y-y)<depth*.5;
+ const slots=[slotRef(q),...groups.map(p=>slotRef(q,p.side))];
+ const hi=q.now||(slots.some(r=>input.has(r))||q.destinations.some(o=>input.allowed.has(o)))&&(input.scope||view.picking||ui.drag);
+ const bg=q.now?'#284364':hover?'#243850':'#192d47';
+ box(U+9,y-depth*.5+1,R-18,depth-2,bg);
+ if(hi)box(U+9,y-depth*.5+2,3,depth-4,GOLD);
+ const pos=q.lane==='rear'?'后':q.position>1?'续':q.kind==='draft'?'预':q.kind==='instant'?'即':q.kind==='pre_reveal'?'先':'';
+ const middle=U+R/2;
+ const num=q.n;
+ if(pos)txt(pos,middle,y-9,13,hi?GOLD:'#a9bbd1','center',true,27);
+ digit(num,middle,y+(pos?10:0),15,hi?GOLD:'#a8bbd2','center',27);
+ ui.region('slot/'+q.idx,U+8,y-depth/2,R-16,depth,{refs:slots,destinations:q.destinations,pair:q});
+ const width=R/2-32;
+ for(const i of [0,1]){
+  const c=q.cards[i],x=i?middle+16:U+16,refs=[slotRef(q,groups[i].side),slotRef(q)];
+  if(c)refs.unshift(q.draft?handRef(c):boardRef(q,i));
+  const destinations=q.destinations.filter(o=>o.target.side===groups[i].side);
+  const s=q.lane==='rear'?active[i]?.rear:active[i];
+  const focus=q.now&&s?.card_instance_id===c?.instance_id?s?.die?.position:0;
+  const chosen=input.chosen.some(key=>refs.some(r=>subjectKey(view.byId.get(key)?.target)===subjectKey(r)));
+  const label=destinations[0]?.verb||(q.draft&&i?q.draft.target_label:q.slot?.target?.name&&q.slot?.attacking_side!==groups[i].side?q.slot.target.name:'');
+  cardAt(c,i,x,y,width,depth-10,'pair/'+q.idx+'/'+i,{refs,pair:q,selected:chosen,focus,bg,destinations,label,dim:!!(c?.used||c?.destroyed||c?.skipped)})
+ }
+}
+const zoneName={draw:'牌顶',hand:'手牌',delayed_discard:'延迟弃牌',out_of_combat:'场外'};
+function addressOf(o){
+ const t=o.target;
+ if(!t)return '';
+ if(t.type==='character')return t.name;
+ if(t.number!=null)return [areaName[t.kind],t.number,t.lane==='rear'?'后置':'',t.position>1?'第'+t.position+'张':''].filter(Boolean).join(' ');
+ return zoneName[t.zone]||''
+}
+function debitText(o){
+ const charges=o.method?.costs;
+ if(!charges?.length)return '';
+ return charges.map(q=>q.name+'  '+q.available+' → '+(q.amount==='all'?0:q.available-q.amount)).join('  ·  ')
+}
+function methodName(o){
+ return o.method?.name||(o.kind.startsWith('special_')?'即时':'常规')
+}
+function subjectHeader(o,cy){
+ const c=view.sourceCard(o),w=202;
+ const id='subject/'+c.instance_id,doc=sheetFor(c,0);
+ cardAt(c,0,U+23,cy,w,63,id,{item:o});
+ ui.region(id,U+18,cy-36,R-36,72,{doc,inspection:doc.key,card:c,click:()=>ui.pin(doc,ui.preview)});
+ const title=input.method?o.verb:cardTitle(c.character_id,0);
+ const sub=input.method?addressOf(o):quoteText(costFocus()??view.quote(c));
+ txt(title,W-24,cy-11,17,WHITE,'right',true,R-w-54);
+ txt(sub,W-24,cy+12,14,tone.quiet,'right',false,R-w-54)
+}
+function choiceRow(o,y,j,h){
+ const x=U+14,k=input.chosen.indexOf(o.id),selected=k>=0,active=input.cursor===j;
+ const c=view.cardFor(o),i=view.sideFor(o),target=o.target;
+ const ref=target?.type==='character'?field.get(target.id,target.side):null;
+ const doc=c?sheetFor(c,i):ref?actorSheet(ref):o.description?notes(o.label,o.description):null;
+ const id='offer/'+o.id;
+ const hot=ui.region(id,x,y-h*.5,R-28,h,{item:o,doc,choice:true,click:()=>input.choose(o),inspection:input.subject?doc?.key:null});
+ if(selected||active||hot){
+  box(x,y-h*.5+1,R-28,h-2,selected?'#464337':'#2a435f');
+  box(x,y-h*.5+1,3,h-2,selected?GOLD:'#7bc3ff')
+ }
+ const tint=selected?GOLD:hot||active?WHITE:'#b1c4dc';
+ if(input.menuKeys)digit(j-input.offset+1,x+20,y,16,tone.quiet,'center',32);
+ if(input.method){
+  const text=debitText(o);
+  const name=methodName(o);
+  txt(text||name+' · '+o.verb,x+47,y,16,hot||active?GOLD:WHITE,'left',true,R-98)
+ }else if(input.subject){
+  const many=o.methods?.length>1;
+  const action=o.card?[o.verb,o.card.name,addressOf(o)]:[o.verb,addressOf(o)];
+  const text=action.filter(Boolean).join(' · ');
+  const cost=many?'选择消耗':debitText(o);
+  txt(text,x+47,y,16,hot||active?GOLD:WHITE,'left',true,cost?(R-97)*.5:R-97);
+  if(cost)txt(cost,W-23,y,14,tint,'right',true,(R-97)*.49)
+ }else if(c){
+  const w=196;
+  cardAt(c,i,x+41,y,w,h-9,id,{item:o,selected});
+  const source=view.sourceCard(o);
+  const address=addressOf(o);
+  const title=view.picking?cardTitle(c.character_id,i)||c.character_name||o.verb:
+   source&&o.card?o.verb+' → '+o.card.name:o.source?.ability_id?methodName(o):
+   [o.verb,address].filter(Boolean).join(' · ');
+  const detail=selected&&view.decision.ordered?'第 '+(k+1)+' 张':
+   view.picking?address||o.verb:o.methods?.length>1?'选择消耗':debitText(o)||(
+    source&&o.card||o.source?.ability_id?address:cardTitle(c.character_id,i));
+  const right=W-23;
+  txt(title,right,y-(detail?10:0),16,selected?GOLD:WHITE,'right',true,R-w-89);
+  if(detail)txt(detail,right,y+13,14,tint,'right',false,R-w-89);
+ }else{
+  const detail=debitText(o)||o.description;
+  txt(o.label,x+44,y-(detail?10:0),16,selected?GOLD:WHITE,'left',true,R-85);
+  if(detail)wrap(detail,x+44,y+13,R-85,14,tint,1)
+ }
+}
 
-  ui.region('hand',C-86,H-36,172,36,{click:()=>ui.fan=true})
+
+const shortcutNames={place:'置卡',replace:'换卡',stage:'预排',intercept:'迎击',attack:'进攻'};
+function cue(id,key,name,x,y,w,run,strong=false){
+ const hot=ui.region('cmd/'+id,x,y-20,w,40,{click:run});
+ const keyW=key.length*7+14;
+ if(key){
+  cut(x+5,y-11,keyW,22,hot?'#d6e8ff':strong?'#ffcf83':'#243e5e',4,hot?'#d6e8ff':'#57718b');
+  txt(key,x+5+keyW/2,y,13,hot||strong?INK:'#cfdef4','center',true)
  }
+ txt(name,x+(key?keyW+14:8),y,16,hot?WHITE:strong?GOLD:'#cfdef4','left',true,w-(key?keyW+19:13));
+}
+function footer(){
+ const x=U+13,y=H-33,w=R-26,d=view.decision;
+ line(x,H-68,W-13,H-68,'#3b516b');
+ if(notice)return cue('refresh','Enter','重新连接',x,y,w,()=>input.confirm(),true);
+ if(end){
+  if(state.can_rematch||state.can_restart)cue('again','Enter','再战',x,y,w,()=>input.confirm(),true);
+  return
+ }
+ if(state.hotseat_handoff_side){
+  cue('accept','Enter','玩家 '+state.hotseat_handoff_side+'  接手',x,y,w,()=>input.confirm(),true);return
+ }
+ if(state.disconnect_frozen){
+  txt('对方已断线',x+4,y,16,GOLD);
+  if(state.can_claim_disconnect_win)cue('claim','','结束对局',x+w-145,y,145,()=>send('claim_disconnect_win'),true);
+  return
+ }
+ if(view.picking){
+  const term=view.byId.get(input.chosen[0])?.group==='decline'?'放弃':d.command?d.title:'确认';
+  const good=input.canAnswer();
+  if(good)cue('confirm','Enter',term,x+202,y,w-202,()=>input.confirm(),true);
+  else txt(term,W-50,y,16,'#8199b4','right',true);
+  if(input.chosen.length)cue('undo','Esc','撤回',x,y,136,()=>input.back());
+  digit(input.chosen.length+' / '+d.max,x+166,y,18,good?GOLD:'#9cacc4','center',70);
+  return
+ }
+ const candidate=input.menu[input.cursor]||(!input.scope?input.main:null);
+ if(candidate)cue('confirm','Enter',candidate.methods?.length>1?'选择消耗':candidate.verb,x+w-174,y,174,()=>input.confirm(),true);
+ if(input.scope)cue('back','Esc','返回',x,y,136,()=>input.clear());
+ else if(input.pass)cue('pass','P',input.pass.verb,x,y,196,()=>input.choose(input.pass));
+ else if(state.can_pause||state.paused_by&&state.paused_by===state.side)cue('pause','Space',state.paused_by?'继续':'暂停',x,y,160,()=>input.pause());
+ else if(!candidate&&!d.required&&state.seat_role!=='spectator'&&!state.can_advance&&!state.paused_by)txt('等待对方',x+6,y,15,tone.quiet);
+ if(!state.client_paced&&state.can_advance&&!state.next_voted&&!candidate)cue('advance','→','继续',x+w-160,y,160,()=>send('next'),true);
+ if(state.pause_remaining_ms!=null)digit(Math.ceil(state.pause_remaining_ms/1000)+' s',x+170,y,16,GOLD)
+}
+function sidebar(){
+ const d=view.decision;
+ box(U,0,R,H,gradient(U,0,U,H,'#1b2e49','#102039','#0f1f35'));
+ line(U+3,0,U+3,H,'#536c84');
+ const x=U+16;
+ const lead=!pairs.length&&view.picking&&!!d.title;
+ txt(lead?d.title:'交锋',x+6,31,23,WHITE,'left',true,R-92);
+ const entry=ui.region('journal',W-60,4,52,54,{click:()=>ui.pin(journal())});
+ icon('log',W-34,31,22,entry?WHITE:tone.quiet);
+ line(x,62,W-16,62,'#3c5571');
+ const items=input.menu;
+ const available=['place','replace','stage'].filter(group=>!view.picking&&!end&&!state.hotseat_handoff_side&&
+  (view.items.some(o=>o.group===group)||d.reservations?.[group]));
+ const controls=available.length?45:0;
+ const bottom=H-74-controls;
+ const title=input.subject?'':lead?'':d.title||shortcutNames[input.filter]||(input.scope?'行动':'');
+ const desc=d.description||'';
+ const infoHeight=(input.subject?76:title?37:0)+(desc?Math.min(lines(desc,R-52,15).length,3)*21+7:0);
+ const cardRows=items.some(o=>view.cardFor(o));
+ const itemH=input.subject?43:cardRows?72:items.some(o=>o.description||o.method?.costs.length)?60:44;
+ const railH=pairs.length?Math.min(overview(),Math.max(100,(bottom-80-infoHeight)*.46)):0;
+ function overview(){return 26+pairs.length*80}
+ const slots=clip(Math.floor((bottom-90-railH-infoHeight)/itemH),1,items.length||1);
+ const shown=Math.min(items.length,slots,9);
+ input.visible=shown;
+ const start=lead?75:bottom-shown*itemH-infoHeight;
+ ui.choiceY=start;ui.choiceEnd=bottom;
+ const rowH=80,allHeight=start-95;
+ ui.rowCount=Math.max(1,Math.floor(allHeight/rowH));
+ ui.rail=clip(ui.rail,0,Math.max(0,pairs.length-ui.rowCount));
+ if(pairs.length){
+  for(let i=0;i<2;i++)txt(groups[i].name,U+(i?.75:.25)*R,80,14,light[i],'center',true,R/2-38);
+  for(let j=0;j<ui.rowCount&&ui.rail+j<pairs.length;j++)railRow(pairs[ui.rail+j],96+(j+.5)*rowH,rowH);
+  if(pairs.length>ui.rowCount)scrollMark(96,rowH*ui.rowCount,ui.rail,ui.rowCount,pairs.length)
+ }
+ if((title||shown)&&!state.hotseat_handoff_side){
+  box(U+5,start-5,R-5,bottom-start+5,'#10223a');
+  if(!lead)line(x,start-4,W-16,start-4,'#5b758d');
+  if(input.subject)subjectHeader(input.subject,start+36);
+  if(title){
+   txt(title,x+6,start+18,19,WHITE,'left',true,R-125);
+   if(d.prompt?.die_position)txt('第 '+d.prompt.die_position+' 骰',W-24,start+18,14,GOLD,'right',true);
+  }
+  if(desc){
+   const offset=title?37:0;
+   wrap(desc,x+6,start+offset+9,R-52,15,'#c2d3e7',3,'left',false,21);
+   ui.region('description',x,start+offset,R-32,infoHeight-offset,{doc:notes(d.title,desc)})
+  }
+  input.offset=clip(input.offset,0,Math.max(0,items.length-shown));
+  for(let j=0;j<shown;j++){
+   const k=j+input.offset;
+   choiceRow(items[k],start+infoHeight+itemH*(j+.5),k,itemH)
+  }
+  if(shown<items.length)scrollMark(start+infoHeight,itemH*shown,input.offset,shown,items.length)
+ }
+ for(const [j,group] of available.entries()){
+  const w=(R-28)/available.length,k={place:'Q',replace:'E',stage:'R'}[group];
+  const reserved=d.reservations?.[group]?.declaration?.cancel;
+  const label=(reserved?'撤销':view.items.some(o=>o.group===group)?'':'预留')+shortcutNames[group];
+  cue('filter/'+group,k,label,U+14+w*j,bottom+22,w,()=>input.group(group),input.filter===group||!!reserved)
+ }
+ footer()
+}
+function scrollMark(y,h,index,size,total){
+ box(W-6,y,3,h,'#59728b40');
+ box(W-6,y+h*index/total,3,h*size/total,'#8ca8c8')
 }
 
 
 const point=e=>({x:e.clientX/S,y:e.clientY/S});
-function fanPage(delta){
- ui.start=clip(ui.start+delta,0,Math.max(0,hand.length-deckSlots()));ui.selected=-1;ui.peek=0
-}
 function pointer(e){
- ui.mouse=point(e);if(!state)return;
- const {x,y}=ui.mouse,down=ui.pointerDown;
+ if(appearance.opened||!state)return;
+ const p=ui.mouse=point(e),down=ui.pointerDown;
  if(down){
-  let dx=x-down.x,dy=y-down.y;
-  if(Math.hypot(dx,dy)>5)down.moved=true;
-  if(down.moved&&down.n?.panel){down.n.panel.x=down.px+dx;down.n.panel.y=down.py+dy}
-  if(down.moved&&e.pointerType==='touch'&&down.n?.pair)ui.rail=down.scroll+Math.round(-dy/82)
- }
- if(y>H-16&&x<U)ui.fan=true;
- if(!draw&&f.mode!=='placement'&&!down&&(y<H-193||x>U))ui.fan=false;
- ui.move();redraw()
+  const dx=p.x-down.x,dy=p.y-down.y;
+  if(Math.hypot(dx,dy)>6)down.moved=true;
+  if(down.moved&&down.n?.panel){
+   down.n.panel.x=down.left+dx;down.n.panel.y=down.top+dy
+  }
+ }else if(p.x<U&&p.y>=H-18)ui.fan=true;
+ else if(f.mode!=='placement'&&p.y<H-164&&!input.scope)ui.fan=false;
+ ui.move(true);redraw()
 }
 surface.onpointermove=pointer;
 surface.onpointerdown=e=>{
- if(e.button!==0||appearance.opened)return;pointer(e);
- if(!state){if(notice&&roomPrefix&&Math.abs(ui.mouse.x-C)<100&&Math.abs(ui.mouse.y-H*.66-53)<26)oldRoom();return}
- stage.audio._ensure();surface.setPointerCapture(e.pointerId);
- const n=ui.find();ui.pointerDown={...point(e),n,scroll:ui.rail,px:n?.panel?.x,py:n?.panel?.y};
- if(n?.panel)ui.raise(n.panel);redraw()
+ if(appearance.opened||!state||e.button!==0)return;
+ e.preventDefault();surface.focus();stage.audio._ensure();
+ pointer(e);
+ const n=ui.find(),p=n?.panel;
+ if(p)ui.raise(p);
+ ui.pointerDown={...point(e),id:e.pointerId,n,moved:false,left:p?.x,top:p?.y,version:state.position};
+ surface.setPointerCapture(e.pointerId)
 };
 surface.onpointerup=e=>{
- if(!ui.pointerDown)return;
- pointer(e);let {n,moved}=ui.pointerDown,drag=ui.drag,over=ui.find();
+ const d=ui.pointerDown;
+ if(!d||e.pointerId!==d.id||appearance.opened)return;
+ pointer(e);
  ui.pointerDown=null;
- if(drag){
-  const target=over?.target||ui.find(ui.mouse,n=>n.target)?.target;
-  if(over?.drop)actions.choose(drag,over.pair);
-  else if(target&&!over?.panel&&!over?.pair)useOption(target)
- }
- else if(!moved&&n&&n.id===over?.id){
-  if(n.click)n.click();
-  else if(n.target)useOption(n.target);
-  else if(draw&&n.hand&&!e.shiftKey)actions.choose(n.card);
-  else if(n.doc)ui.pin(n.doc,ui.preview)
+ if(d.version!==state.position||busy)return;
+ const n=ui.find(point(e));
+ if(d.n?.panel)return;
+ if(d.moved){
+  if(d.n?.refs&&!view.picking&&n?.refs)input.drop(d.n,n)
+ }else if(d.n?.id===n?.id){
+  if(e.shiftKey&&n?.doc)ui.pin(n.doc,ui.preview);
+  else input.point(n)
  }
  redraw()
 };
 surface.oncontextmenu=e=>{
- e.preventDefault();if(!state)return;
- const n=ui.find(point(e));if(n?.panel)ui.close(n.panel);
- else if(n?.pair?.draft)send('unstage_pre_reveal',{card_id:n.pair.draft.card_id});
- else if(n?.hand)actions.choose(n.card);
- else if(n?.actor?.i===1&&n.actor.c.alive)send('set_default_target',{character_id:n.actor.id});
- else back();redraw()
+ e.preventDefault();
+ if(appearance.opened||!state)return;
+ const n=ui.find(point(e));
+ if(n?.panel)ui.close(n.panel);
+ else if(n?.actor&&n.actor.i===1&&n.actor.c.alive&&!view.picking&&state.seat_role==='player'&&!end)send('set_default_target',{character_id:n.actor.id});
+ else if(n?.doc)ui.pin(n.doc,ui.preview);
+ else input.back()
 };
-surface.onpointerleave=()=>{if(!ui.pointerDown){ui.over=null;ui.mouse={x:-1,y:-1};if(state&&!draw&&f.mode!=='placement')ui.fan=false;redraw()}};
+surface.onpointerleave=()=>{if(!ui.pointerDown){ui.over=null;ui.mouse={x:-20,y:-20}}};
 surface.onpointercancel=window.onblur=()=>{ui.pointerDown=null;redraw()};
 surface.addEventListener('wheel',e=>{
- e.preventDefault();if(!state)return;
- let n=ui.find(point(e)),step=Math.sign(e.deltaY||e.deltaX);
- if(n?.panel)n.panel.scroll=clip(n.panel.scroll+step*109,0,n.panel.max);
- else if(n?.choice)ui.choices+=step;
+ if(!state||appearance.opened)return;
+ e.preventDefault();
+ const p=point(e),n=ui.find(p),step=Math.sign(e.deltaY||e.deltaX);
+ if(n?.panel)n.panel.scroll=clip(n.panel.scroll+step*88,0,n.panel.max);
  else if(n?.relic)ui.relic+=step;
- else if(e.clientX/S>=U)ui.rail+=step*3;
- else if(ui.preview?.max&&n?.hand&&!e.shiftKey){ui.follow=false;ui.peek=clip(ui.peek+step*100,0,ui.preview.max)}
- else if(n?.hand||e.clientY/S>H-70)fanPage(step*Math.max(1,deckSlots()-1));
- else if(ui.preview)ui.peek=clip(ui.peek+step*110,0,ui.preview.max);
+ else if(ui.preview?.max&&!e.shiftKey&&n?.doc){
+  ui.follow=false;ui.peek=clip(ui.peek+step*95,0,ui.preview.max)
+ }else if(p.x>=U){
+  if(p.y>=ui.choiceY&&p.y<ui.choiceEnd&&input.menu.length>input.visible){
+   input.offset=clip(input.offset+step,0,input.menu.length-input.visible);input.cursor=-1
+  }else ui.rail+=step
+ }else if(n?.hand||p.y>H-133)turnPage(step*Math.max(1,deckSlots()-1));
  redraw()
 },{passive:false});
-function back(){
- if(ui.pointerDown)ui.pointerDown=null;
- else if(ui.filter)ui.filter='';
- else if(ui.panels.length)ui.panels.pop();
- else if(ui.selected>=0)ui.selected=-1;
- else ui.fan=false
-}
 window.onkeydown=e=>{
- if(e.metaKey||e.ctrlKey||e.altKey)return;
- const code=e.code;
- if(!state){if(notice&&code==='Enter')boot();if(notice&&code==='Escape')oldRoom();return}
- if(e.repeat&&!(code.startsWith('Arrow')||code.startsWith('Page')))return;
- let list=actions.menu();
- if(code==='F2'){appearance.open();e.preventDefault();return}
- else if(code==='Escape')back();
- else if(code==='Space')actions.toggle();
- else if(code==='Enter')actions.confirm();
- else if(code==='KeyR')actions.early();
- else if(code==='KeyP')useOption(options.find(o=>o.kind==='pass'));
- else if(code==='KeyQ'||code==='KeyE')actions.plan(code.at(-1));
- else if(code==='Tab')ui.fan=!ui.fan;
- else if(code==='PageDown'||code==='PageUp'){
-  let panel=ui.panels.at(-1),dir=code==='PageDown'?1:-1;
-  if(panel)panel.scroll+=dir*panel.h*.75;else ui.rail+=dir*Math.max(1,ui.rowCount-1)
+ if(appearance.opened||e.ctrlKey||e.metaKey||e.altKey)return;
+ let k=e.code;
+ if(!state){if(k==='Enter'&&notice)boot();return}
+ if(e.repeat&&!k.startsWith('Arrow')&&!k.startsWith('Page'))return;
+ if(k==='F2'){appearance.open();e.preventDefault();return}
+ if(k==='Escape'){if(ui.panels.length)ui.panels.pop();else input.back()}
+ else if(k==='Tab')ui.fan=!ui.fan;
+ else if(busy)return;
+ else if(k==='Space'){
+  if(view.picking)input.choose(input.menu[input.cursor<0?input.offset:input.cursor]);
+  else input.pause()
  }
- else if(code==='ArrowDown'||code==='ArrowUp'){
-  let delta=code==='ArrowDown'?1:-1;
-  if(list.length)ui.choices+=delta;else ui.rail+=delta
- }
- else if(code==='ArrowLeft'||code==='ArrowRight'){
-  let step=code==='ArrowLeft'?-1:1;
-  if(hand.length&&(draw||f.mode==='placement'||ui.fan)){
-   ui.selected=clip(ui.selected<0?ui.start:ui.selected+step,0,hand.length-1);
-   ui.start=clip(ui.start,ui.selected-deckSlots()+1,ui.selected)
-  }else if(step>0&&state.can_advance){held=false;if(state.paused_by)send('resume');else if(sequence.phase==='rest')send('next')}
- }
- else if(/^Digit[1-9]$/.test(code)){
-  let n=Number(code.slice(-1))-1;
-  if(n<Math.min(4,list.length))useOption(list[clip(ui.choices-1,0,Math.max(0,list.length-4))+n]);
-  else if(hand[ui.start+n])actions.choose(hand[ui.start+n])
+ else if(k==='Enter')input.confirm();
+ else if(k==='KeyP'&&!view.picking)input.choose(input.pass);
+ else if(['KeyQ','KeyE','KeyR'].includes(k))input.group(({KeyQ:'place',KeyE:'replace',KeyR:'stage'})[k]);
+ else if(k==='ArrowUp'||k==='ArrowDown')input.move(k==='ArrowUp'?-1:1);
+ else if(k==='ArrowLeft'||k==='ArrowRight'){
+  const delta=k==='ArrowRight'?1:-1;
+  if(view.picking)input.move(delta);
+  else if((ui.fan||f.mode==='placement')&&hand.length){
+   ui.selected=clip(ui.selected<0?ui.start:ui.selected+delta,0,hand.length-1);
+   ui.start=clip(ui.start,ui.selected-deckSlots()+1,ui.selected);
+   const c=hand[ui.selected],id='hand/'+(c.instance_id??uid(c)),moves=Array.from(view.matches(handRef(c))||[]);
+   if(moves.length)input.show(moves,id);else {const at=ui.selected;input.clear();ui.selected=at}
+  }else if(delta>0&&state.can_advance&&!state.next_voted)send('next')
+ }else if(k==='PageDown'||k==='PageUp'){
+  const p=ui.panels.at(-1),d=k==='PageDown'?1:-1;
+  if(p)p.scroll+=p.h*.72*d;else ui.rail+=d*ui.rowCount
+ }else if(k==='KeyL')ui.pin(journal());
+ else if(/^Digit[1-9]$/.test(k)){
+  const j=Number(k.at(-1))-1;
+  if(input.menuKeys){
+   if(j<input.visible)input.choose(input.menu[input.offset+j])
+  }else{
+   const c=hand[ui.start+j];
+   if(c&&j<deckSlots())input.point({id:'hand/'+(c.instance_id??uid(c)),hand:true,card:c,doc:sheetFor(c,0),refs:[handRef(c)]})
+  }
  }else return;
  stage.audio._ensure();e.preventDefault();redraw()
 };
@@ -4249,24 +4595,21 @@ function paint(now){
  frameDue=0;
  if(appearance.opened){appearance.render();return}
  const elapsed=clip((now-tickAt)/1000,.001,.05);tickAt=now;
- box(0,0,W,H,'#f6f3eb');
+ box(0,0,W,H,'#f2f5f9');
  if(state){
-  const dt=held||state.paused_by||document.hidden?0:elapsed;
+  const dt=held||state.paused_by||state.disconnect_frozen||document.hidden?0:elapsed;
   ui.nodes=[];ui.flights=[];sequence.advance(dt);
-  g.save();clipRect(0,0,U,H);
-  terrain();stage.intent(elapsed,ui.drag||ui.over?.card||hand[ui.selected]);stage.backdrop(dt);
-  let shake=stage.shake>0?stage.shake*stage.power:0;
+  clipRect(0,0,U,H);terrain();stage.backdrop(dt);
+  const shake=stage.shake>0?stage.shake*stage.power:0;
   g.translate(shake*Math.sin(now*.11),shake*Math.cos(now*.121));
-  units();g.restore();g.restore();
-  header();fan(elapsed);rail();for(const flight of ui.flights)flight();inspections();appearance.info();
-  ui.move();redraw()
- }else txt('光点计划  III',W/2,H/2,30,INK,'center',true);
+  units();g.restore();
+  band();accessories();fan(elapsed);sidebar();
+  for(const flight of ui.flights)flight();
+  inspections();appearance.info();ui.move();redraw()
+ }else txt('光点计划 III',W/2,H/2,30,INK,'center',true);
  if(notice){
-  box(0,H*.66-25,U,50,DARK);txt(notice,C,H*.66,17,'#ffe4bc','center',true,U-45);
-  if(roomPrefix){
-   txt('返回原战桌',C,H*.66+53,17,BLUE,'center',true);
-   if(state)ui.region('legacy',C-85,H*.66+28,170,50,{click:oldRoom})
-  }
+  const y=H*.67;
+  box(0,y-25,U,50,DARK);txt(notice,C,y,17,'#ffe4bc','center',true,U-45);
  }
 }
 async function boot(){

@@ -4,6 +4,7 @@ from secrets import token_hex
 
 from battle_ui.match import BattleMatch
 from displayer import board_location_label, hand_key, seat_action_view
+from .arena_facts import observe_combat
 
 
 def action_fields(move):
@@ -30,6 +31,7 @@ class ArenaEngine(BattleMatch):
         self.auto_claim_sides = {1, 2}
         self.event = {"kind": "setup", "turn": 0}
         self._hidden_ability_targets = {player.side: {} for player in self.game.players}
+        observe_combat(self)
 
     def _auto_skip_unclaimed_pre_attack(self):
         phase = self.game.pre_reveal

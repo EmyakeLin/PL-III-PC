@@ -2,6 +2,7 @@
 
 from collections import Counter, deque
 from itertools import islice
+from weakref import WeakKeyDictionary
 import random
 import time
 
@@ -12,6 +13,7 @@ from displayer import (
 from game import Game
 from loader import PACKS, load_characters_from_packs
 from models.character import Character
+from models.costs import CostBudget, pending_uses
 from models.dice import TYPE_NAMES
 from pipeline.pipeline_errors import PipelineFinished
 from player.player import Player
@@ -236,6 +238,7 @@ class BattleMatch:
         self._special_seat = None
         self._interrupt_returns = []
         self._emitted_dice_rolls = set()
+        self._pending_roll_fx = WeakKeyDictionary()
         self._hit_marks = {}
         self._temporary_clashes = {}
         self.game.pipeline.pause_on_clash_scores = True
@@ -269,6 +272,7 @@ class BattleMatch:
                     "active_form": c._form if c.printed_data.get("forms") else None,
                     "active_form_label": _form_label(c.printed_data, c._form, c.character.status_rules) if c.printed_data.get("forms") else None,
                     "action_key": key,
+                    "instance_id": c.instance_id,
                     "character_id": c.character.id,
                     "character_name": c.character.name,
                     "cost": c.cost,
@@ -728,25 +732,18 @@ class BattleMatch:
         ]
 
     def _remaining_cost_budget(self, player):
-        shared = int(player.available_cost)
-        char_budget = {c.id: int(c.available_cost) for c in player.characters}
-        char_statuses = {c.id: dict(c.statuses) for c in player.characters}
-        for slot in self.game.board_slots():
-            for card in slot.all_side_cards(player.side):
-                if getattr(card, "used", False) or getattr(card, "destroyed", False) or getattr(card, "skipped", False):
-                    continue
-                c_cost = max(0, int(card.cost))
-                cid = card.character.id
-                personal = min(c_cost, char_budget.get(cid, 0))
-                if cid in char_budget:
-                    char_budget[cid] -= personal
-                shared = max(0, shared - (c_cost - personal))
-        return shared, char_budget, char_statuses
+        """Balance at the pre-reveal staging point, before regular duels."""
+        budget = CostBudget(player)
+        for use in pending_uses(player):
+            if use.series == "regular":
+                break
+            budget.quote(use.card, conditional=use.uncertain, commit=True)
+        return budget
 
     def _validate_pre_reveal_plans(self, player):
         early = self.game.pre_reveal
         enemy = early.opponent(player)
-        shared, char_budget, char_statuses = self._remaining_cost_budget(player)
+        budget = self._remaining_cost_budget(player)
         hand_by_key = {hand_key(c): c for c in player.cardspace.hand.content}
         result = []
         for entry in self._pre_reveal_plans.get(player.side, ()):
@@ -792,30 +789,15 @@ class BattleMatch:
                     reason = "目标无效"
 
             if card is not None:
-                c_cost = max(0, int(card.cost))
-                cid = card.character.id
-                res = card.data.get("resource_cost")
-                if c_cost > shared + char_budget.get(cid, 0):
-                    affordable = False
-                    if valid:
-                        reason = f"费用不足（需 {c_cost} 费）"
-                elif isinstance(res, dict) and res.get("status"):
-                    have = int((char_statuses.get(cid) or {}).get(res["status"], 0))
-                    need = int(res.get("amount") or 0)
-                    if have < need:
-                        affordable = False
-                        if valid:
-                            label = self.game.status_rules.get(res["status"], {}).get("display_name", res["status"])
-                            reason = f"{label}不足（需 {need} 层）"
-                if valid and affordable:
-                    personal = min(c_cost, char_budget.get(cid, 0))
-                    if cid in char_budget:
-                        char_budget[cid] -= personal
-                    shared = max(0, shared - (c_cost - personal))
-                    if isinstance(res, dict) and res.get("status"):
-                        char_statuses.setdefault(cid, {})[res["status"]] = (
-                            int(char_statuses[cid].get(res["status"], 0)) - int(res.get("amount") or 0)
-                        )
+                quote = budget.quote(card, conditional=True, commit=valid)
+                affordable = quote["affordable"]
+                if valid and not affordable:
+                    if quote["shortfall"]:
+                        reason = f"费用不足（需 {quote['price']} 费）"
+                    else:
+                        res = quote["resource"]
+                        label = self.game.status_rules.get(res["status"], {}).get("display_name", res["status"])
+                        reason = f"{label}不足（需 {res['amount']} 层）"
 
             result.append({
                 "card_id": key,
@@ -1121,6 +1103,7 @@ class BattleMatch:
             if node == "before_turn_start":
                 self._temporary_clashes.clear()
                 self._hit_marks.clear()
+                self._emitted_dice_rolls.clear()
             if node == "logic_draw_cards" and game.pending_draw:
                 self._draw_seat = game.pending_draw.player
                 self.mode = "handoff" if self._require_handoff else "draw_select"
@@ -1174,7 +1157,52 @@ class BattleMatch:
             return self._timing in ("拼点点数已确定，尚未判胜负", "技能使用前，可换卡", "交锋开始前")
         return True
 
-    def _roll_key(self, combat, side_num, die_number, lane="front"):
+    def _fx_identity(self, pipe):
+        facts = getattr(self.game, "_arena_facts", None)
+        return facts.identity(pipe) if facts else {}
+
+    def _combat_occurrence(self, event, pipe):
+        """Keep paired rolls batched, but commit any intermediate rolls before
+        a reroll, and issue the strike before damage even on a lethal hit."""
+        die = pipe.die
+        identity = self._fx_identity(pipe)
+        if not identity:
+            return
+        pending = self._pending_roll_fx.pop(die, None)
+        if pending:
+            self._announce_single_roll(pending)
+        card = pipe.card
+        actor = card.character
+        scope = dict(duel_kind=event["duel_kind"], duel_number=event["duel_number"],
+                     round_id=event["round_id"], one_sided=self.game.pipeline._event(pipe)["one_sided"])
+        common = dict(lane=pipe.lane, card_id=card.id, die_number=card.current_dice_index + 1,
+                      target_id=event["target_id"], **identity)
+        if event["kind"] == "hit":
+            target = self.game.context.event.get("target")
+            self.presentation.emit(
+                "combat_strike", **scope, **common, attacker_side=pipe.side,
+                attacker_id=actor.id, attacker_name=actor.name, target_side=event["target_side"],
+                target_name=getattr(target, "name", None), die_type=event["type"], card_name=card.name)
+            return
+        row = dict(common, side=pipe.side, character_id=actor.id, character_name=actor.name,
+                   type=event["type"], level=event["level"], roll_max=event["roll_max"],
+                   rolled_value=event["rolled_value"], final_score=event["final_score"],
+                   clash_score=event["clash_score"], result=event["result"], range_deficit=die.range_deficit)
+        payload = dict(scope, sides=[row], reroll=event["kind"] == "die_rerolled")
+        if payload["reroll"]:
+            self._announce_single_roll(payload)
+        else:
+            self._pending_roll_fx[die] = payload
+
+    def _announce_single_roll(self, payload):
+        key = ("roll", payload["sides"][0]["roll_id"])
+        if key not in self._emitted_dice_rolls:
+            self._emitted_dice_rolls.add(key)
+            self.presentation.emit("dice_roll", **payload)
+
+    def _roll_key(self, combat, side_num, die_number, lane="front", roll_id=None):
+        if roll_id is not None:
+            return ("roll", roll_id)
         return (self.game.turn_number, combat["kind"], combat["duel_number"], combat["round_id"], side_num, lane, die_number)
 
     def _emit_unannounced_rolls(self, combat, *, sides_filter=None):
@@ -1191,9 +1219,12 @@ class BattleMatch:
                 if not die or die.get("rolled_value") is None:
                     continue
                 die_num = entry.get("die_number") or die.get("position")
-                key = self._roll_key(combat, player.side, die_num, lane)
+                identity = self._fx_identity(pipe)
+                key = self._roll_key(combat, player.side, die_num, lane, identity.get("roll_id"))
                 if key in self._emitted_dice_rolls:
                     continue
+                if identity:
+                    self._pending_roll_fx.pop(pipe.die, None)
                 character = pipe.card.character if pipe.card else next(
                     (c for c in player.characters if c.is_alive), player.characters[0])
                 self._emitted_dice_rolls.add(key)
@@ -1207,6 +1238,7 @@ class BattleMatch:
                     "die_number": die_num,
                     "range_deficit": entry["range_deficit"],
                     **die,
+                    **identity,
                 })
         if rolled_sides:
             distinct_sides = {sd["side"] for sd in rolled_sides}
@@ -1324,6 +1356,7 @@ class BattleMatch:
                         "die_number": entry.get("die_number") or die.get("position"),
                         "range_deficit": entry.get("range_deficit", 0),
                         **die,
+                        **self._fx_identity(pipe),
                     })
                     pause = True
                 elif node == "on_clash_skip" and die:
@@ -1338,6 +1371,7 @@ class BattleMatch:
                         "range_deficit": entry.get("range_deficit", 0),
                         "skipped": True,
                         **die,
+                        **self._fx_identity(pipe),
                     })
                     pause = True
                 elif node == "after_dice_hit" and die:
@@ -1353,6 +1387,9 @@ class BattleMatch:
                             f"{character.combat_name}{lane_tag}{attack}，{target.combat_name}生命 {target.hp}/{target.max_hp}，"
                             f"完整度 {target.lightcore_hp}/{target.max_lightcore_hp}"
                         )
+                        if self._fx_identity(pipe).get("hit_id"):
+                            pause = True
+                            continue
                         self.presentation.emit_at(
                             mark_seq,
                             "combat_strike",
@@ -1378,7 +1415,8 @@ class BattleMatch:
                     pause = True
         if clash_sides:
             rolled_keys = [
-                self._roll_key(combat, sd["side"], sd.get("die_number") or sd.get("position"), sd.get("lane", "front"))
+                self._roll_key(combat, sd["side"], sd.get("die_number") or sd.get("position"),
+                               sd.get("lane", "front"), sd.get("roll_id"))
                 for sd in clash_sides
                 if not sd.get("skipped") and sd.get("rolled_value") is not None
             ]

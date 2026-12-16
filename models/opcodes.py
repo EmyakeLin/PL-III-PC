@@ -9,6 +9,7 @@ from entry.play_conditions import record_card_play
 from entry.program import adjusted_value
 from entry.scheduling import schedule_effect
 from models.card import Card, CardState
+from models.costs import placement_permission, split_price
 from models.character import SHIELD_FIELDS, _public_amount
 from models.die_response import DieResponse, SkillDieTemplate
 from models.duel import DuelSlot, remaining_for_side, slot_offset
@@ -541,8 +542,7 @@ def handle_pay_cost(ctx):
             or card.destroyed or card.state == CardState.NEGATED):
         ctx.event["failure_reason"] = "技能当前不可使用"
         return False
-    personal = min(cost, max(0, character.available_cost))
-    common = cost - personal
+    personal, common = split_price(cost, character.available_cost)
     if common > player.available_cost:
         ctx.event["failure_reason"] = f"费用不足（需 {cost}，现有 {personal + max(0, player.available_cost)}）"
         return False
@@ -564,8 +564,7 @@ def handle_pay_cost(ctx):
         if not character.is_alive or card.destroyed or card.state == CardState.NEGATED:
             ctx.event["failure_reason"] = "技能当前不可使用"
             return False
-        personal = min(cost, max(0, character.available_cost))
-        common = cost - personal
+        personal, common = split_price(cost, character.available_cost)
         if common > player.available_cost:
             ctx.event["failure_reason"] = f"费用不足（需 {cost}，现有 {personal + max(0, player.available_cost)}）"
             return False
@@ -632,19 +631,17 @@ def handle_place(ctx):
         return False
     if rear and not space.space[idx].can_accept_rear(side):
         return False
-    if special and not rear and "place" not in card.data.get("anytime_play", ()):
+    # Regular rear placement pays at submission. Only special declarations pay here.
+    if special and (permission := placement_permission(card, special=True, rear=rear)):
         owner = card.character
-        if not owner.spend_ability_effect(owner.ability_permission("place")):
+        if not owner.spend_ability_effect(owner.ability_permission(permission)):
             return False
-        if (not owner.is_alive or card.destroyed or card not in owner.player.cardspace.hand.content
-                or owner.used_duels >= owner.max_duels or game.special.first_open_slot(side) != idx):
+        if not owner.is_alive or card.destroyed or card not in owner.player.cardspace.hand.content:
             return False
-    if special and rear and "rear_duel" not in card.data.get("anytime_play", ()) and not card.data.get("rear_duel") and not card.character.data.get("rear_duel"):
-        owner = card.character
-        if not owner.spend_ability_effect(owner.ability_permission("rear_duel")):
-            return False
-        if (not owner.is_alive or card.destroyed or card not in owner.player.cardspace.hand.content
-                or not space.space[idx].can_accept_rear(side)):
+        if rear:
+            if not space.space[idx].can_accept_rear(side):
+                return False
+        elif owner.used_duels >= owner.max_duels or game.special.first_open_slot(side) != idx:
             return False
     zones = card.player.cardspace
     record_card_play(card, from_hand=card in zones.hand.content)
@@ -836,6 +833,7 @@ def handle_reroll_die(ctx):
     if pair is not None:
         pair.rerolls += 1
         pair.compare_scores()
+    ctx.record("die_rerolled", previous=previous[0], value=die.value)
     return True
 
 
