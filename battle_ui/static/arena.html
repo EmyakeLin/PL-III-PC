@@ -3699,7 +3699,7 @@ const fanPitch=()=>clip(appearance.width+21,145,278);
 const ui={
  reset(){
   palm.reset();
-  Object.assign(this,{over:null,pointerDown:null,mouse:{x:-1,y:-1},nodes:[],panels:[],filter:'',selected:-1,rail:0,rowCount:1,current:-1,relic:0,fan:false,peek:0,hoverTime:0,fanOpen:0})
+  Object.assign(this,{over:null,pointerDown:null,mouse:{x:-1,y:-1},nodes:[],panels:[],filter:'',selected:-1,rail:0,rowCount:1,current:-1,relic:0,fan:false,peek:0,hoverTime:0,preview:null,hoverArmed:false,follow:true,fanOpen:0})
  },
  onBeat(prev){
   if(f.mode==='placement'||view.picking&&view.items.some(o=>o.target?.zone==='hand'&&o.target.side===state.side))this.fan=true;
@@ -3736,12 +3736,13 @@ const ui={
  pin(doc,from){
   let old=this.panels.find(p=>p.doc.key===doc.key);
   if(old){this.raise(old);return}
-  const match=from?.doc?.key===doc.key;
-  let p={doc,scroll:match?from.scroll:0,id:++serial,focus:match?from.focus:0};
-  let {w,h}=measure(doc,1,p.focus);p.w=w;p.h=h;
-  let spots=[from?.x??38,...Array.from({length:Math.max(1,Math.floor((W-16)/(w+20)))},(_,j)=>28+j*(w+16))];
-  p.x=spots.find(x=>this.panels.every(b=>x+w<b.x||x>b.x+b.w))??(32+this.panels.length*42)%(W-w);
-  p.y=clip(from?.y??(H-h)*.45,12,H-h-12);
+  const source=from?.doc?.key===doc.key?from:this.over?.doc?.key===doc.key?previewAt(this.over):null;
+  const p={...source,doc,id:++serial};
+  if(!source){
+   const {w,h}=measure(doc);
+   p.x=clip(C-w/2+28*this.panels.length,18,W-w-18);
+   p.y=(H-h)*.45;p.w=w;p.h=h
+  }
   this.panels.push(p);this.peek=0
  },
  raise(p){this.close(p);this.panels.push(p)},
@@ -3868,41 +3869,57 @@ function appearanceIndex(doc,focus){
  if(!doc.card||!focus)return -1;
  return appearance.data(doc.card,doc.i).m.dice.findIndex(d=>d.ordinal===focus)
 }
+// Every preview belongs to a visible edge of its source. The board is the
+// reading area. Only a pinned sheet can displace a neighbour along that edge.
+function previewAt(n){
+ // A header and its linked actions share one physical anchor, including
+ // when the pointer enters through one of the actions first.
+ const source=n.inspection?ui.nodes.find(b=>b.inspection===n.inspection)??n:n;
+ const margin=18,gap=14,top=76;
+ const left=margin,right=U-margin;
+ const rail=source.x>=U,edge=source.edge;
+ const below=!edge&&!rail&&source.y<64;
+ const cx=source.x+source.w/2,cy=source.y+source.h/2;
+ const start=below?Math.max(top,source.y+source.h+gap):top;
+ const end=edge?Math.min(H-margin,edge.y-gap):H-palm.reserve-margin;
+ const maxHeight=Math.max(1,end-start);
+ const scale=Math.min(1,(right-left)/sheetLayout(n.doc,n.focus).w);
+ const {w,h:full}=measure(n.doc,scale,n.focus),h=Math.min(full,maxHeight);
+ const horizontal=edge||below;
+ let x,y;
+ if(horizontal){
+  x=clip((edge?.x??cx)-w/2,left,right-w);
+  y=edge?end-h:start
+ }else{
+  const before=source.x-gap-w,after=source.x+source.w+gap;
+  const onLeft=before>=left&&(after+w>right||cx>C);
+  x=rail?right-w:clip(onLeft?before:after,left,right-w);
+  y=clip(cy-h/2,start,end-h)
+ }
+ const p={doc:n.doc,focus:n.focus,x,y,w,h,scale,maxHeight,scroll:0,follow:true};
+ if(!ui.panels.length)return p;
+ const axis=horizontal?'x':'y',size=horizontal?'w':'h';
+ const min=horizontal?left:start,max=(horizontal?right:end)-p[size];
+ const fixed=ui.panels.filter(b=>horizontal?b.y<y+h+gap&&b.y+b.h>y-gap:b.x<x+w+gap&&b.x+b.w>x-gap);
+ const spots=[p[axis],...fixed.flatMap(b=>[b[axis]-gap-p[size],b[axis]+b[size]+gap])];
+ const free=spots.filter(s=>s>=min&&s<=max&&fixed.every(b=>s+p[size]<=b[axis]-gap+.01||s>=b[axis]+b[size]+gap-.01));
+ if(free.length)p[axis]=free.sort((a,b)=>Math.abs(a-p[axis])-Math.abs(b-p[axis]))[0];
+ return p
+}
 function inspections(){
- for(const p of ui.panels)paper(p,1,'pin');
- const n=ui.over;
- ui.preview=null;
- if(ui.hoverArmed&&!ui.pointerDown&&n?.doc&&!n.noPeek&&!ui.panels.some(p=>p.doc.key===n.doc.key)&&performance.now()-ui.hoverTime>85){
-  const {w,h:fullH}=measure(n.doc,1,n.focus);
-  // Reserve the whole spread, including the corners of the rotated cards.
-  // A temporary inspection scrolls in the free area. Pinned sheets are movable.
-  const floor=H-palm.reserve,maxHeight=floor-38,h=Math.min(fullH,maxHeight);
-  let x=n.hand?n.x+(n.w-w)/2:n.x+n.w+w+15<W?n.x+n.w+12:n.x-w-12;
-  let y=n.hand?floor-h-15:n.y+n.h*.5-h*.5;
-  if(n.pair||n.item||n.inspection)x=U-w-14;
-  if(n.inspection)y=floor-h-25;
-  // Favor unoccupied space. An inspection stays in one place for the duration of the hover.
-  const pos=ui.previewPos;
-  if(pos&&pos.key===(n.inspection||n.id)&&pos.stamp===ui.hoverTime&&pos.width===W&&pos.height===H){
-   x=pos.x;y=pos.y
-  }else{
-   const preferred={x,y};
-   const options=[preferred,{x,y:79},{x,y:floor-h-18}];
-   for(const dx of [16,U-w-16])for(const dy of [78,floor-h-18])options.push({x:dx,y:dy});
-   if(n.x<U)options.push({x:W-w-12,y:78});
-   const protect=ui.nodes.filter(b=>b.actor||b.panel||b.pair||b.choice||b.id.startsWith('die/'));
-   let score=Infinity;
-   for(const loc of options){
-    const l=clip(loc.x,12,W-w-12),t=clip(loc.y,12,floor-h-12);
-    const overlap=b=>Math.max(0,Math.min(b.x+b.w,l+w)-Math.max(b.x,l))*Math.max(0,Math.min(b.y+b.h,t+h)-Math.max(b.y,t));
-    const cost=protect.reduce((s,b)=>s+overlap(b)*(b.panel||b.pair||b.choice?3:1),0)+
-     Math.hypot(l-preferred.x,t-preferred.y)*25;
-    if(cost<score){score=cost;x=l;y=t}
-   }
-   ui.previewPos={key:n.inspection||n.id,stamp:ui.hoverTime,x,y,width:W,height:H}
-  }
-  const p=ui.preview={doc:n.doc,focus:n.focus,x,y:Math.min(y,floor-h-12),maxHeight,scroll:ui.peek,follow:ui.follow};
-  paper(p);ui.peek=p.scroll;ui.follow=false
+ for(const p of ui.panels)paper(p,p.scale,'pin');
+ const n=ui.over,d=ui.pointerDown;
+ let p=null;
+ if(d){
+  if(!d.moved)p=d.preview
+ }else if(ui.hoverArmed&&n?.doc&&!n.noPeek&&!ui.panels.some(b=>b.doc.key===n.doc.key)&&performance.now()-ui.hoverTime>105){
+  p=previewAt(n);
+  p.scroll=ui.peek;p.follow=ui.follow
+ }
+ ui.preview=p;
+ if(p){
+  paper(p,p.scale);
+  ui.peek=p.scroll;ui.follow=false
  }
  if(ui.drag){
   const w=fanPitch()-15;
@@ -4377,7 +4394,8 @@ const palm={
   const cs=Math.cos(angle),sn=Math.sin(angle);
   const bounds=miniBounds(c,0,w,h),cw=bounds.width,ch=bounds.height;
   const l=x-cw/2,t=y-ch/2;
-  const shift=lift*Math.min(9,h*.13),zoom=1+.06*lift;
+  const rise=Math.min(9,h*.13),gain=.06;
+  const shift=lift*rise,zoom=1+gain*lift;
   const dim=(view.picking||view.decision.required)&&!playable&&!selected;
   g.save();g.globalAlpha*=1-p.fade;
   g.translate(x,y);g.rotate(angle);g.translate(0,-shift);g.scale(zoom,zoom);g.translate(-x,-y);
@@ -4387,6 +4405,8 @@ const palm={
   cut(l+2,t+2,cw-4,ch-4,'#c5d2df',9);g.restore();
   cardAt(c,0,l,y,cw,ch,id,{hand:true,index,refs:[ref],selected,dim,bounds});
   const node=ui.nodes.at(-1);
+  // Project the lifted, rotated face rather than reserving the entire hand.
+  node.edge={x:x+sn*rise,y:y-cs*rise-(1+gain)*(Math.abs(sn)*cw+cs*ch)/2};
   node.contains=(mx,my)=>{
    const dx=mx-x,dy=my-y,u=dx*cs+dy*sn,v=dy*cs-dx*sn;
    return Math.abs(u)<=cw/2+2&&Math.abs(v)<=ch/2+2||
@@ -4649,7 +4669,8 @@ surface.onpointerdown=e=>{
  pointer(e);
  const n=ui.find(),p=n?.panel;
  if(p)ui.raise(p);
- ui.pointerDown={...point(e),id:e.pointerId,n,moved:false,left:p?.x,top:p?.y,version:state.position};
+ const preview=n?.doc&&n.doc.key===ui.preview?.doc.key?ui.preview:null;
+ ui.pointerDown={...point(e),id:e.pointerId,n,preview,moved:false,left:p?.x,top:p?.y,version:state.position};
  surface.setPointerCapture(e.pointerId)
 };
 surface.onpointerup=e=>{
