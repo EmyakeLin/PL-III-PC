@@ -83,10 +83,43 @@ globalThis.PLText=(()=>{
   }
   return rows
  }
- return Object.freeze({graphemes,fit,lines})
+ // A compact label owns a width and an explicit line budget. Only
+ // reading views use paragraph layout. Returned size is a font size,
+ // never a horizontal transform.
+ function label(value,width,size,minSize,measure,rows=1){
+  const s=String(value??'').replace(/[\r\n]+/g,' ').trim();
+  let fs=size;
+  for(;;){
+   if(measure(s,fs)<=width)return {runs:[s],fs,short:false};
+   if(fs<=minSize)break;
+   fs=Math.max(minSize,fs-1)
+  }
+  const span=t=>measure(t,fs);
+  if(rows===2&&width>0){
+   const chars=graphemes(s);
+   // A fitting word boundary takes precedence over an even split.
+   // Never generate extra lines or split a grapheme.
+   let best=null,cost=Infinity;
+   if(chars.length<=96){
+    for(let at=1;at<chars.length;at++){
+     const left=chars.slice(0,at).join('').trimEnd(),right=chars.slice(at).join('').trimStart();
+     if(!left||!right)continue;
+     const a=span(left),b=span(right);
+     if(a>width||b>width)continue;
+     const boundary=/\s/u.test(chars[at-1]+chars[at]);
+     const loss=Math.abs(a-b)+(boundary?0:width);
+     if(loss<cost){best=[left,right];cost=loss}
+    }
+   }
+   if(best)return {runs:best,fs,short:false}
+  }
+  return {runs:[fit(s,width,span,'middle')],fs,short:true}
+ }
+ return Object.freeze({graphemes,fit,lines,label})
 })();
 globalThis.PLParts=(()=>{
 let g=document.createElement('canvas').getContext('2d');
+let zonePaint=null;
 const pic=new Map();
 const clip=(x,a,b)=>Math.min(b,Math.max(x,a)),pad=x=>String(x).padStart(2,'0');
 const icons={
@@ -1321,9 +1354,20 @@ const atelier=(()=>{
   return part(part0.w*ratio,part0.h*ratio,()=>place(0,0,part0.paint,ratio),part0.zones.map(z=>({...z,x:z.x*ratio,y:z.y*ratio,w:z.w*ratio,h:z.h*ratio})))
  }
  function bound(part0,w){return part0&&part0.w>w?scalePart(part0,w/part0.w):part0}
+ // Measurement and composition use the reserved box. A local decoration
+ // sees exactly the transform and bounds of the ink it belongs to.
+ function reservePart(item,w,h,ax=.5,ay=.5){
+  if(!item)return part(w,h,()=>{});
+  return pile(w,h,[[item,(w-item.w)*ax,(h-item.h)*ay]])
+ }
  function zonePart(f,item,extra={}){
   if(!item)return null;
-  return {...item,zones:[{name:f,x:0,y:0,w:item.w,h:item.h,...extra},...item.zones]}
+  const zone={name:f,x:0,y:0,w:item.w,h:item.h,...extra};
+  return {...item,zones:[zone,...item.zones],paint(){
+   item.paint();
+   const draw=zonePaint?.[f];
+   if(draw){g.save();try{draw(zone)}finally{g.restore()}}
+  }}
  }
  function tag(str,fs,color,bold=true,numeric=false,family='',spacing=0){
   str=String(str);
@@ -1464,16 +1508,18 @@ const atelier=(()=>{
   const family=mode===4?'KaiTi,STKaiti':mode===5?'SimSun,"Songti SC"':'';
   const decorate=s=>owner?'— '+s:'「'+s+'」';
   const text=mode===3?decorate(v):v;
-  const make=s=>tag(s,fs,color,mode!==2,false,family,mode===1?fs*.24:0);
-  if(compact&&mode===3){
-   const short=PLText.fit(v,width,s=>make(decorate(s)).w,'middle');
-   return short?make(decorate(short)):textLeaf(v,width,make,true)
+  const atSize=(s,pt)=>tag(s,pt,color,mode!==2,false,family,mode===1?pt*.24:0);
+  const make=s=>atSize(s,fs);
+  if(compact&&mode!==7){
+   const style=mode===3?decorate:s=>s;
+   const label=PLText.label(v,width,fs,fs-2,(s,pt)=>atSize(style(s),pt).w);
+   return label.runs[0]?atSize(style(label.runs[0]),label.fs):textLeaf(v,width,s=>atSize(s,label.fs),true)
   }
   if(mode===7){
    const chars=PLText.graphemes(text),mid=Math.ceil(chars.length/2);
    if(mid<chars.length)return stack([chars.slice(0,mid),chars.slice(mid)].map(run=>textLeaf(run.join(''),width,make,compact)),0)
   }
-  return textLeaf(text,width,make,compact)
+  return textLeaf(text,width,s=>make(s),compact)
  }
  function rollPart(die,v,color){
   const raw=die.score;
@@ -1817,18 +1863,17 @@ const atelier=(()=>{
    const fs=owner?11:15,count=mode===6?3:mode===7?2:1;
    const label=titlePart((owner?m.owner:m.title)||'',mode,fs,fg,limit,owner,true);
    const h=count*(fs+4);
-   item=label?pile(label.w,h,[[label,0,(h-label.h)/2]]):part(0,h,()=>{})
+   item=reservePart(zonePart(f,label),label?.w||0,h)
   }
   if(f===costM){
    // Reserve two digits in the template before measuring this card.
-   const charge=costPart(m.price,mode,fg,bg),slot=costPart('00',mode,fg,bg);
-   const w=Math.max(slot.w,charge.w);
-   item=scalePart(pile(w,slot.h,[[charge,(w-charge.w)/2,(slot.h-charge.h)/2]]),.63)
+   const charge=zonePart(f,costPart(m.price,mode,fg,bg)),slot=costPart('00',mode,fg,bg);
+   item=scalePart(reservePart(charge,Math.max(slot.w,charge.w),slot.h),.63)
   }
   if(f===rollM)item=smallRolls(ctx,limit,fill);
   if(!item)return null;
   const leaf=bound(styled(scalePart(item,ratio),back,ink,bg),width);
-  return f===markM?leaf:zonePart(f,leaf)
+  return f===rollM?zonePart(f,leaf):leaf
  }
  function miniLeaf(f,width,ctx){
   const mount=get(ctx.q,costM,'mount');
@@ -2738,7 +2783,11 @@ return Object.freeze({
   return output(ctx,atelier.makeSkill(atelier.clean(template.template||template),model(card),focus,width),x,y,scale)
  },
  sprites:pic,typography:Object.freeze(textStyles.map((_,j)=>keyT(j))),
- drawIn(ctx,fn){const old=g;g=ctx;try{return fn()}finally{g=old}},
+ drawIn(ctx,fn,decorations=null){
+  const old=g,previous=zonePaint;
+  g=ctx;zonePaint=decorations;
+  try{return fn()}finally{zonePaint=previous;g=old}
+ },
  primitives:{clip,pad,INK,MUTED,WHITE,BLUE,GOLD,box,line,icon,cut,polyline,gradient,soft,digit,txt,place,chev,seal,crop,shadow,keyD,keyS,keyT},
  diceLayout:dieLayout,skillLayout,
  dice:Object.freeze(diceParts.map((_,j)=>keyD(j))),skills:Object.freeze(skillParts.map((_,j)=>keyS(j))),model,
@@ -2837,12 +2886,16 @@ function font(size,b=false,n=false){g.font=(b?'bold ':'')+size+'px '+(n?num:cn)}
 function labelWidth(s,size,b=false,n=false){
  font(size,b,n);return g.measureText(String(s)).width
 }
+function hudLabel(value,width,size,minSize,bold=true,numeric=false,rows=1){
+ return PLText.label(value,width,size,minSize,(s,fs)=>labelWidth(s,fs,bold,numeric),rows)
+}
 function txt(s,x,y,size=16,c=INK,align='left',b=false,m=Infinity,n=false){
  if(s==null)return;
- font(size,b,n);g.textAlign=align;g.textBaseline='middle';g.fillStyle=c;
- const value=PLText.fit(s,m,t=>g.measureText(t).width,'middle');
+ const label=Number.isFinite(m)?hudLabel(s,m,size,Math.max(size-2,size*.82),b,n):null;
+ font(label?.fs??size,b,n);g.textAlign=align;g.textBaseline='middle';g.fillStyle=c;
+ const value=label?label.runs[0]:String(s);
  if(value)g.fillText(value,x,y+(n?1.5:0));
- return value!==String(s)
+ return label?.short??false
 }
 function digit(s,x,y,size,c=INK,align='left'){
  // Numeric labels are atomic. Neighbouring text yields space to the value.
@@ -3001,10 +3054,10 @@ const appearance=(()=>{
   }
   return z.dice.get(key)
  }
- function paint(layout,x,y,k=1){
+ function paint(layout,x,y,k=1,decorations=null){
   if(!layout)return;
   g.save();g.translate(x,y);g.scale(k,k);
-  try{PLParts.drawIn(g,layout.paint)}finally{g.restore()}
+  try{PLParts.drawIn(g,layout.paint,decorations)}finally{g.restore()}
  }
  function load(text){
   try{
@@ -3033,22 +3086,34 @@ function miniBounds(c,i,w,h){
  const scale=Math.min(cardScale.mini,w/item.w,h/item.h);
  return {item,scale,width:item.w*scale,height:item.h*scale}
 }
-function skillMini(c,i,x,y,w,{dim=false,keyIndex=null,focus=0,selected=false,hot=false,height=70,bounds}={}){
+function miniDecorations(c,i,quote,focus){
+ const layers={};
+ if(quote?.price>0&&view.budget.active){
+  const fraction=clip(quote.personal/quote.price,0,1);
+  layers.miniCost=({w,h})=>{
+   const split=w*fraction;
+   if(split>0)line(0,h,split,h,characterInk(c.character_id,i),3);
+   if(split<w)line(split,h,w,h,quote.affordable?'#8ebaff':'#ff896c',3)
+  }
+ }
+ if(focus){
+  const mark=({w,h,ordinal,ordinals})=>{
+   if(ordinal===focus||ordinals?.includes(focus))line(0,h,w,h,'#d4942a',2)
+  };
+  layers.miniType=mark;layers.miniMore=mark
+ }
+ return layers
+}
+function skillMini(c,i,x,y,w,{dim=false,keyIndex=null,focus=0,selected=false,hot=false,height=70,bounds,quote=null}={}){
  const {item,scale,width,height:h}=bounds||miniBounds(c,i,w,height);
  const a=x+(w-width)*.5,b=y-h/2;
- const focusBox=focus?item.zones.find(z=>z.name==='miniType'&&z.ordinal===focus||z.name==='miniMore'&&z.ordinals.includes(focus)):null;
- const offset=0;
  g.save();if(dim)g.globalAlpha*=.6;
  if(selected||hot){
   cut(a-3,b-3,width+6,h+6,selected?'#d78e16':'#4c93df',6);
   line(a+7,b-3,a+width-2,b-3,selected?'#ffdc84':'#a1d8ff',2)
  }
  clipRect(a-1,b-1,width+2,h+2);
- appearance.paint(item,a,b-offset,scale);
- if(focusBox){
-  const l=a+focusBox.x*scale,ty=b+(focusBox.y+focusBox.h)*scale-offset;
-  line(l,ty,l+focusBox.w*scale,ty,'#d4942a',2)
- }
+ appearance.paint(item,a,b,scale,miniDecorations(c,i,quote,focus));
  if(c.destroyed||c.skipped)line(a+8,y,a+width-8,y,RED,2);
  g.restore();g.restore();
  if(keyIndex!=null){
@@ -3655,7 +3720,7 @@ class Battlefield{
   const k=camera.k,ax=C+camera.x*.25,ay=H*(this.present.size?.438:.47)+camera.y*.29;
   camera.dx=clip(ax-k*camera.x,82-k*l,U-82-k*r);
   const floor=H-palm.depth-12;
-  const feet=Math.max(...points.map(a=>k*(a.y+184*.35)+plateLayout(a.c,k).height));
+  const feet=k*(b+184*.35)+plateFrame(k).height;
   const framing=clip(ay-k*camera.y,193-k*t,H-191-k*b);
   camera.dy=Math.max(151-k*t,Math.min(framing,(this.present.size?H-10:floor)-feet))
  }
@@ -3891,7 +3956,7 @@ function actorSheet(a){
  if(c.duels?.max!=null)bars.push('交锋 '+(c.duels.used??'—')+' / '+c.duels.max);
  rows.push({title:bars.join('    '),text:armor.join('    ')});
  for(const [k,v] of Object.entries(c.statuses||{})){
-  if(v)rows.push({title:k+'  '+v,text:statusText(c,k)})
+  rows.push({title:k+'  '+v,text:statusText(c,k)})
  }
  const profile=fromBook(c.id,i)||{};
  for(const [key,count] of Object.entries(c.ability_effects||{}))rows.push({title:(key)+' × '+count,text:cat.ability_effects?.[key]});
@@ -4104,33 +4169,44 @@ const statusBrush={
  stroke({width,color,alpha=1}){g.save();g.globalAlpha*=alpha;g.lineWidth=width;g.strokeStyle='#'+color.toString(16).padStart(6,'0');g.stroke();g.restore();return this}
 };
 
-// Layout the actor's public facts independently of sprite zoom. The camera
-// uses the same footprint as painting and picking, including status rows.
+// The camera, painter and hit areas share one envelope. Its dimensions
+// depend only on projection, never the name, counters or occupied cells.
+function statusArea(width){
+ const columns=Math.max(1,Math.floor(width/19.5));
+ // One cell can become an overflow count while 20 effects remain visible.
+ const rows=Math.ceil(21/columns);
+ return {columns,capacity:columns*rows,dx:width/columns,height:rows*21}
+}
+function statusGrid(list,area){
+ const over=list.length>area.capacity;
+ return {...area,list,count:over?area.capacity-1:list.length,cells:Math.min(list.length,area.capacity)}
+}
+function plateFrame(k){
+ const w=clip(Math.round(154*k),78,158),bar=20,start=33;
+ const area=statusArea(w);
+ return {w,bar,start,area,height:start+area.height}
+}
 const plateFacts=new WeakMap();
 function plateLayout(c,k){
- let facts=plateFacts.get(c);
- if(!facts){
-  const shield=Object.values(c.shields||{}).reduce((s,v)=>s+Number(v),0);
-  const hp=c.hp+'/'+c.max_hp,guard=shield?'+'+shield:'';
-  const guardWidth=guard?labelWidth(guard,12,true,true)+5:0;
-  facts={name:c.name||String(c.id),
-   conditions:Object.entries(c.statuses||{}).filter(([,v])=>v),
-   hp,guard,guardWidth,values:labelWidth(hp,12,true,true)+guardWidth};
-  facts.nameWidth=labelWidth(facts.name,13,true);
-  plateFacts.set(c,facts)
- }
- const w=clip(154*k,78,158);
- const split=facts.nameWidth+facts.values+7>w,bar=split?33:20;
- const grid=statusGrid(facts.conditions,w);
- const start=bar+(c.max_lightcore_hp?13:9);
- return {...facts,w,split,bar,start,grid,height:start+grid.height}
+ const frame=plateFrame(k),cached=plateFacts.get(c);
+ if(cached?.w===frame.w)return cached;
+ const shield=Object.values(c.shields||{}).reduce((s,v)=>s+Number(v),0);
+ const valueW=clip(Math.round(frame.w*.37),34,58),nameW=frame.w-valueW-5;
+ const name=hudLabel(c.name||c.id,nameW,13,10,true,false,2);
+ const hp=hudLabel(c.hp+'/'+c.max_hp,valueW,shield?10:12,9,true,true);
+ const guard=shield?hudLabel('+'+shield,valueW,10,9,true,true):null;
+ const grid=statusGrid(Object.entries(c.statuses||{}),frame.area);
+ const facts={...frame,name,nameW,valueW,hp,guard,grid};
+ plateFacts.set(c,facts);return facts
 }
-function statusGrid(list,width){
- const columns=Math.max(1,Math.floor(width/19.5));
- const count=Math.min(list.length,Math.max(20,columns*3));
- const cells=count+Number(count<list.length);
- const dx=Math.min(29,width/columns);
- return {list,columns,count,cells,dx,height:Math.ceil(cells/columns)*21}
+function plateText(label,x,y,w,h,ink,numeric=false){
+ // Even the two-line option stays within the original baseline band.
+ clipRect(x,y,w,h);
+ font(label.fs,true,numeric);g.fillStyle=ink;
+ g.textBaseline='middle';g.textAlign=numeric?'right':'left';
+ const stride=h/label.runs.length;
+ for(const [row,text] of label.runs.entries())g.fillText(text,numeric?x+w:x,y+stride*(row+.5));
+ g.restore()
 }
 function paintStatuses(grid,x,y,id,i,owner,doc,reverse=false){
  const {list,columns,count,cells,dx}=grid;
@@ -4149,9 +4225,9 @@ function paintStatuses(grid,x,y,id,i,owner,doc,reverse=false){
   }
   if(sprite)g.drawImage(sprite,cx-9,cy-9,18,18);
   else stage.drawStatus(statusBrush,key,cx,cy,9,0x314967);
-  const value=String(n);
-  g.save();font(11,true,true);g.textAlign='right';g.textBaseline='middle';
-  const text=PLText.fit(value,dx-1,t=>g.measureText(t).width,'middle');
+  const label=hudLabel(n,dx-1,11,9,true,true);
+  g.save();font(label.fs,true,true);g.textAlign='right';g.textBaseline='middle';
+  const text=label.runs[0];
   g.lineJoin='round';g.lineWidth=2.6;g.strokeStyle='#f0f6ff';
   g.strokeText(text,l+dx-1,top+15);g.fillStyle=INK;g.fillText(text,l+dx-1,top+15);
   g.restore();
@@ -4160,18 +4236,18 @@ function paintStatuses(grid,x,y,id,i,owner,doc,reverse=false){
 }
 function actorPlate(a,xy,yy,size,quiet){
  const {c,i}=a,ref=unitRef(a),doc=actorSheet(a);
- const p=plateLayout(c,field.camera.k),{w,bar,split,hp,guard,guardWidth}=p;
+ const p=plateLayout(c,field.camera.k),{w,bar,nameW,valueW,hp,guard}=p;
  const l=clip(xy-w/2,5,U-w-5),foot=yy+size*.349;
  const y=clip(foot,72,H-p.height-6);
  const id='unit/'+a.key;
- const hot=ui.region(id,l,y,w,p.height,{doc,actor:a,refs:[ref]});
+ const hot=ui.region(id,l,y,w,p.start,{doc,actor:a,refs:[ref]});
  const target=(view.picking||input.scope||ui.drag)&&input.has(ref);
  if(target)ellipse(xy,foot,size*.365,size*.059,null,hot?'#ba7520':'#ca912f',hot?3:1.5);
  g.save();if(quiet&&!hot)g.globalAlpha*=.55;
- txt(p.name,l,y+10,13,INK,'left',true,split?w:w-p.values-6);
- const valueY=y+(split?23:10);
- digit(hp,l+w-guardWidth,valueY,12,INK,'right');
- if(guard)digit(guard,l+w,valueY,12,BLUE,'right');
+ plateText(p.name,l,y,nameW,bar,INK);
+ const valueX=l+w-valueW;
+ plateText(hp,valueX,y,valueW,guard?bar/2:bar,INK,true);
+ if(guard)plateText(guard,valueX,y+bar/2,valueW,bar/2,BLUE,true);
  const resource=(dy,v,max,color,h)=>{
   box(l,y+dy,w,h,'#b4becb');box(l,y+dy,w*clip(v/Math.max(max,1),0,1),h,color)
  };
@@ -4403,9 +4479,9 @@ function band(){
    line(x(C-90),62,x(C-46),62,'#bd862e',3);
    txt('先手',x(C-71),50,12,'#96610f','center',true)
   }
-  const team=Object.entries(p.team_statuses||{}).filter(([,v])=>v);
+  const team=Object.entries(p.team_statuses||{});
   if(team.length){
-   const grid=statusGrid(team,C-92);
+   const grid=statusGrid(team,statusArea(C-92));
    paintStatuses(grid,x(15),72,'team/'+i,i,{status_details:p.team_status_details},cached('team'+i,()=>teamInfo(i)),!!i)
   }
  }
@@ -4441,18 +4517,9 @@ function cardAt(c,i,x,y,w,h,id,props={}){
  const focus=props.focus||0,quote=i?null:view.quote(c,props.item);
  const from=sequence.arrivals.get(c.instance_id);
  const k=from&&props.pair?curve(clip(from.age/from.duration,0,1)):1;
- const paint=(l,cy,span,high)=>{
-  const bounds=props.bounds||miniBounds(c,i,span,high),{item:tile,scale}=bounds;
-  skillMini(c,i,l,cy,span,{height:high,dim:props.dim,hot:hot||linked,selected,focus,bounds});
-  if(quote&&quote.price>0&&view.budget.active){
-   const cost=tile.zones.find(z=>z.name==='miniCost'),size=tile.w*scale;
-   const start=cost?l+span/2-size/2+cost.x*scale:l+span/2-size*.42;
-   const length=cost?Math.max(10,cost.w*scale):size*.84,base=cost?cy+(cost.y+cost.h-tile.h*.5)*scale:cy+tile.h*scale*.5;
-   const a=length*quote.personal/quote.price;
-   if(a)line(start,base,start+a,base,characterInk(c.character_id,i),3);
-   if(a<length)line(start+a,base,start+length,base,quote.affordable?'#8ebaff':'#ff896c',3)
-  }
- };
+ const paint=(l,cy,span,high)=>skillMini(c,i,l,cy,span,{
+  height:high,dim:props.dim,hot:hot||linked,selected,focus,bounds:props.bounds,quote
+ });
  if(k<1&&from.origin){
   const a=from.origin;
   ui.flights.push(()=>paint(blend(a.x,x,k),blend(a.y+a.h*.5,y,k),blend(a.w,w,k),h))
