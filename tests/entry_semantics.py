@@ -5,6 +5,11 @@ Run with python -m unittest tests.entry_semantics.
 MODULES = (
     "tests.test_pls_interfaces",
     "tests.test_pls_operations",
+    "tests.test_pls_waa_east",
+    "tests.test_pls_waa_cang",
+    "tests.test_pls_plan_b",
+    "tests.test_pls_sa",
+    "tests.test_pls_printings",
     "tests.test_effect_ids",
     "tests.test_angel",
     "tests.test_empire_first_sequence",

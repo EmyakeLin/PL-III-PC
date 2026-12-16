@@ -1,0 +1,2724 @@
+{
+  "faction": "PlanB",
+  "characters": [
+    {
+      "id": "plan_b_heck_plscript",
+      "rules_id": "plan_b_heck",
+      "name": "赫克 plscript",
+      "title": "A级条目",
+      "rank": "ELITE",
+      "max_hp": 12,
+      "base_max_duels": 3,
+      "passive_skills": [
+        {
+          "name": "A级条目",
+          "entries": [
+            {
+              "trigger": "on_turn_start",
+              "operation": {
+                "plscript": "Operate Draw 1 | Operate Heal 2"
+              },
+              "description": "初始交锋上限为3；【回合开始】额外抽1张手牌并回复2生命值。"
+            }
+          ]
+        },
+        {
+          "name": "PlanB 组织",
+          "entries": [
+            {
+              "trigger": "on_turn_start",
+              "operation": {
+                "plscript": "Get @S Status.SkillCards -> List-Skills | Get @S-P Status.Hand -> List-Hand | Set Val-Count = 0 | Loop [List-Skills] -> Inst-Skill | Get Inst-Skill Status.OutOfCombat | Operate Contains List-Hand, Inst-Skill | Log -> Bool-Held | Set Val-Count = Val-Count + 1 If Bool == False && Bool-Held | Loop-End | Check Val-Count >= 5 | True: | Operate TurnDuelsAdd 1 -> @S | Operate TurnCostAdd 1 -> @S-P | Check-End"
+              },
+              "description": "【回合开始】额外抽牌后，若自己的五张常规技能集满，获得1交锋并提升1通用费。"
+            }
+          ]
+        },
+        {
+          "name": "解放家·刃枪",
+          "entries": [
+            {
+              "trigger": "on_turn_start",
+              "when": [
+                {
+                  "left": {
+                    "field": "$self.statuses",
+                    "key": "Energy",
+                    "default": 0
+                  },
+                  "op": "ge",
+                  "right": 12
+                }
+              ],
+              "operation": {
+                "plscript": "Apply Effect.FullPower +1 -> @S | Operate TurnCostAdd 2 -> @S-P | Operate TurnDuelsAdd 1 -> @S | Get @S Status.Bool-Unlocked ?? False | Check Bool == False | True: | Set Status.Bool-Unlocked = True -> @S | Get @S Status.OutOfCombat | Set Bool-Taken = False | Loop [List] -> Inst-Card | Get Inst-Card Status.ID | Get Inst-Card Status.Destroyed | Check Inst == \"heck_decisive_thrust\" && Bool == False && Bool-Taken == False | True: | Set Bool-Taken = True | Operate MoveCard hand -> Inst-Card | Check-End | Loop-End | Get @S Status.OutOfCombat | Set Bool-Taken = False | Loop [List] -> Inst-Card | Get Inst-Card Status.ID | Get Inst-Card Status.Destroyed | Check Inst == \"heck_gunblade_salvo\" && Bool == False && Bool-Taken == False | True: | Set Bool-Taken = True | Operate MoveCard hand -> Inst-Card | Check-End | Loop-End | Check-End"
+              },
+              "description": "【回合开始】能源至少12则本回合全开：决战技可用，在全开时使用决战形态；通用费+2、交锋+1、持续提供2强壮。首次全开时两张决战技直接入手。"
+            }
+          ]
+        },
+        {
+          "name": "灼燃剑刃",
+          "entries": [
+            {
+              "trigger": "on_turn_start",
+              "operation": {
+                "op": "program",
+                "code": [
+                  "$self",
+                  "剑刃近战命中",
+                  0,
+                  "SET_CHARACTER_STATE"
+                ]
+              },
+              "description": "重置灼燃剑刃的三次近战命中。"
+            },
+            {
+              "trigger": "on_dice_hit",
+              "operation": {
+                "op": "program",
+                "code": [
+                  "$event.die.is_attack",
+                  [
+                    "$self.rule_state",
+                    "剑刃近战命中",
+                    0,
+                    "LOOKUP",
+                    3,
+                    "LT",
+                    [
+                      "$event.die.effective_range",
+                      0,
+                      "EQ",
+                      [
+                        "$event.target",
+                        "Burn",
+                        1,
+                        "STATUS",
+                        "$self",
+                        "剑刃近战命中",
+                        "$self.rule_state",
+                        "剑刃近战命中",
+                        0,
+                        "LOOKUP",
+                        1,
+                        "ADD",
+                        "SET_CHARACTER_STATE"
+                      ],
+                      "WHEN"
+                    ],
+                    [
+                      {
+                        "keyword": "ignite",
+                        "credit": "die"
+                      }
+                    ],
+                    "IF_ELSE"
+                  ],
+                  "WHEN"
+                ]
+              },
+              "description": "【命中时】前三次近战进攻骰命中各施加1烧伤。从第三次之后的下一次进攻骰命中起触发引燃，伤害归该骰。"
+            }
+          ]
+        },
+        {
+          "name": "火焰信标",
+          "entries": [
+            {
+              "trigger": "on_turn_start",
+              "operation": {
+                "op": "program",
+                "code": [
+                  "$self",
+                  "信标耗能",
+                  0,
+                  "SET_CHARACTER_STATE"
+                ]
+              },
+              "description": "重置全队共用的信标耗能额度。"
+            },
+            {
+              "trigger": "BEFORE RESOLVE_CLASH_SCORE",
+              "subject": "ally",
+              "operation": {
+                "op": "program",
+                "code": [
+                  "$event.die.is_attack",
+                  "$event.target",
+                  "Burn",
+                  "STATUS_COUNT",
+                  4,
+                  "GE",
+                  "AND",
+                  [
+                    "$event.target",
+                    "Burn",
+                    "STATUS_COUNT",
+                    4,
+                    "FLOOR_DIV",
+                    "$event.die",
+                    "CHARACTER_OF",
+                    "$self",
+                    "EQ",
+                    [
+                      4
+                    ],
+                    [
+                      2
+                    ],
+                    "IF_ELSE",
+                    "MIN",
+                    "$event.die.effective_range",
+                    0,
+                    "GT",
+                    [
+                      2,
+                      "MUL"
+                    ],
+                    "WHEN",
+                    "ADD",
+                    "$event.die",
+                    "$self",
+                    true,
+                    "SET_DIE_STATE"
+                  ],
+                  "WHEN"
+                ]
+              },
+              "description": "友方进攻骰拼点时，目标每4烧伤让拼点点数+1（至多+2）。远程按双倍计算；赫克自身的上限再翻倍。"
+            },
+            {
+              "trigger": "on_dice_hit",
+              "subject": "ally",
+              "when": [
+                {
+                  "left": "$event.clash_result",
+                  "op": "eq",
+                  "right": "win"
+                }
+              ],
+              "operation": {
+                "op": "program",
+                "code": [
+                  "$event.die.use_state",
+                  "$self",
+                  false,
+                  "LOOKUP",
+                  "$self.rule_state",
+                  "信标耗能",
+                  0,
+                  "LOOKUP",
+                  6,
+                  "LT",
+                  "AND",
+                  "$self",
+                  "Energy",
+                  "STATUS_COUNT",
+                  0,
+                  "GT",
+                  "AND",
+                  [
+                    "$self",
+                    "信标耗能",
+                    "$self.rule_state",
+                    "信标耗能",
+                    0,
+                    "LOOKUP",
+                    "$self",
+                    "Energy",
+                    1,
+                    {
+                      "call": "SPEND_STATUS",
+                      "result": "result",
+                      "default": 0
+                    },
+                    "ADD",
+                    "SET_CHARACTER_STATE"
+                  ],
+                  "WHEN"
+                ]
+              },
+              "description": "【命中时】受本信标影响的友方骰子拼赢并命中时由赫克消耗1能源，每回合至多消耗6。"
+            }
+          ]
+        },
+        {
+          "name": "能源聚集",
+          "entries": [
+            {
+              "trigger": "on_status_changed",
+              "subject": "target",
+              "when": [
+                {
+                  "left": "$event.status",
+                  "op": "eq",
+                  "right": "Energy"
+                }
+              ],
+              "operation": {
+                "plscript": "Get @G Status.Event -> Inst-Event | Get Inst-Event Status.ActualDelta -> Val-Delta | Check Val-Delta < 0 | True: | Get @S Status.Val-EnergyCarry ?? 0 | Val - Val-Delta -> Val-Total | Round-Down Val-Total / 8 -> Val-Earned | Set Status.Val-EnergyCarry = Val-Total - Val-Earned * 8 -> @S | Apply Effect.Concentration + Val-Earned -> @S If Val-Earned > 0 | Check-End"
+              },
+              "description": "每累计实际消耗8能源，获得1凝聚。失去能源也计入累计，余数跨回合保留。"
+            }
+          ]
+        }
+      ],
+      "skills": [
+        {
+          "id": "heck_burning_slash",
+          "name": "灼燃斩",
+          "cost": 1,
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "operation": {
+                "plscript": "Operate CaptureSkillDie 1 -> @C | Log -> Inst-Die | Get @G Status.TurnNumber -> Val-Turn | Get @S Effect.Concentration | Operate GrantDieResponse Inst-Die, Val, \"before_one_sided_attack\", Val-Turn, use, 1 -> @S"
+              },
+              "description": "【使用时】每持有1凝聚，本回合即将被单方面攻击时可用本技能的第一枚骰子迎击一次。"
+            }
+          ],
+          "dice": [
+            {
+              "type": "slash",
+              "level": 2,
+              "entries": [
+                "1物理",
+                {
+                  "trigger": "before_dice_use",
+                  "operation": {
+                    "plscript": "Get @S Effect.Energy | Round-Down Val / 4 | Min 2 | Operate DieFinalAdd Val"
+                  },
+                  "description": "自身每持有4能源，本骰最终点数+1，至多+2。"
+                },
+                {
+                  "trigger": "on_dice_hit",
+                  "operation": {
+                    "plscript": "Apply Effect.Burn +1 -> @T"
+                  },
+                  "description": "【命中时】施加1烧伤。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "heck_flame_lunge",
+          "name": "烈焰刺挑",
+          "cost": 2,
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "operation": {
+                "plscript": "Spend:Full @S Effect.Energy 4 | Log -> Val-Paid | Operate SkillLevelAdd 2 If Val-Paid == 4"
+              },
+              "description": "【使用时】消耗4能源以使本技能骰子等级提升2。"
+            },
+            {
+              "trigger": "AFTER ACTIVATE_STATUS",
+              "subject": "source",
+              "when": [
+                {
+                  "left": "$event.status",
+                  "op": "eq",
+                  "right": "Burn"
+                },
+                {
+                  "left": "$event.activation_kind",
+                  "op": "eq",
+                  "right": "ignite"
+                },
+                {
+                  "left": "$event.result",
+                  "op": "eq",
+                  "right": true
+                }
+              ],
+              "operation": {
+                "op": "program",
+                "code": [
+                  "$event.card.use_state",
+                  "extra_ignite",
+                  false,
+                  "LOOKUP",
+                  "NOT",
+                  [
+                    "$event.card",
+                    "extra_ignite",
+                    true,
+                    "SET_SKILL_STATE",
+                    {
+                      "keyword": "ignite"
+                    },
+                    "$self",
+                    "Energy",
+                    2,
+                    "STATUS"
+                  ],
+                  "WHEN"
+                ]
+              },
+              "description": "本技能期间触发引燃时，额外引燃一次并获得2能源；每次使用技能至多一次，额外引燃归技能。"
+            }
+          ],
+          "dice": [
+            {
+              "type": "pierce",
+              "level": 1,
+              "entries": [
+                {
+                  "trigger": "on_dice_hit",
+                  "operation": {
+                    "plscript": "Apply Effect.Burn +2 -> @T"
+                  },
+                  "description": "【命中时】施加2烧伤。"
+                }
+              ]
+            },
+            {
+              "type": "pierce",
+              "level": 1,
+              "entries": [
+                {
+                  "trigger": "on_dice_hit",
+                  "operation": {
+                    "plscript": "Apply Effect.Burn +1 -> @T | Spend:Full @S Effect.Energy 2 | Log -> Val-Paid | Apply Effect.Burn +3 -> @T If Val-Paid == 2"
+                  },
+                  "description": "【命中时】施加1烧伤，消耗2能源以施加3烧伤。"
+                }
+              ]
+            },
+            {
+              "type": "pierce",
+              "level": 3,
+              "entries": [
+                "1穿甲",
+                {
+                  "trigger": "on_dice_hit",
+                  "operation": {
+                    "plscript": "Apply Effect.Burn +1 -> @T"
+                  },
+                  "description": "【命中时】施加1烧伤。"
+                }
+              ]
+            },
+            {
+              "type": "slash",
+              "level": 1,
+              "entries": [
+                "1穿甲",
+                {
+                  "trigger": "before_dice_use",
+                  "operation": {
+                    "op": "program",
+                    "code": [
+                      "$event.card.instantiated_dice",
+                      [
+                        "$event.item.clash_result",
+                        "win",
+                        "EQ"
+                      ],
+                      "FILTER",
+                      "SIZE",
+                      2,
+                      "GE",
+                      [
+                        "$event.die",
+                        2,
+                        "DIE_LEVEL_ADD",
+                        "$event.die",
+                        "lunge_finish",
+                        true,
+                        "SET_DIE_STATE"
+                      ],
+                      "WHEN"
+                    ]
+                  },
+                  "description": "本技能之前至少两次拼点胜利时，本骰等级提升2、伤害+1，命中时引燃并摧毁对阵技能。"
+                },
+                {
+                  "trigger": "BEFORE DAMAGE",
+                  "subject": "source",
+                  "when": [
+                    {
+                      "left": "$event.damage_part",
+                      "op": "eq",
+                      "right": true
+                    }
+                  ],
+                  "operation": {
+                    "op": "program",
+                    "code": [
+                      "$event.damage_die",
+                      "$owner",
+                      "EQ",
+                      "$event.die.use_state",
+                      "lunge_finish",
+                      false,
+                      "LOOKUP",
+                      "AND",
+                      [
+                        1,
+                        "amount",
+                        "STORE",
+                        "$event.target",
+                        "$event.modifiers",
+                        "damage_add",
+                        "$local.amount",
+                        "normal",
+                        "ADD_DAMAGE_MODIFIER"
+                      ],
+                      "WHEN"
+                    ]
+                  },
+                  "description": "满足前两胜的末骰伤害部分+1。"
+                },
+                {
+                  "trigger": "on_dice_hit",
+                  "operation": {
+                    "op": "program",
+                    "code": [
+                      "$event.die.use_state",
+                      "lunge_finish",
+                      false,
+                      "LOOKUP",
+                      [
+                        {
+                          "keyword": "ignite"
+                        },
+                        "$event.opponent_card",
+                        "DESTROY"
+                      ],
+                      "WHEN"
+                    ]
+                  },
+                  "description": "【命中时】达成前两胜时，命中触发引燃并摧毁对方技能。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "heck_load",
+          "name": "装填",
+          "cost": 1,
+          "form_when": {
+            "status": "FullPower",
+            "form": "开火"
+          },
+          "forms": {
+            "开火": {
+              "name": "开火",
+              "range_level": 2,
+              "requires_status": {
+                "Ammo": 2
+              },
+              "entries": [],
+              "dice": [
+                {
+                  "type": "pierce",
+                  "level": 4,
+                  "resource_cost": {
+                    "status": "Ammo",
+                    "amount": 1
+                  },
+                  "entries": [
+                    "1穿甲",
+                    {
+                      "trigger": "on_dice_hit",
+                      "operation": {
+                        "plscript": "Apply Effect.Burn +1 -> @T"
+                      },
+                      "description": "【命中时】施加1烧伤。"
+                    }
+                  ]
+                },
+                {
+                  "type": "pierce",
+                  "level": 4,
+                  "resource_cost": {
+                    "status": "Ammo",
+                    "amount": 1
+                  },
+                  "entries": [
+                    "1穿甲",
+                    {
+                      "trigger": "on_dice_hit",
+                      "operation": {
+                        "plscript": "Apply Effect.Burn +1 -> @T"
+                      },
+                      "description": "【命中时】施加1烧伤。"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "operation": {
+                "plscript": "Apply Effect.Ammo +2 -> @S"
+              },
+              "description": "【使用时】获得2弹药。"
+            },
+            {
+              "trigger": "on_skill_use",
+              "operation": {
+                "plscript": "Get @S Effect.Energy | Apply Effect.Energy +4 -> @S If Val <= 12"
+              },
+              "description": "【使用时】能源不高于12时，获得4能源。全开时必须改用「开火」。"
+            }
+          ],
+          "dice": [
+            {
+              "type": "block",
+              "level": 3,
+              "entries": [
+                {
+                  "trigger": "on_clash_win",
+                  "operation": {
+                    "plscript": "Apply Effect.Energy +1 -> @S"
+                  },
+                  "description": "【拼点胜利】获得1能源。"
+                }
+              ]
+            },
+            {
+              "type": "block",
+              "level": 3,
+              "entries": [
+                {
+                  "trigger": "on_clash_win",
+                  "operation": {
+                    "plscript": "Apply Effect.Energy +1 -> @S"
+                  },
+                  "description": "【拼点胜利】获得1能源。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "heck_energy_analysis",
+          "name": "能源反解析",
+          "cost": 2,
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "operation": {
+                "plscript": "Get @S Effect.Concentration | Min Val * 2, 8 | Max 1 | Apply Effect.Energy + Val -> @S"
+              },
+              "description": "【使用时】每持有1凝聚获得2能源，至多8；无凝聚则获得1能源。"
+            }
+          ],
+          "dice": [
+            {
+              "type": "slash",
+              "level": 4,
+              "entries": [
+                {
+                  "trigger": "on_dice_hit",
+                  "operation": {
+                    "plscript": "Apply Effect.Energy +3 -> @S"
+                  },
+                  "description": "【命中时】获得3能源。"
+                }
+              ]
+            },
+            {
+              "type": "pierce",
+              "level": 2,
+              "ignore_range_amount": {
+                "value": {
+                  "left": {
+                    "field": "$self.statuses",
+                    "key": "Concentration",
+                    "default": 0
+                  },
+                  "op": "min",
+                  "right": 3
+                },
+                "description": "按当前凝聚层数无视等量远程，至多3级。"
+              },
+              "entries": [
+                "0物理",
+                {
+                  "trigger": "BEFORE RESOLVE_DIE_LEVEL",
+                  "operation": {
+                    "op": "program",
+                    "code": [
+                      "$self",
+                      "Concentration",
+                      "STATUS_COUNT",
+                      "ADD"
+                    ]
+                  },
+                  "description": "本骰等级提升等同于凝聚层数，并无视等量远程等级。"
+                },
+                {
+                  "trigger": "BEFORE DAMAGE",
+                  "subject": "source",
+                  "when": [
+                    {
+                      "left": "$event.damage_part",
+                      "op": "eq",
+                      "right": true
+                    }
+                  ],
+                  "operation": {
+                    "plscript": "Get @G Status.Event -> Inst-Event | Get Inst-Event Status.DamageDie -> Inst-Source | Check Inst-Source == @O | True: | Set Status.Val-Burn = 0 -> @D | Get @S Effect.Concentration -> Val-Cost | Check Val-Cost > 0 | True: | Spend:Full @S Effect.Energy Val-Cost | Log -> Val-Paid | Check Val-Paid == Val-Cost | True: | Round-Down Val-Paid / 2 -> Val-Bonus | Get @S Effect.FullPower | Set Val-Bonus = Val-Bonus * 2 If Val > 0 | Set Status.Val-Burn = Val-Bonus -> @D | Operate AddDamageModifier modifiers, damage_add, Val-Bonus -> @T | Check-End | Check-End | Check-End"
+                  },
+                  "description": "命中时消耗等同于凝聚层数的能源。付足时，本段伤害增加实耗量的一半向下取整，全开时增量翻倍。"
+                },
+                {
+                  "trigger": "on_dice_hit",
+                  "operation": {
+                    "plscript": "Get @D Status.Val-Burn ?? 0 | Apply Effect.Burn + Val -> @T If Val > 0"
+                  },
+                  "description": "【命中时】施加与本次增伤等量的烧伤。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "heck_red_blade",
+          "name": "赤炎剑",
+          "cost": 3,
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "operation": {
+                "plscript": "Get @S Effect.Energy | Check Val > 16 | True: | Spend @S Effect.Energy Val - 16 | Log -> Val-Paid | Set Val-Paid = Val-Paid ?? 0 | Round-Down Val-Paid / 2 | Set Status.Val-Base = Val -> @C | Check-End"
+              },
+              "description": "【使用时】消耗能源超过16的部分，每实耗2点则本技能基础值+1。"
+            },
+            {
+              "trigger": "before_dice_use",
+              "operation": {
+                "plscript": "Get @C Status.Val-Base ?? 0 | Operate DieBaseAdd Val"
+              },
+              "description": "以本次技能已获得的加成提升当前骰的基础值。"
+            }
+          ],
+          "dice": [
+            {
+              "type": "evade",
+              "level": 4,
+              "entries": [
+                {
+                  "trigger": "on_clash_win",
+                  "operation": {
+                    "plscript": "Spend:Full @S Effect.Energy 2 | Log -> Val-Paid | Get @C Status.Val-Base ?? 0 | Set Status.Val-Base = Val + 2 -> @C If Val-Paid == 2"
+                  },
+                  "description": "【拼点胜利】消耗2能源以使本技能后续骰子基础值+2。"
+                }
+              ]
+            },
+            {
+              "type": "slash",
+              "level": 4,
+              "entries": [
+                "2物理"
+              ]
+            },
+            {
+              "type": "slash",
+              "level": 2,
+              "base_value": 4,
+              "entries": [
+                "1穿甲",
+                {
+                  "trigger": "on_dice_hit",
+                  "operation": {
+                    "plscript": "Operate Draw 1 | Operate DieValue -> @D | Log Val | Round-Down Val / 4 | Apply Effect.Burn + Val -> @T If Val > 0 | Operate Destroy -> @T-C If @T-C != None"
+                  },
+                  "description": "【命中时】抽1卡，每4最终点数施加1烧伤，摧毁对方技能。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "heck_decisive_thrust",
+          "name": "贯彻之刺",
+          "cost": 3,
+          "out_of_combat": true,
+          "requires_status": {
+            "FullPower": 1
+          },
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "operation": {
+                "plscript": "Get @S Effect.Concentration | Set Status.Val-Limit = Val -> @C"
+              },
+              "description": "【使用时】决战技。本技能首骰的重复上限等于使用时的凝聚层数。"
+            }
+          ],
+          "dice": [
+            {
+              "type": "pierce",
+              "level": 4,
+              "base_value": 4,
+              "entries": [
+                "1穿甲",
+                {
+                  "trigger": "on_dice_hit",
+                  "operation": {
+                    "keyword": "ignite",
+                    "adjustments": {
+                      "damage_multiplier": [
+                        2,
+                        "MUL"
+                      ]
+                    }
+                  },
+                  "description": "【命中时】由本骰触发一次引燃，该次烧伤伤害翻倍。"
+                },
+                {
+                  "trigger": "AFTER DAMAGE",
+                  "subject": "source",
+                  "when": [
+                    {
+                      "left": "$event.damage_amount",
+                      "op": "ge",
+                      "right": 1
+                    }
+                  ],
+                  "operation": {
+                    "plscript": "Get @G Status.Event -> Inst-Event | Get Inst-Event Status.DamageDie -> Inst-Source | Check Inst-Source == @O | True: | Get Inst-Event Status.DamageAmount -> Val-Damage | Spend @S Effect.Energy Val-Damage | Check-End"
+                  },
+                  "description": "本骰每造成1点直伤消耗1能源，包括本骰引燃造成的伤害。"
+                },
+                {
+                  "trigger": "on_dice_use",
+                  "operation": {
+                    "plscript": "Get @D Status.IsRepeat | Get @C Status.Val-Repeats ?? 0 | Set Status.Val-Repeats = Val + 1 -> @C If Bool"
+                  },
+                  "description": "本骰实际作为重复骰使用时，记录本次技能首骰已重复的次数。"
+                },
+                {
+                  "trigger": "after_dice_use",
+                  "operation": {
+                    "plscript": "Get @S Effect.Energy | Get @C Status.Val-Repeats ?? 0 -> Val-Used | Get @C Status.Val-Limit ?? 0 -> Val-Limit | Operate RepeatDie If Val > 0 && Val-Used < Val-Limit"
+                  },
+                  "description": "攻击后若仍持有能源则重复使用，受使用技能时锁定的次数限制。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "heck_gunblade_salvo",
+          "name": "枪刃迸射",
+          "cost": 5,
+          "out_of_combat": true,
+          "requires_status": {
+            "FullPower": 1,
+            "Ammo": 1
+          },
+          "range_level": 2,
+          "dice": [
+            {
+              "type": "pierce",
+              "level": 6,
+              "base_value": 3,
+              "resource_cost": {
+                "status": "Ammo",
+                "amount": 1
+              },
+              "entries": [
+                "1穿甲",
+                "引燃",
+                "引燃"
+              ]
+            },
+            {
+              "type": "pierce",
+              "level": 2,
+              "resource_cost": {
+                "status": "Ammo",
+                "amount": 1
+              },
+              "entries": [
+                "0物理",
+                {
+                  "trigger": "on_dice_hit",
+                  "operation": {
+                    "plscript": "Apply Effect.Burn +1 -> @T"
+                  },
+                  "description": "【命中时】施加1烧伤。"
+                }
+              ]
+            },
+            {
+              "type": "pierce",
+              "level": 2,
+              "resource_cost": {
+                "status": "Ammo",
+                "amount": 1
+              },
+              "entries": [
+                "0物理",
+                {
+                  "trigger": "on_dice_hit",
+                  "operation": {
+                    "plscript": "Apply Effect.Burn +1 -> @T"
+                  },
+                  "description": "【命中时】施加1烧伤。"
+                }
+              ]
+            },
+            {
+              "type": "slash",
+              "level": 3,
+              "multiplier": 2,
+              "entries": [
+                "0穿甲",
+                {
+                  "trigger": "before_dice_use",
+                  "operation": {
+                    "plscript": "Get @S Effect.Concentration | Operate DieFinalAdd Val"
+                  },
+                  "description": "每层凝聚使本骰最终点数+1。"
+                },
+                {
+                  "trigger": "BEFORE DAMAGE",
+                  "subject": "source",
+                  "when": [
+                    {
+                      "left": "$event.damage_part",
+                      "op": "eq",
+                      "right": true
+                    }
+                  ],
+                  "operation": {
+                    "plscript": "Get @G Status.Event -> Inst-Event | Get Inst-Event Status.DamageDie -> Inst-Source | Check Inst-Source == @O | True: | Get @S Effect.Concentration | Operate AddDamageModifier modifiers, damage_add, Val -> @T | Check-End"
+                  },
+                  "description": "本骰伤害部分增加等同于当前凝聚的数值。"
+                },
+                {
+                  "trigger": "on_dice_hit",
+                  "operation": {
+                    "plscript": "Get @S Effect.Concentration | Apply Effect.Burn + Val -> @T If Val > 0 | Spend @S Effect.Energy All"
+                  },
+                  "description": "【命中时】施加等于凝聚层数的烧伤，随后消耗全部能源。"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "plan_b_heris_plscript",
+      "rules_id": "plan_b_heris",
+      "name": "赫里斯 plscript",
+      "title": "B级条目",
+      "rank": "NORMAL",
+      "max_hp": 6,
+      "base_max_duels": 2,
+      "passive_skills": [
+        {
+          "name": "PlanB 组织",
+          "entries": [
+            {
+              "trigger": "on_turn_start",
+              "description": "【回合开始】若自己的三张技能集满，本回合额外获得1交锋和1通用费。",
+              "operation": {
+                "plscript": "Get @S Status.SkillCards -> List-Skills | Get @S-P Status.Hand -> List-Hand | Set Val-Count = 0 | Loop [List-Skills] -> Inst-Skill | Get Inst-Skill Status.OutOfCombat | Operate Contains List-Hand, Inst-Skill | Log -> Bool-Held | Set Val-Count = Val-Count + 1 If Bool == False && Bool-Held | Loop-End | Check Val-Count >= 3 | True: | Operate TurnDuelsAdd 1 -> @S | Operate TurnCostAdd 1 -> @S-P | Check-End"
+              }
+            }
+          ]
+        },
+        {
+          "name": "B级条目",
+          "entries": [
+            {
+              "trigger": "on_turn_start",
+              "description": "初始交锋上限为2。【回合开始】回复1生命。",
+              "operation": {
+                "plscript": "Operate Heal 1"
+              },
+              "target": "self"
+            }
+          ]
+        },
+        {
+          "name": "火焰之锤",
+          "entries": [
+            {
+              "trigger": "on_turn_start",
+              "description": "每回合重新累计火焰之锤的两次触发。",
+              "operation": {
+                "plscript": "Set Status.Val-Hammer = 0 -> @S"
+              }
+            },
+            {
+              "trigger": "before_dice_hit",
+              "when": [
+                {
+                  "left": "$event.die.type",
+                  "op": "eq",
+                  "right": "blunt"
+                }
+              ],
+              "description": "打击命中前记录目标是否已有烧伤。本回合已触发两次后，目标每8烧伤使这次命中的骰子伤害+1，至多+2。",
+              "operation": {
+                "plscript": "Get @T Effect.Burn -> Val-Burn | Set Status.Bool-Burning = Val-Burn > 0 -> @D | Get @S Status.Val-Hammer ?? 0 | Get @D Status.HasDamagePart | Check Val >= 2 && Bool | True: | Round-Down Val-Burn / 8 | Min 2 | Operate AddDamageModifier hit_modifiers, damage_add, Val -> @T | Check-End"
+              }
+            },
+            {
+              "trigger": "on_dice_hit",
+              "when": [
+                {
+                  "left": "$event.die.type",
+                  "op": "eq",
+                  "right": "blunt"
+                }
+              ],
+              "description": "【命中时】打击命中原本带有烧伤的目标时，施加1烧伤，每回合2次。",
+              "operation": {
+                "plscript": "Get @D Status.Bool-Burning ?? False | Get @S Status.Val-Hammer ?? 0 | Check Bool && Val < 2 | True: | Set Status.Val-Hammer = Val + 1 -> @S | Apply Effect.Burn +1 -> @T | Check-End"
+              }
+            }
+          ]
+        },
+        {
+          "name": "爆燃清算",
+          "entries": [
+            {
+              "trigger": "AFTER ACTIVATE_STATUS",
+              "subject": "ally",
+              "when": [
+                {
+                  "left": "$event.status",
+                  "op": "eq",
+                  "right": "Burn"
+                },
+                {
+                  "left": "$event.activation_kind",
+                  "op": "eq",
+                  "right": "ignite"
+                },
+                {
+                  "left": "$event.result",
+                  "op": "eq",
+                  "right": true
+                }
+              ],
+              "description": "其他友方角色的攻击触发引燃时，对同一目标发起一次「重锤！」追击。调用技能副本，减免1费，【使用时】照常结算。每位队友每回合至多触发一次。",
+              "operation": {
+                "op": "program",
+                "code": [
+                  "$event.activation_owner",
+                  "CHARACTER_OF",
+                  "ally",
+                  "STORE",
+                  "$event.activation_origin",
+                  "die",
+                  "EQ",
+                  "$event.activation_origin",
+                  "card",
+                  "EQ",
+                  "OR",
+                  {
+                    "local": "ally"
+                  },
+                  "$self",
+                  "EQ",
+                  "NOT",
+                  "AND",
+                  "$game.resolving_duel",
+                  null,
+                  "IS",
+                  "NOT",
+                  "AND",
+                  "$event.target.is_alive",
+                  "AND",
+                  "$self.rule_state",
+                  {
+                    "local": "ally"
+                  },
+                  0,
+                  "LOOKUP",
+                  "$game.turn_number",
+                  "EQ",
+                  "NOT",
+                  "AND",
+                  [
+                    "$self",
+                    {
+                      "local": "ally"
+                    },
+                    "$game.turn_number",
+                    "SET_CHARACTER_STATE",
+                    "$self",
+                    "$self.skills",
+                    [
+                      "$event.item.id",
+                      "heris_heavy_hammer",
+                      "EQ"
+                    ],
+                    "FILTER",
+                    "FIRST",
+                    {
+                      "field": "printed_data",
+                      "default": null
+                    },
+                    "SKILL_COPY",
+                    1,
+                    "SKILL_USE",
+                    "$event.target",
+                    "immediate_attack",
+                    "INSERT_AT",
+                    "INSERT_SKILL"
+                  ],
+                  "WHEN"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "能源聚集",
+          "entries": [
+            {
+              "trigger": "on_status_changed",
+              "subject": "target",
+              "when": [
+                {
+                  "left": "$event.status",
+                  "op": "eq",
+                  "right": "Energy"
+                }
+              ],
+              "description": "每累计实际消耗8能源，获得1凝聚。余数跨回合保留。",
+              "operation": {
+                "plscript": "Get @G Status.Event -> Inst-Event | Get Inst-Event Status.ActualDelta -> Val-Delta | Check Val-Delta < 0 | True: | Get @S Status.Val-EnergyCarry ?? 0 | Val - Val-Delta -> Val-Total | Round-Down Val-Total / 8 -> Val-Earned | Set Status.Val-EnergyCarry = Val-Total - Val-Earned * 8 -> @S | Apply Effect.Concentration + Val-Earned -> @S If Val-Earned > 0 | Check-End"
+              }
+            }
+          ]
+        }
+      ],
+      "skills": [
+        {
+          "id": "heris_heavy_hammer",
+          "name": "重锤！",
+          "cost": 1,
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "description": "【使用时】消耗2能源。",
+              "operation": {
+                "plscript": "Spend @S Effect.Energy 2"
+              }
+            }
+          ],
+          "dice": [
+            {
+              "type": "blunt",
+              "level": 3,
+              "entries": [
+                "1物理",
+                {
+                  "trigger": "on_dice_hit",
+                  "description": "【命中时】施加1烧伤，凝聚至少3层时引燃。",
+                  "operation": {
+                    "op": "program",
+                    "code": [
+                      "$event.target",
+                      "Burn",
+                      1,
+                      "STATUS",
+                      "$self",
+                      "Concentration",
+                      "STATUS_COUNT",
+                      3,
+                      "GE",
+                      [
+                        {
+                          "keyword": "ignite"
+                        }
+                      ],
+                      "WHEN"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "heris_flame_conversion",
+          "name": "烈火化能",
+          "cost": 2,
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "description": "【使用时】若自身能源不高于4层，则获得2能源。",
+              "operation": {
+                "plscript": "Get @S Effect.Energy | Apply Effect.Energy +2 -> @S If Val <= 4"
+              }
+            },
+            {
+              "trigger": "on_skill_use",
+              "description": "【使用时】目标每有4烧伤，自身获得1能源，至多4层。",
+              "operation": {
+                "plscript": "Set Inst-Enemy = @T | Check Inst-Enemy == None | True: | Operate SelectSkillTarget -> @C | Log -> Inst-Enemy | Check-End | Check Inst-Enemy != None | True: | Get Inst-Enemy Effect.Burn | Round-Down Val / 4 | Min 4 | Apply Effect.Energy + Val -> @S If Val > 0 | Check-End"
+              }
+            }
+          ],
+          "dice": [
+            {
+              "type": "blunt",
+              "level": 1,
+              "entries": [
+                {
+                  "trigger": "on_dice_hit",
+                  "description": "【命中时】获得1能源，施加1烧伤。",
+                  "operation": {
+                    "plscript": "Apply Effect.Energy +1 -> @S | Apply Effect.Burn +1 -> @T"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "blunt",
+              "level": 2,
+              "entries": [
+                {
+                  "trigger": "on_dice_hit",
+                  "when": [
+                    {
+                      "left": {
+                        "field": "$event.target.statuses",
+                        "key": "Burn",
+                        "default": 0
+                      },
+                      "op": "ge",
+                      "right": 8
+                    }
+                  ],
+                  "description": "【命中时】若目标烧伤至少8层，获得2能源并抽1张牌。",
+                  "operation": {
+                    "plscript": "Apply Effect.Energy +2 -> @S | Operate Draw 1"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "heris_crush",
+          "name": "击溃！",
+          "cost": 3,
+          "ignore_range_amount": {
+            "value": {
+              "if": {
+                "left": {
+                  "if": "$event.card.use_effects_resolved",
+                  "then": {
+                    "field": "$event.card.use_state",
+                    "key": "使用时凝聚",
+                    "default": 0
+                  },
+                  "else": {
+                    "field": "$self.statuses",
+                    "key": "Concentration",
+                    "default": 0
+                  }
+                },
+                "op": "ge",
+                "right": 2
+              },
+              "then": 2,
+              "else": 0
+            },
+            "description": "使用前按当前凝聚判断射程。使用时凝聚至少2层，本技能无视2级远程。"
+          },
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "description": "【使用时】消耗全部能源。每消耗4层，本技能骰级+1。每消耗2层，首骰命中时额外施加1烧伤。",
+              "operation": {
+                "op": "program",
+                "code": [
+                  "$self",
+                  "Energy",
+                  "all",
+                  {
+                    "call": "SPEND_STATUS",
+                    "result": "result",
+                    "default": 0
+                  },
+                  "paid",
+                  "STORE",
+                  "$event.card",
+                  {
+                    "local": "paid"
+                  },
+                  4,
+                  "FLOOR_DIV",
+                  "SKILL_LEVEL_ADD",
+                  "$event.card",
+                  "首骰额外烧伤",
+                  {
+                    "local": "paid"
+                  },
+                  2,
+                  "FLOOR_DIV",
+                  "SET_SKILL_STATE"
+                ]
+              }
+            },
+            {
+              "trigger": "on_skill_use",
+              "description": "【使用时】凝聚至少1层则本技能骰子基础值+2，至少2层无视2级远程，至少3层令首骰驻留。首骰拼输仍可命中，跳过伤害部分。",
+              "operation": {
+                "op": "program",
+                "code": [
+                  "$event.card",
+                  "使用时凝聚",
+                  "$self",
+                  "Concentration",
+                  "STATUS_COUNT",
+                  "SET_SKILL_STATE"
+                ]
+              }
+            },
+            {
+              "trigger": "before_dice_use",
+              "description": "若使用时凝聚至少1层，本骰基础值+2。",
+              "operation": {
+                "op": "program",
+                "code": [
+                  "$event.card.use_state",
+                  "使用时凝聚",
+                  0,
+                  "LOOKUP",
+                  1,
+                  "GE",
+                  [
+                    "$event.die",
+                    2,
+                    "DIE_BASE_ADD"
+                  ],
+                  "WHEN"
+                ]
+              }
+            }
+          ],
+          "dice": [
+            {
+              "type": "blunt",
+              "level": 3,
+              "entries": [
+                "2物理",
+                {
+                  "trigger": "on_clash_lose",
+                  "description": "【拼点失败】驻留时拼输仍可命中，跳过伤害部分。",
+                  "operation": {
+                    "op": "program",
+                    "code": [
+                      "$event.card.use_state",
+                      "使用时凝聚",
+                      0,
+                      "LOOKUP",
+                      3,
+                      "GE",
+                      [
+                        "$event.die",
+                        "effects_only",
+                        null,
+                        "QUEUE_HIT"
+                      ],
+                      "WHEN"
+                    ]
+                  }
+                },
+                {
+                  "trigger": "on_dice_hit",
+                  "description": "【命中时】施加2烧伤及使用时取得的额外烧伤，然后引燃。",
+                  "operation": {
+                    "op": "program",
+                    "code": [
+                      "$event.target",
+                      "Burn",
+                      2,
+                      "$event.card.use_state",
+                      "首骰额外烧伤",
+                      0,
+                      "LOOKUP",
+                      "ADD",
+                      "STATUS",
+                      {
+                        "keyword": "ignite"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "trigger": "AFTER STATUS",
+                  "subject": "source",
+                  "when": [
+                    {
+                      "left": "$event.status",
+                      "op": "eq",
+                      "right": "Burn"
+                    },
+                    {
+                      "left": "$event.activation_kind",
+                      "op": "eq",
+                      "right": "ignite"
+                    },
+                    {
+                      "left": "$event.issuer",
+                      "op": "eq",
+                      "right": "$event.activation_entry"
+                    }
+                  ],
+                  "description": "本骰引燃每实际移除1烧伤，自身获得1能源。",
+                  "operation": {
+                    "plscript": "Get @G Status.Event -> Inst-Event | Get Inst-Event Status.ActualDelta -> Val-Delta | Get Inst-Event Status.ActivationOwner -> Inst-Source | Apply Effect.Energy + 0 - Val-Delta -> @S If Inst-Source == @O && Val-Delta < 0"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "blunt",
+              "level": 4,
+              "entries": [
+                "1物理",
+                {
+                  "trigger": "on_dice_hit",
+                  "description": "【命中时】触发引燃。",
+                  "operation": {
+                    "keyword": "ignite"
+                  }
+                },
+                {
+                  "trigger": "AFTER STATUS",
+                  "subject": "source",
+                  "when": [
+                    {
+                      "left": "$event.status",
+                      "op": "eq",
+                      "right": "Burn"
+                    },
+                    {
+                      "left": "$event.activation_kind",
+                      "op": "eq",
+                      "right": "ignite"
+                    },
+                    {
+                      "left": "$event.issuer",
+                      "op": "eq",
+                      "right": "$event.activation_entry"
+                    }
+                  ],
+                  "description": "本骰引燃每实际移除2烧伤，全体友方各获得1能源。",
+                  "operation": {
+                    "plscript": "Get @G Status.Event -> Inst-Event | Get Inst-Event Status.ActualDelta -> Val-Delta | Get Inst-Event Status.ActivationOwner -> Inst-Source | Round-Down 0 - Val-Delta / 2 | Apply Effect.Energy + Val -> @S-A If Inst-Source == @O && Val > 0"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "blunt",
+              "level": 1,
+              "multiplier": 2,
+              "entries": [
+                {
+                  "trigger": "on_dice_hit",
+                  "description": "【命中时】触发引燃。",
+                  "operation": {
+                    "keyword": "ignite"
+                  }
+                },
+                {
+                  "trigger": "AFTER STATUS",
+                  "subject": "source",
+                  "when": [
+                    {
+                      "left": "$event.status",
+                      "op": "eq",
+                      "right": "Burn"
+                    },
+                    {
+                      "left": "$event.activation_kind",
+                      "op": "eq",
+                      "right": "ignite"
+                    },
+                    {
+                      "left": "$event.issuer",
+                      "op": "eq",
+                      "right": "$event.activation_entry"
+                    }
+                  ],
+                  "description": "本骰引燃每实际移除3烧伤，下回合施加1虚弱和1束缚。",
+                  "operation": {
+                    "op": "program",
+                    "code": [
+                      "$event.activation_owner",
+                      "$owner",
+                      "EQ",
+                      "$event.actual_delta",
+                      0,
+                      "LT",
+                      "AND",
+                      [
+                        0,
+                        "$event.actual_delta",
+                        "SUB",
+                        3,
+                        "FLOOR_DIV",
+                        "stacks",
+                        "STORE",
+                        {
+                          "local": "stacks"
+                        },
+                        0,
+                        "GT",
+                        [
+                          {
+                            "schedule": {
+                              "event": "on_turn_prepared",
+                              "source": "$self",
+                              "target": "$event.target",
+                              "after_turns": 1,
+                              "through_turns": 1,
+                              "uses": 1,
+                              "require_source_alive": false,
+                              "require_target_alive": true,
+                              "capture": {
+                                "stacks": "$local.stacks"
+                              },
+                              "then": [
+                                "$event.scheduled.target",
+                                "Weakness",
+                                "$event.scheduled.capture.stacks",
+                                "STATUS",
+                                "$event.scheduled.target",
+                                "Bind",
+                                "$event.scheduled.capture.stacks",
+                                "STATUS"
+                              ]
+                            }
+                          }
+                        ],
+                        "WHEN"
+                      ],
+                      "WHEN"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "plan_b_li_ling_plscript",
+      "rules_id": "plan_b_li_ling",
+      "name": "李凌 plscript",
+      "title": "B级条目",
+      "rank": "NORMAL",
+      "max_hp": 6,
+      "base_max_duels": 2,
+      "passive_skills": [
+        {
+          "name": "PlanB 组织",
+          "entries": [
+            {
+              "trigger": "on_turn_start",
+              "operation": {
+                "plscript": "Get @S Status.SkillCards -> List-Skills | Get @S-P Status.Hand -> List-Hand | Set Val-Count = 0 | Loop [List-Skills] -> Inst-Skill | Get Inst-Skill Status.OutOfCombat | Operate Contains List-Hand, Inst-Skill | Log -> Bool-Held | Set Val-Count = Val-Count + 1 If Bool == False && Bool-Held | Loop-End | Check Val-Count >= 3 | True: | Operate TurnDuelsAdd 1 -> @S | Operate TurnCostAdd 1 -> @S-P | Check-End"
+              },
+              "description": "【回合开始】若自己的三张技能都在手中，本回合自身交锋数+1，己方获得1通用费。"
+            }
+          ]
+        },
+        {
+          "name": "B级条目",
+          "entries": [
+            {
+              "trigger": "on_turn_start",
+              "operation": {
+                "plscript": "Operate Heal 1"
+              },
+              "target": "self",
+              "description": "初始交锋上限为2。【回合开始】回复1生命值。"
+            }
+          ]
+        },
+        {
+          "name": "超·炎·刺剑",
+          "entries": [
+            {
+              "trigger": "before_speed_roll",
+              "operation": {
+                "plscript": "Get @G Status.Event -> Inst-Event | Get Inst-Event Status.ValueRef -> Inst-Bounds | Get Inst-Event Status.PrintedMin -> Val-Min | Get @S Effect.Energy | Round-Down Val / 4 | Min 2 | Operate DieLevelAdd Val -> @D | Get @S Effect.Concentration | Operate ValueFloor Val-Min + Val -> Inst-Bounds"
+              },
+              "description": "每持有4能源，速度骰提升1级（至多2级）。每持有1凝聚，速度骰最小值+1。"
+            },
+            {
+              "trigger": "BEFORE RESOLVE_DIE_LEVEL",
+              "operation": {
+                "op": "program",
+                "code": [
+                  "$event.target",
+                  "DUP",
+                  "NOT",
+                  [
+                    "POP",
+                    "$event.card",
+                    "SELECT_SKILL_TARGET"
+                  ],
+                  "WHEN",
+                  "skill_recipient",
+                  "STORE",
+                  "$local.skill_recipient",
+                  [
+                    "$self.speed",
+                    "$local.skill_recipient.speed",
+                    "SUB",
+                    2,
+                    "FLOOR_DIV",
+                    0,
+                    3,
+                    "CLAMP",
+                    "ADD"
+                  ],
+                  "WHEN"
+                ]
+              },
+              "description": "个人速度每领先目标2点，骰子等级+1（至多+3）。"
+            },
+            {
+              "trigger": "BEFORE STATUS",
+              "subject": "source",
+              "when": [
+                {
+                  "left": "$event.status",
+                  "op": "eq",
+                  "right": "Burn"
+                },
+                {
+                  "left": "$pending.amount",
+                  "op": "ge",
+                  "right": 1
+                }
+              ],
+              "operation": {
+                "op": "program",
+                "code": [
+                  "$event.target",
+                  "DUP",
+                  "NOT",
+                  [
+                    "POP",
+                    "$event.card",
+                    "SELECT_SKILL_TARGET"
+                  ],
+                  "WHEN",
+                  "skill_recipient",
+                  "STORE",
+                  "$local.skill_recipient",
+                  [
+                    "$self.speed",
+                    "$local.skill_recipient.speed",
+                    "SUB",
+                    2,
+                    "FLOOR_DIV",
+                    0,
+                    3,
+                    "CLAMP",
+                    "ADD"
+                  ],
+                  "WHEN"
+                ]
+              },
+              "description": "个人速度每领先目标2点，本次施加的烧伤+1（至多+3）。"
+            },
+            {
+              "trigger": "on_dice_hit",
+              "when": [
+                {
+                  "left": "$event.one_sided",
+                  "op": "eq",
+                  "right": true
+                }
+              ],
+              "operation": {
+                "plscript": "Apply Effect.Haste +1 -> @S After Turn +1"
+              },
+              "description": "【命中时】自身骰子单方面攻击命中时，下回合获得1迅捷。"
+            },
+            {
+              "trigger": "AFTER ACTIVATE_STATUS",
+              "subject": "source",
+              "when": [
+                {
+                  "left": "$event.status",
+                  "op": "eq",
+                  "right": "Burn"
+                },
+                {
+                  "left": "$event.activation_kind",
+                  "op": "eq",
+                  "right": "ignite"
+                },
+                {
+                  "left": "$event.result",
+                  "op": "eq",
+                  "right": true
+                }
+              ],
+              "operation": {
+                "plscript": "Apply Effect.Bind +1 -> @T After Turn +1"
+              },
+              "description": "每次自身触发引燃，下回合对引燃目标施加1束缚。"
+            }
+          ]
+        },
+        {
+          "name": "洞穿",
+          "entries": [
+            {
+              "trigger": "AFTER ACTIVATE_STATUS",
+              "subject": "source",
+              "when": [
+                {
+                  "left": "$event.status",
+                  "op": "eq",
+                  "right": "Burn"
+                },
+                {
+                  "left": "$event.activation_kind",
+                  "op": "eq",
+                  "right": "ignite"
+                },
+                {
+                  "left": "$event.activation_die_type",
+                  "op": "eq",
+                  "right": "pierce"
+                },
+                {
+                  "left": "$event.result",
+                  "op": "eq",
+                  "right": true
+                }
+              ],
+              "operation": {
+                "op": "program",
+                "code": [
+                  "$self",
+                  "Concentration",
+                  "STATUS_COUNT",
+                  [
+                    "$event.target.is_alive",
+                    "$event.target",
+                    "Burn",
+                    "STATUS_COUNT",
+                    0,
+                    "GT",
+                    "AND",
+                    [
+                      1,
+                      20,
+                      "RANDOM_INT",
+                      "$event.target",
+                      "Burn",
+                      "STATUS_COUNT",
+                      "LE"
+                    ],
+                    [
+                      false
+                    ],
+                    "IF_ELSE"
+                  ],
+                  [
+                    {
+                      "keyword": "ignite",
+                      "credit": "activation_die",
+                      "adjustments": {
+                        "final_damage": [
+                          2,
+                          "CEIL_DIV"
+                        ]
+                      }
+                    }
+                  ],
+                  "REPEAT_WHILE"
+                ]
+              },
+              "description": "自身突刺骰引燃后，掷1～20，若不高于目标剩余烧伤，再引燃一次。重复引燃最终伤害减半并向上取整。每次原始引燃至多追加等于凝聚层数的次数。"
+            }
+          ]
+        },
+        {
+          "name": "能源聚集",
+          "entries": [
+            {
+              "trigger": "on_status_changed",
+              "subject": "target",
+              "when": [
+                {
+                  "left": "$event.status",
+                  "op": "eq",
+                  "right": "Energy"
+                }
+              ],
+              "operation": {
+                "plscript": "Get @G Status.Event -> Inst-Event | Get Inst-Event Status.ActualDelta -> Val-Delta | Check Val-Delta < 0 | True: | Get @S Status.Val-EnergyCarry ?? 0 | Val - Val-Delta -> Val-Total | Round-Down Val-Total / 8 -> Val-Earned | Set Status.Val-EnergyCarry = Val-Total - Val-Earned * 8 -> @S | Apply Effect.Concentration + Val-Earned -> @S If Val-Earned > 0 | Check-End"
+              },
+              "description": "每累计实际消耗8能源，获得1凝聚，余数跨回合保留。"
+            }
+          ]
+        }
+      ],
+      "skills": [
+        {
+          "id": "li_ling_cycle",
+          "name": "能源循环",
+          "cost": 1,
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "operation": {
+                "plscript": "Apply Effect.Energy +4 -> @S"
+              },
+              "description": "【使用时】获得4能源。"
+            },
+            {
+              "trigger": "before_dice_use",
+              "operation": {
+                "plscript": "Get @S Effect.Concentration | Operate DieFinalAdd Val"
+              },
+              "description": "每持有1凝聚，本技能最终点数+1。"
+            }
+          ],
+          "dice": [
+            {
+              "type": "evade",
+              "level": 2,
+              "entries": [
+                {
+                  "trigger": "on_clash_win",
+                  "operation": {
+                    "plscript": "Apply Effect.Haste +1 -> @S After Turn +1"
+                  },
+                  "description": "【拼点胜利】下回合获得1迅捷。"
+                }
+              ]
+            },
+            {
+              "type": "pierce",
+              "level": 1,
+              "entries": [
+                "1穿甲",
+                {
+                  "trigger": "on_dice_hit",
+                  "operation": {
+                    "plscript": "Get @S Effect.Concentration | Apply Effect.Energy + 2 + Val -> @S"
+                  },
+                  "description": "【命中时】获得2能源，自己每有1凝聚额外获得1能源。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "li_ling_chain",
+          "name": "连环穿刺",
+          "cost": 2,
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "operation": {
+                "op": "program",
+                "code": [
+                  "$player",
+                  "OPPONENT",
+                  {
+                    "field": "side"
+                  },
+                  "Burn",
+                  "PAIR",
+                  "$game.resolving_duel.status_lost",
+                  "SWAP",
+                  0,
+                  "LOOKUP",
+                  4,
+                  "FLOOR_DIV",
+                  "bands",
+                  "STORE",
+                  "$owner",
+                  {
+                    "local": "bands"
+                  },
+                  "$owner.use_state",
+                  "烧伤档位",
+                  0,
+                  "LOOKUP",
+                  "SUB",
+                  2,
+                  "MUL",
+                  "SKILL_FINAL_ADD",
+                  "$owner",
+                  "烧伤档位",
+                  {
+                    "local": "bands"
+                  },
+                  "SET_SKILL_STATE"
+                ]
+              },
+              "description": "【使用时】本交锋内对方每失去4烧伤，本技能最终点数+2，计入本技能使用前的消耗。"
+            },
+            {
+              "trigger": "on_status_changed",
+              "subject": "enemy",
+              "when": [
+                {
+                  "left": "$event.status",
+                  "op": "eq",
+                  "right": "Burn"
+                }
+              ],
+              "operation": {
+                "op": "program",
+                "code": [
+                  "$event.actual_delta",
+                  0,
+                  "LT",
+                  [
+                    "$player",
+                    "OPPONENT",
+                    {
+                      "field": "side"
+                    },
+                    "Burn",
+                    "PAIR",
+                    "$game.resolving_duel.status_lost",
+                    "SWAP",
+                    0,
+                    "LOOKUP",
+                    4,
+                    "FLOOR_DIV",
+                    "bands",
+                    "STORE",
+                    "$owner",
+                    {
+                      "local": "bands"
+                    },
+                    "$owner.use_state",
+                    "烧伤档位",
+                    0,
+                    "LOOKUP",
+                    "SUB",
+                    2,
+                    "MUL",
+                    "SKILL_FINAL_ADD",
+                    "$owner",
+                    "烧伤档位",
+                    {
+                      "local": "bands"
+                    },
+                    "SET_SKILL_STATE"
+                  ],
+                  "WHEN"
+                ]
+              },
+              "description": "交锋中的烧伤继续减少时，立即更新本技能最终点数。"
+            },
+            {
+              "trigger": "AFTER ACTIVATE_STATUS",
+              "subject": "source",
+              "when": [
+                {
+                  "left": "$event.status",
+                  "op": "eq",
+                  "right": "Burn"
+                },
+                {
+                  "left": "$event.activation_kind",
+                  "op": "eq",
+                  "right": "ignite"
+                },
+                {
+                  "left": "$event.result",
+                  "op": "eq",
+                  "right": true
+                }
+              ],
+              "operation": {
+                "plscript": "Get @O Status.Val-Ignites ?? 0 | Set Status.Val-Ignites = Val + 1 -> @O"
+              },
+              "description": "记录本技能持续期间自身触发的每次引燃。"
+            },
+            {
+              "trigger": "after_skill_use",
+              "operation": {
+                "plscript": "Get @O Status.Val-Ignites ?? 0 | Apply Effect.Energy + Val -> @S If Val > 0"
+              },
+              "description": "【使用后】每触发一次引燃，获得1能源。"
+            }
+          ],
+          "dice": [
+            {
+              "type": "pierce",
+              "level": 3,
+              "resource_cost": {
+                "status": "Energy",
+                "amount": 4
+              },
+              "entries": [
+                "引燃"
+              ]
+            },
+            {
+              "type": "pierce",
+              "level": 2,
+              "entries": [
+                {
+                  "trigger": "on_dice_hit",
+                  "operation": {
+                    "plscript": "Apply Effect.Burn +3 -> @T"
+                  },
+                  "description": "【命中时】施加3烧伤。"
+                }
+              ]
+            },
+            {
+              "type": "pierce",
+              "level": 2,
+              "resource_cost": {
+                "status": "Energy",
+                "amount": 2
+              },
+              "entries": [
+                "引燃"
+              ]
+            },
+            {
+              "type": "pierce",
+              "level": 1,
+              "entries": [
+                {
+                  "trigger": "on_dice_hit",
+                  "operation": {
+                    "plscript": "Apply Effect.Burn +3 -> @T"
+                  },
+                  "description": "【命中时】施加3烧伤。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "li_ling_sky",
+          "name": "机动·贯彻长空",
+          "cost": 3,
+          "pre_reveal_requires_status": {
+            "Concentration": 3
+          },
+          "range_level_amount": {
+            "value": {
+              "if": {
+                "if": "$event.card.range_target",
+                "then": {
+                  "left": {
+                    "left": "$self.speed",
+                    "op": "sub",
+                    "right": "$event.card.range_target.speed"
+                  },
+                  "op": "ge",
+                  "right": 4
+                },
+                "else": false
+              },
+              "then": 1,
+              "else": 0
+            },
+            "description": "个人速度领先目标至少4时，获得1级远程。"
+          },
+          "ignore_range_amount": {
+            "value": {
+              "if": {
+                "if": "$event.card.range_target",
+                "then": {
+                  "left": {
+                    "left": "$self.speed",
+                    "op": "sub",
+                    "right": "$event.card.range_target.speed"
+                  },
+                  "op": "ge",
+                  "right": 4
+                },
+                "else": false
+              },
+              "then": 3,
+              "else": 0
+            },
+            "description": "个人速度领先目标至少4时，无视3级远程。"
+          },
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "operation": {
+                "plscript": "Spend:Full @S Effect.Energy 8 | Log -> Val-Paid | Set Status.Bool-Boost = True -> @O If Val-Paid == 8"
+              },
+              "description": "【使用时】消耗8能源以使本技能所有骰子基础值+2。"
+            },
+            {
+              "trigger": "before_dice_use",
+              "operation": {
+                "plscript": "Get @O Status.Bool-Boost ?? False | Operate DieBaseAdd 2 If Bool"
+              },
+              "description": "付足能源后每颗骰子基础值+2。"
+            }
+          ],
+          "dice": [
+            {
+              "type": "pierce",
+              "level": 3,
+              "entries": [
+                "3穿甲",
+                {
+                  "trigger": "on_dice_hit",
+                  "operation": {
+                    "plscript": "Apply Effect.Haste +2 -> @S After Turn +1"
+                  },
+                  "description": "【命中时】下回合获得2迅捷。"
+                }
+              ]
+            },
+            {
+              "type": "pierce",
+              "level": 3,
+              "multiplier": 2,
+              "entries": [
+                "引燃"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "plan_b_annolin_plscript",
+      "rules_id": "plan_b_annolin",
+      "name": "安诺琳 plscript",
+      "title": "飘流翠风",
+      "rank": "ELITE",
+      "max_hp": 9,
+      "base_max_duels": 3,
+      "passive_skills": [
+        {
+          "name": "A级条目",
+          "entries": [
+            {
+              "trigger": "on_turn_start",
+              "operation": {
+                "plscript": "Operate Draw 1 | Operate Heal 2"
+              },
+              "description": "初始交锋上限为3。【回合开始】额外抽1张手牌并回复2生命值。"
+            }
+          ]
+        },
+        {
+          "name": "PlanB 组织",
+          "entries": [
+            {
+              "trigger": "on_turn_start",
+              "operation": {
+                "plscript": "Get @S Status.SkillCards -> List-Skills | Get @S-P Status.Hand -> List-Hand | Set Val-Count = 0 | Loop [List-Skills] -> Inst-Skill | Get Inst-Skill Status.OutOfCombat | Operate Contains List-Hand, Inst-Skill | Log -> Bool-Held | Set Val-Count = Val-Count + 1 If Bool == False && Bool-Held | Loop-End | Check Val-Count >= 5 | True: | Operate TurnDuelsAdd 1 -> @S | Operate TurnCostAdd 1 -> @S-P | Check-End"
+              },
+              "description": "【回合开始】在A级条目的额外抽牌后，若自己的5张技能均在手中，本回合自身交锋数+1，己方获得1通用费。"
+            }
+          ]
+        },
+        {
+          "name": "飘流翠风",
+          "entries": [
+            {
+              "trigger": "BEFORE RESOLVE_DIE_LEVEL",
+              "when": [
+                {
+                  "left": {
+                    "field": "$self.statuses",
+                    "key": "Vortex",
+                    "default": 0
+                  },
+                  "op": "ge",
+                  "right": 1
+                }
+              ],
+              "operation": {
+                "plscript": "Get @G Status.Event -> Inst-Event | Get Inst-Event Status.ValueRef -> Inst-Bounds | Get @D Status.PrintedLevel | Operate ValueFloor Val -> Inst-Bounds | Operate ValueCeiling Val -> Inst-Bounds"
+              },
+              "protection": true,
+              "description": "自身带有涡流时，无视骰子等级增减效果。"
+            },
+            {
+              "trigger": "on_turn_start",
+              "operation": {
+                "plscript": "Get @G Status.TurnNumber | Apply Effect.Vortex +4 -> @S If Val == 1"
+              },
+              "description": "首个回合开始时获得4层涡流。"
+            }
+          ]
+        },
+        {
+          "name": "翠流漂泊",
+          "entries": [
+            {
+              "trigger": "on_clash_lose",
+              "when": [
+                {
+                  "left": "$event.die.type",
+                  "op": "eq",
+                  "right": "evade"
+                }
+              ],
+              "turn_limit": {
+                "key": "drifting_evade",
+                "count": 2
+              },
+              "operation": {
+                "plscript": "Operate Heal 1 | Apply Effect.Vortex +1 -> @S"
+              },
+              "description": "【拼点失败】自身闪避骰拼点失败、打平或跳过拼点时，回复1生命值并获得1层涡流，每回合合计至多2次。"
+            },
+            {
+              "trigger": "on_clash_draw",
+              "when": [
+                {
+                  "left": "$event.die.type",
+                  "op": "eq",
+                  "right": "evade"
+                }
+              ],
+              "turn_limit": {
+                "key": "drifting_evade",
+                "count": 2
+              },
+              "operation": {
+                "plscript": "Operate Heal 1 | Apply Effect.Vortex +1 -> @S"
+              },
+              "description": "自身闪避骰拼点打平时同样触发翠流漂泊。"
+            },
+            {
+              "trigger": "on_clash_skip",
+              "when": [
+                {
+                  "left": "$event.die.type",
+                  "op": "eq",
+                  "right": "evade"
+                }
+              ],
+              "turn_limit": {
+                "key": "drifting_evade",
+                "count": 2
+              },
+              "operation": {
+                "plscript": "Operate Heal 1 | Apply Effect.Vortex +1 -> @S"
+              },
+              "description": "自身闪避骰跳过拼点时同样触发翠流漂泊。"
+            }
+          ]
+        }
+      ],
+      "skills": [
+        {
+          "id": "annolin_drifting_sword",
+          "name": "漂泊剑法",
+          "cost": 1,
+          "entries": [
+            {
+              "trigger": "after_skill_use",
+              "operation": {
+                "plscript": "Get @C Status.Bool-Return ?? False | Operate MoveCard hand -> @C If Bool"
+              },
+              "description": "【使用后】若首骰命中，本技能使用结束后回到手中。"
+            }
+          ],
+          "dice": [
+            {
+              "type": "slash",
+              "level": 2,
+              "entries": [
+                "1物理",
+                {
+                  "trigger": "AFTER RESOLVE_HIT",
+                  "when": [
+                    {
+                      "left": "$event.result",
+                      "op": "eq",
+                      "right": true
+                    }
+                  ],
+                  "operation": {
+                    "plscript": "Set Status.Bool-Return = True -> @C"
+                  },
+                  "description": "【命中时】使本技能在使用结束后回手。"
+                }
+              ]
+            },
+            {
+              "type": "slash",
+              "level": 3,
+              "entries": [
+                {
+                  "trigger": "on_dice_hit",
+                  "operation": {
+                    "plscript": "Apply Effect.Vortex +1 -> @S"
+                  },
+                  "description": "【命中时】获得1层涡流。"
+                }
+              ]
+            },
+            {
+              "type": "evade",
+              "level": 2,
+              "entries": [
+                {
+                  "trigger": "on_clash_win",
+                  "operation": {
+                    "plscript": "Operate Heal 1"
+                  },
+                  "description": "【拼点胜利】回复1生命值。"
+                }
+              ]
+            },
+            {
+              "type": "slash",
+              "level": 2,
+              "entries": [
+                {
+                  "trigger": "before_dice_pair",
+                  "operation": {
+                    "plscript": "Get @G Status.ActiveDuelspace | Operate SlotAtOffset 1 -> Inst | Log -> Inst-Next | Set Inst-Target = None | Check Inst-Next != None | True: | Get @S-P Status.Opponent | Get Inst Status.Side | Operate RemainingCards Val -> Inst-Next | Log -> List-Cards | Loop [List-Cards] -> Inst-Card | Check Inst-Target == None | True: | Get Inst-Card Status.Character -> Inst-Actor | Get Inst-Actor Status.IsAlive -> Bool-Alive | Get Inst-Card Status.Destroyed | Get Inst-Card Status.State | Set Inst-Target = Inst-Actor If Bool-Alive && Bool == False && Inst != \"NEGATED\" | Check-End | Loop-End | Check-End | Operate RouteDieAttack Inst-Target -> @D"
+                  },
+                  "description": "对下一交锋目标进行单方面攻击。下一交锋没有目标时跳过此骰。"
+                },
+                "1物理",
+                {
+                  "trigger": "on_dice_hit",
+                  "operation": {
+                    "plscript": "Apply Effect.DieLevelDown +1 -> @T"
+                  },
+                  "description": "【命中时】施加1层骰子等级降低。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "annolin_vortex_sword",
+          "name": "剑携涡流",
+          "cost": 2,
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "operation": {
+                "plscript": "Set Inst-Enemy = @T | Check Inst-Enemy == None | True: | Operate SelectSkillTarget -> @C | Log -> Inst-Enemy | Check-End | Check Inst-Enemy != None | True: | Get Inst-Enemy Effect.Vortex | Set Status.Inst-Marked = Inst-Enemy -> @C If Val >= 1 | Check-End"
+              },
+              "description": "【使用时】若目标带有涡流，本技能骰子伤害+1，并在技能使用后消耗该目标1层涡流。"
+            },
+            {
+              "trigger": "before_dice_hit",
+              "operation": {
+                "plscript": "Get @C Status.Inst-Marked | Operate AddDamageModifier hit_modifiers, damage_add, 1 -> @T If Inst != None"
+              },
+              "description": "使用时目标带有涡流，则本技能骰子伤害+1。"
+            },
+            {
+              "trigger": "after_skill_use",
+              "operation": {
+                "plscript": "Get @C Status.Inst-Marked | Spend Inst Effect.Vortex 1 If Inst != None"
+              },
+              "description": "【使用后】结算已标记目标的涡流消耗。"
+            }
+          ],
+          "dice": [
+            {
+              "type": "slash",
+              "level": 4,
+              "entries": [
+                "1物理",
+                {
+                  "trigger": "on_dice_hit",
+                  "operation": {
+                    "plscript": "Operate LoseHP 1"
+                  },
+                  "description": "【命中时】自身失去1生命值。"
+                }
+              ]
+            },
+            {
+              "type": "block",
+              "level": 3,
+              "entries": [
+                {
+                  "trigger": "on_clash_win",
+                  "operation": {
+                    "plscript": "Apply Effect.Vortex +1 -> @S | Operate Shield normal, 1"
+                  },
+                  "description": "【拼点胜利】获得1层涡流与1点护盾。"
+                }
+              ]
+            },
+            {
+              "type": "pierce",
+              "level": 4,
+              "entries": [
+                "1物理",
+                {
+                  "trigger": "on_dice_hit",
+                  "operation": {
+                    "plscript": "Apply Effect.Vortex +1 -> @S"
+                  },
+                  "description": "【命中时】获得1层涡流。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "annolin_breeze",
+          "name": "流风习习",
+          "cost": 2,
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "operation": {
+                "plscript": "Set Status.Bool-Gain = True -> @C"
+              },
+              "description": "【使用时】本交锋内自身受到伤害时获得1层涡流。"
+            },
+            {
+              "trigger": "AFTER DAMAGE",
+              "scope": "duel",
+              "subject": "target",
+              "when": [
+                {
+                  "left": "$event.result",
+                  "op": "ge",
+                  "right": 1
+                }
+              ],
+              "operation": {
+                "plscript": "Get @O Status.Bool-Gain ?? False | Apply Effect.Vortex +1 -> @S If Bool"
+              },
+              "description": "本技能发动后，每次在本交锋受到伤害时获得1层涡流。"
+            }
+          ],
+          "dice": [
+            {
+              "type": "evade",
+              "level": 1,
+              "entries": [
+                {
+                  "trigger": "on_clash_win",
+                  "operation": {
+                    "plscript": "Operate Heal 1"
+                  },
+                  "description": "【拼点胜利】回复1生命值。"
+                }
+              ]
+            },
+            {
+              "type": "evade",
+              "level": 1,
+              "entries": [
+                {
+                  "trigger": "on_clash_win",
+                  "operation": {
+                    "plscript": "Operate Heal 1"
+                  },
+                  "description": "【拼点胜利】回复1生命值。"
+                }
+              ]
+            },
+            {
+              "type": "slash",
+              "level": 3,
+              "entries": [
+                "0物理",
+                {
+                  "trigger": "before_dice_hit",
+                  "when": [
+                    {
+                      "left": {
+                        "field": "$self.statuses",
+                        "key": "Vortex",
+                        "default": 0
+                      },
+                      "op": "ge",
+                      "right": 3
+                    }
+                  ],
+                  "operation": {
+                    "plscript": "Operate AddDamageModifier hit_modifiers, damage_add, 1 -> @T"
+                  },
+                  "description": "自身涡流≥3时，伤害+1。"
+                }
+              ]
+            },
+            {
+              "type": "blunt",
+              "level": 3,
+              "entries": [
+                "1物理",
+                {
+                  "trigger": "on_dice_hit",
+                  "operation": {
+                    "plscript": "Apply Effect.Vortex +1 -> @T"
+                  },
+                  "description": "【命中时】对目标施加1层涡流。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "annolin_burst",
+          "name": "翠流迸发",
+          "cost": 3,
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "operation": {
+                "plscript": "Spend @S Effect.Vortex 2"
+              },
+              "description": "【使用时】消耗2层涡流。"
+            },
+            {
+              "trigger": "before_dice_use",
+              "operation": {
+                "plscript": "Get @C Status.Val-Next ?? 0 | Check Val > 0 | True: | Operate DieFinalAdd Val | Set Status.Val-Next = 0 -> @C | Check-End"
+              },
+              "description": "结算并清除首骰给予的最终点数加成。"
+            }
+          ],
+          "dice": [
+            {
+              "type": "slash",
+              "level": 4,
+              "entries": [
+                "1物理",
+                {
+                  "trigger": "on_dice_hit",
+                  "operation": {
+                    "plscript": "Operate LoseHP 4 | Set Status.Val-Next = 15 -> @C"
+                  },
+                  "description": "【命中时】自身失去4生命值，以使下骰最终点数+15。"
+                }
+              ]
+            },
+            {
+              "type": "slash",
+              "level": 6,
+              "entries": [
+                {
+                  "trigger": "AFTER RESOLVE_HIT",
+                  "operation": {
+                    "op": "program",
+                    "damage_part": true,
+                    "code": [
+                      "$self",
+                      "Vortex",
+                      "STATUS_COUNT",
+                      3,
+                      "FLOOR_DIV",
+                      2,
+                      "MIN",
+                      "primary_bonus",
+                      "STORE",
+                      "$player",
+                      "OPPONENT",
+                      {
+                        "field": "characters"
+                      },
+                      [
+                        "$event.item.is_alive"
+                      ],
+                      "FILTER",
+                      "$event.target",
+                      "FIRST_IN_ORDER",
+                      [
+                        "$event.target",
+                        4,
+                        "$event.target",
+                        "$event.primary_target",
+                        "IS",
+                        [
+                          {
+                            "local": "primary_bonus"
+                          },
+                          "ADD"
+                        ],
+                        "WHEN",
+                        "normal",
+                        "slash",
+                        "DAMAGE"
+                      ],
+                      "FOR_EACH_TARGET"
+                    ]
+                  },
+                  "damage_part": {
+                    "amount": 4,
+                    "grade": "normal",
+                    "aoe": true
+                  },
+                  "description": "【命中时】自身每持有3层涡流，对主要目标的伤害+1（至多+2）。",
+                  "when": [
+                    {
+                      "left": "$event.result",
+                      "op": "eq",
+                      "right": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "annolin_drifting_wind",
+          "name": "飘流翠风",
+          "cost": 5,
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "operation": {
+                "plscript": "Spend @S Effect.Vortex All | Log -> Val-Spent | Set Val-Spent = Val-Spent ?? 0 | Check Val-Spent > 0 | True: | Apply Effect.Strength + Val-Spent -> @S | Apply Effect.Strength + Val-Spent -> @S After Turn +1 | Check-End"
+              },
+              "description": "【使用时】消耗全部涡流，并在本回合与下回合获得等于实际消耗量的强壮。"
+            },
+            {
+              "trigger": "on_skill_use",
+              "operation": {
+                "plscript": "Apply Effect.DieLevelImmunity +1 -> @S"
+              },
+              "description": "【使用时】本回合自身无视骰子等级增减效果。"
+            }
+          ],
+          "dice": [
+            {
+              "type": "evade",
+              "level": 3,
+              "entries": [
+                {
+                  "trigger": "on_clash_win",
+                  "operation": {
+                    "plscript": "Operate Heal 1"
+                  },
+                  "description": "【拼点胜利】回复1生命值。"
+                }
+              ]
+            },
+            {
+              "type": "pierce",
+              "level": 4,
+              "entries": [
+                "1物理",
+                {
+                  "trigger": "on_dice_hit",
+                  "operation": {
+                    "plscript": "Apply Effect.Vortex +1 -> @S After Turn +1"
+                  },
+                  "description": "【命中时】在下回合获得1层涡流。"
+                }
+              ]
+            },
+            {
+              "type": "blunt",
+              "level": 4,
+              "entries": [
+                "1物理",
+                {
+                  "trigger": "on_dice_hit",
+                  "operation": {
+                    "plscript": "Apply Effect.Vortex +1 -> @S After Turn +1"
+                  },
+                  "description": "【命中时】在下回合获得1层涡流。"
+                }
+              ]
+            },
+            {
+              "type": "slash",
+              "level": 6,
+              "entries": [
+                {
+                  "trigger": "AFTER RESOLVE_HIT",
+                  "operation": {
+                    "op": "program",
+                    "damage_part": true,
+                    "code": [
+                      "$player",
+                      "OPPONENT",
+                      {
+                        "field": "characters"
+                      },
+                      [
+                        "$event.item.is_alive"
+                      ],
+                      "FILTER",
+                      "$event.target",
+                      "FIRST_IN_ORDER",
+                      [
+                        "$event.target",
+                        2,
+                        "normal",
+                        "slash",
+                        "DAMAGE",
+                        {
+                          "schedule": {
+                            "event": "on_turn_prepared",
+                            "source": "$self",
+                            "target": "$event.target",
+                            "after_turns": 1,
+                            "through_turns": 1,
+                            "uses": 1,
+                            "require_source_alive": false,
+                            "require_target_alive": true,
+                            "then": [
+                              "$event.scheduled.target",
+                              "DieLevelDown",
+                              1,
+                              "STATUS"
+                            ]
+                          }
+                        }
+                      ],
+                      "FOR_EACH_TARGET"
+                    ]
+                  },
+                  "damage_part": {
+                    "amount": 2,
+                    "grade": "normal",
+                    "aoe": true
+                  },
+                  "description": "【命中时】下回合对全体敌方施加1层骰子等级降低。",
+                  "when": [
+                    {
+                      "left": "$event.result",
+                      "op": "eq",
+                      "right": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

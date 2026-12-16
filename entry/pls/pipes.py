@@ -155,7 +155,7 @@ class Compiler:
             result = f"list[{result}]"
         return who + [token for code, _ in args for token in code] + [read], result
 
-    def action(self, name, receiver, inputs, *, full=False):
+    def action(self, name, receiver, inputs, *, full=False, delay=0):
         spec = actions().get(name)
         if spec is None:
             raise BindError(f"未声明的操作 {name}")
@@ -172,9 +172,9 @@ class Compiler:
         code = (
             who
             + args
-            + [instruction("execute", name, len(inputs), pack=self.vm.pack, full=full, many=bool(element))]
+            + [instruction("execute", name, len(inputs), pack=self.vm.pack, full=full, many=bool(element), delay=delay)]
         )
-        return code, ("receipt", spec.result) if not element and spec.result else None
+        return code, ("receipt", spec.result) if not delay and not element and spec.result else None
 
     def operate(self, text):
         head, *target = separate(text, r"\s+->\s+")
@@ -212,7 +212,7 @@ class Compiler:
         return v, t
 
     def pipe(self, text, previous):
-        if m := re.fullmatch(r"Apply (.+?)\s+(\[[+-].+\]|[+-].+?) -> (\S+)", text):
+        if m := re.fullmatch(r"Apply (.+?)\s+(\[[+-].+\]|[+-].+?) -> (\S+)(?: After Turn \+([1-9][0-9]{0,3}))?", text):
             names, signs = split_items(m[1]), split_items(m[2])
             if len(names) != len(signs):
                 raise BindError("效果与增减量不对应")
@@ -225,7 +225,7 @@ class Compiler:
                     amount = math("SUB", ([0], "int"), amount)
                 changes.append((([literal(self.names.bind(k).key)], "Effect"), amount))
 
-            steps = [self.action("Status", m[3], change) for change in changes]
+            steps = [self.action("Status", m[3], change, delay=int(m[4] or 0)) for change in changes]
             return [token for code, _ in steps for token in code], steps[0][1] if len(steps) == 1 else None
         if m := re.fullmatch(r"(Spend(?::Full)?|Transfer) (\S+) (\S+) (.+?)(?: -> (\S+))?", text):
             effect = ([literal(self.names.bind(m[3]).key)], "Effect")

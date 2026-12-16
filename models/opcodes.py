@@ -1734,8 +1734,9 @@ def _shield_window(vm, fields):
 
 
 def _bounds(vm, fields):
-    """仅限 BEFORE 阶段，接收对象须为本次事件的 ValueRef。"""
-    if fields["value_ref"] is not vm.event.get("value_ref") or vm.event.get("timing") != "BEFORE":
+    """接收对象须为结算前或速度掷骰前正在使用的 ValueRef。"""
+    editable = vm.event.get("timing") == "BEFORE" or vm.event.get("node_id") == "before_speed_roll"
+    if fields["value_ref"] is not vm.event.get("value_ref") or not editable:
         raise ValueError("只能在结算前调整当前值的边界")
 
 
@@ -2070,7 +2071,7 @@ OPERANDS = {
     OpCode.ROLL: Signature(low="int", high="int", bonus="int", die=on("Dice"), out="int", validate=_range),
     OpCode.REPLACE_SKILL: Signature(card=on("Card"), target="Card", out="bool"),
     OpCode.MOVE_CARD: Signature(card=on("Card"), zone=_zone, out="bool"),
-    OpCode.ROUTE_DIE_ATTACK: Signature(die=on("Dice"), target="Character", out="bool"),
+    OpCode.ROUTE_DIE_ATTACK: Signature(die=on("Dice"), target=Parameter("Character",nullable=True), out="bool"),
     OpCode.REDIRECT_ATTACK: Signature(
         die=on("Dice"),
         new_target=Parameter("Character", nullable=True),

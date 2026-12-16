@@ -124,8 +124,13 @@ class Interface:
     pack: str = None
     many: bool = False
     full: bool = False
+    delay: int = 0
 
     def __post_init__(self):
+        if type(self.delay) is not int or not 0 <= self.delay <= 8192:
+            raise ContractError("预约回合偏移无效")
+        if self.delay and (self.interface != "execute" or self.key != "Status"):
+            raise ContractError("仅支持预约施加效果")
         if type(self.arity) is not int or not 0 <= self.arity <= 64:
             raise ContractError("实参数量无效")
 
@@ -172,6 +177,9 @@ class Interface:
             action = actions().get(key)
             if action is None:
                 raise ContractError(f"未声明操作 {key}")
+            if self.delay:
+                from entry.scheduling import after_turn
+                return after_turn(vm, action, view, receiver, args, self.delay, self.many)
             scope["_result"] = action.execute(vm, view, receiver, args, full=self.full, many=self.many)
         else:
             raise ContractError(f"未知原生接口 {kind}")

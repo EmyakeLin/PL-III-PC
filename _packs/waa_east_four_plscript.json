@@ -1,0 +1,809 @@
+{
+  "faction": "WAA东部四科",
+  "faction_passives": [
+    {
+      "name": "WAA东部四科",
+      "entries": [
+        {
+          "trigger": "on_hand_changed",
+          "operation": {
+            "plscript": "Get @G Status.Event | Get Inst Status.PreviousCount -> Val-Old | Get Inst Status.HandCount -> Val-New | Apply Effect.Charge +1 -> @S-A If Val-Old < 3 && Val-New >= 3"
+          },
+          "description": "当己方手牌数从少于3张达到至少3张时，全体存活友方角色获得1层充能。"
+        }
+      ]
+    }
+  ],
+  "characters": [
+    {
+      "id": "waa_lake_plscript",
+      "rules_id": "waa_lake",
+      "name": "莱克 plscript",
+      "title": "XIII阶代理人",
+      "rank": "NORMAL",
+      "max_hp": 6,
+      "passive_skills": [
+        {
+          "name": "突击",
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "operation": {
+                "plscript": "Get @G Status.DuelOffset 0 | Operate Lookup List, 1 | Log -> Val-Index | Check Val-Index == 0 | True: | Operate SkillFinalAdd 2 -> @C | Apply Effect.Charge +1 -> @S | Check-End"
+              },
+              "description": "【使用时】第一交锋中，自身使用技能时，本技能最终点数+2，自身获得1层充能。"
+            }
+          ]
+        },
+        {
+          "name": "应变",
+          "entries": [
+            {
+              "trigger": "on_turn_end",
+              "operation": {
+                "plscript": "Get @S Status.WonClashThisTurn | Operate NextTurnDuels 1 -> @S If Bool == False"
+              },
+              "description": "【回合结束】若自身本回合未取得拼点胜利，下回合自身交锋数+1。"
+            }
+          ]
+        }
+      ],
+      "skills": [
+        {
+          "id": "waa_lake_assault",
+          "name": "突击攻击",
+          "cost": 1,
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "operation": {
+                "plscript": "Apply Effect.Charge +1 -> @S"
+              },
+              "description": "【使用时】获得1层充能。"
+            },
+            {
+              "trigger": "after_skill_use",
+              "operation": {
+                "plscript": "Apply Effect.Strength +2 -> @S"
+              },
+              "description": "【使用后】获得2层强壮。"
+            }
+          ],
+          "dice": [
+            {
+              "type": "slash",
+              "level": 2,
+              "entries": [
+                "1物理",
+                {
+                  "trigger": "on_dice_hit",
+                  "operation": {
+                    "plscript": "Apply Effect.Charge +1 -> @S"
+                  },
+                  "description": "【命中时】获得1层充能。"
+                }
+              ]
+            },
+            {
+              "type": "evade",
+              "level": 3,
+              "entries": [
+                {
+                  "trigger": "on_clash_win",
+                  "operation": {
+                    "plscript": "Spend:Full @S Effect.Charge 1 | Log -> Val-Paid | Check Val-Paid != None | True: | Get @S [Status.HP >= Status.MaxHP] | Check Bool | True: | Operate Draw 1 -> @S-P | Operate NextTurnDuels 1 -> @S | False: | Operate Heal 1 -> @S | Check-End | Check-End"
+                  },
+                  "description": "【拼点胜利】消耗1层充能以回复1生命值；若生命已满，改为抽1张手牌并使下回合自身交锋数+1。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "waa_lake_contract",
+          "name": "执行委托",
+          "cost": 2,
+          "entries": [],
+          "dice": [
+            {
+              "type": "block",
+              "level": 3,
+              "roll_max": 10,
+              "entries": [
+                {
+                  "trigger": "on_clash_win",
+                  "operation": {
+                    "plscript": "Apply Effect.Charge +1 -> @S"
+                  },
+                  "description": "【拼点胜利】获得1层充能。"
+                }
+              ]
+            },
+            {
+              "type": "slash",
+              "level": 2,
+              "entries": [
+                "1物理"
+              ]
+            },
+            {
+              "type": "slash",
+              "level": 2,
+              "entries": [
+                "1物理"
+              ]
+            },
+            {
+              "type": "pierce",
+              "level": 1,
+              "entries": [
+                {
+                  "trigger": "on_dice_hit",
+                  "operation": {
+                    "op": "program",
+                    "code": [
+                      "$self",
+                      "Charge",
+                      1,
+                      {
+                        "call": "SPEND_STATUS",
+                        "with": {
+                          "require_full": true
+                        },
+                        "result": "paid_in_full",
+                        "default": false
+                      },
+                      [
+                        {
+                          "op": "damage",
+                          "amount": 1,
+                          "grade": "normal",
+                          "damage_part": true
+                        }
+                      ],
+                      "WHEN"
+                    ]
+                  },
+                  "description": "【命中时】消耗1层充能以追加1点普通伤害。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "waa_lake_finisher",
+          "name": "猛烈斩杀",
+          "cost": 3,
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "operation": {
+                "plscript": "Spend @S Effect.Charge All | Log -> Val-Paid | Val-Paid ?? 0 -> Val-Paid | Round-Down Val-Paid / 2 | Min 5 | Operate SkillFinalAdd Val -> @C | Round-Down Val-Paid / 5 | Min 2 | Operate SkillLevelAdd Val -> @C"
+              },
+              "description": "【使用时】消耗全部充能。每实际消耗2层，本技能最终点数+1（至多+5）；每实际消耗5层，骰子等级+1（至多+2）。"
+            }
+          ],
+          "dice": [
+            {
+              "type": "slash",
+              "level": 3,
+              "entries": [
+                "2物理",
+                {
+                  "trigger": "on_dice_hit",
+                  "operation": {
+                    "plscript": "Apply Effect.Weakness +1 -> @T After Turn +1"
+                  },
+                  "description": "【命中时】目标下回合获得1层虚弱。"
+                }
+              ]
+            },
+            {
+              "type": "pierce",
+              "level": 4,
+              "entries": [
+                "1物理",
+                {
+                  "trigger": "on_dice_hit",
+                  "operation": {
+                    "schedule": {
+                      "event": "on_turn_prepared",
+                      "source": "$self",
+                      "target": "$self",
+                      "after_turns": 1,
+                      "through_turns": 1,
+                      "uses": 1,
+                      "require_source_alive": false,
+                      "require_target_alive": false,
+                      "then": [
+                        "$player.characters",
+                        [
+                          "$event.item.is_alive"
+                        ],
+                        "FILTER",
+                        [
+                          "$event.item",
+                          "Charge",
+                          2,
+                          "STATUS"
+                        ],
+                        "EACH"
+                      ]
+                    }
+                  },
+                  "description": "【命中时】全体存活友方角色下回合获得2层充能。"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "waa_grolina_plscript",
+      "rules_id": "waa_grolina",
+      "name": "格罗琳娜 plscript",
+      "title": "XIII阶代理人",
+      "rank": "NORMAL",
+      "max_hp": 6,
+      "passive_skills": [
+        {
+          "name": "快速行动",
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "operation": {
+                "plscript": "Get @S-P Status.Speed -> Val-Ours | Get @S-P Status.Opponent | Get Inst Status.Speed -> Val-Theirs | Operate SkillFinalAdd 1 -> @C If Val-Ours > Val-Theirs"
+              },
+              "description": "【使用时】己方速度高于对方时，本技能最终点数+1。"
+            }
+          ]
+        },
+        {
+          "name": "推进输出",
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "operation": {
+                "plscript": "Get @G Status.DuelOffset 0 | Operate Lookup List, 1 | Log -> Val-Index | Get @S-P Status.LostClashInPreviousDuel | Check Val-Index > 0 && Bool == False | True: | Operate SkillLevelAdd 1 -> @C | Set Status.Bool-Advance = True -> @C | Check-End"
+              },
+              "description": "【使用时】若不是第一交锋且上一交锋己方无人拼点失败，本技能骰子等级+1。"
+            },
+            {
+              "trigger": "after_skill_use",
+              "operation": {
+                "plscript": "Get @C Status.Bool-Advance ?? False | Check Bool | True: | Set Status.Bool-Advance = False -> @C | Apply Effect.Charge +1 -> @S | Check-End"
+              },
+              "description": "【使用后】满足推进输出的技能使用后获得1层充能。"
+            }
+          ]
+        }
+      ],
+      "skills": [
+        {
+          "id": "waa_grolina_quick",
+          "name": "快进",
+          "cost": 1,
+          "entries": [
+            {
+              "trigger": "before_dice_use",
+              "operation": {
+                "plscript": "Get @S Effect.Charge | Round-Down Val / 4 | Min 2 | Operate DieFinalAdd Val -> @D"
+              },
+              "description": "每持有4层充能，本技能最终点数+1（至多+2）。"
+            }
+          ],
+          "dice": [
+            {
+              "type": "pierce",
+              "level": 2,
+              "entries": [
+                "1物理"
+              ]
+            },
+            {
+              "type": "pierce",
+              "level": 3,
+              "entries": [
+                {
+                  "trigger": "on_dice_hit",
+                  "operation": {
+                    "plscript": "Apply Effect.Haste +1 -> @S After Turn +1"
+                  },
+                  "description": "【命中时】下回合获得1层迅捷。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "waa_grolina_delay",
+          "name": "阻滞",
+          "cost": 2,
+          "entries": [
+            {
+              "trigger": "before_dice_use",
+              "operation": {
+                "plscript": "Get @S Effect.Charge | Round-Down Val / 4 | Min 2 | Operate DieFinalAdd Val -> @D"
+              },
+              "description": "每持有4层充能，本技能最终点数+1（至多+2）。"
+            }
+          ],
+          "dice": [
+            {
+              "type": "evade",
+              "level": 2,
+              "entries": [
+                {
+                  "trigger": "before_dice_use",
+                  "operation": {
+                    "plscript": "Get @S-P Status.Speed -> Val-Ours | Get @S-P Status.Opponent | Get Inst Status.Speed -> Val-Theirs | Operate DieLevelAdd 2 -> @D If Val-Ours > Val-Theirs"
+                  },
+                  "description": "若对方速度低于己方，本骰子等级+2。"
+                },
+                {
+                  "trigger": "on_clash_win",
+                  "operation": {
+                    "plscript": "Apply Effect.Charge +1 -> @S"
+                  },
+                  "description": "【拼点胜利】获得1层充能。"
+                }
+              ]
+            },
+            {
+              "type": "pierce",
+              "level": 3,
+              "entries": [
+                {
+                  "trigger": "on_dice_hit",
+                  "operation": {
+                    "plscript": "Apply Effect.Charge +2 -> @S | Apply Effect.Bind +1 -> @T After Turn +1 | Apply Effect.Weakness +1 -> @T After Turn +1"
+                  },
+                  "description": "【命中时】获得2层充能，目标下回合获得1层束缚及1层虚弱。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "waa_grolina_opportunity",
+          "name": "借机",
+          "cost": 3,
+          "entries": [
+            {
+              "trigger": "before_dice_use",
+              "operation": {
+                "plscript": "Get @S Effect.Charge | Round-Down Val / 4 | Min 2 | Operate DieLevelAdd Val -> @D"
+              },
+              "description": "每持有4层充能，本技能骰子等级+1（至多+2）。"
+            },
+            {
+              "trigger": "on_skill_use",
+              "operation": {
+                "plscript": "Get @S Effect.Charge | Check Val <= 4 | True: | Apply Effect.Charge +4 -> @S | False: | Operate SkillFinalAdd 3 -> @C If Val >= 12 | Check-End"
+              },
+              "description": "【使用时】若充能不高于4层，获得4层充能；若充能不少于12层，本技能最终点数再+3。"
+            },
+            {
+              "trigger": "after_skill_use",
+              "operation": {
+                "plscript": "Spend @S Effect.Charge All | Log -> Val-Paid | Val-Paid ?? 0 -> Val-Paid | Round-Down Val-Paid / 4 | Min 3 | Apply Effect.Charge + Val -> @S-A If Val > 0"
+              },
+              "description": "【使用后】消耗全部充能，每消耗4层，全体存活友方各获得1层充能（至多3层）。"
+            }
+          ],
+          "dice": [
+            {
+              "type": "pierce",
+              "level": 2,
+              "entries": [
+                "1物理",
+                {
+                  "trigger": "on_dice_hit",
+                  "operation": {
+                    "plscript": "Operate Draw 1 -> @S-P"
+                  },
+                  "description": "【命中时】抽取1张手牌。"
+                }
+              ]
+            },
+            {
+              "type": "slash",
+              "level": 4,
+              "entries": [
+                {
+                  "trigger": "on_dice_hit",
+                  "operation": {
+                    "plscript": "Operate NextTurnCost 1 -> @S-P"
+                  },
+                  "description": "【命中时】己方下回合获得1点通用费用。"
+                }
+              ]
+            },
+            {
+              "type": "pierce",
+              "level": 3,
+              "entries": [
+                "1物理",
+                {
+                  "trigger": "before_dice_hit",
+                  "when": [
+                    {
+                      "left": {
+                        "field": "$self.statuses",
+                        "key": "Charge",
+                        "default": 0
+                      },
+                      "op": "ge",
+                      "right": 16
+                    }
+                  ],
+                  "operation": {
+                    "plscript": "Spend @S Effect.Charge 4 | Operate AddDamageModifier hit_modifiers, damage_add, 2, normal -> @T"
+                  },
+                  "description": "【命中时】若充能不少于16层，消耗4层充能并使伤害+2。"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "waa_erkes_plscript",
+      "rules_id": "waa_erkes",
+      "name": "厄尔克斯 plscript",
+      "title": "XIV阶代理人",
+      "rank": "NORMAL",
+      "max_hp": 9,
+      "resource_rules": {
+        "caps": {
+          "PureEnergy": 5
+        }
+      },
+      "passive_skills": [
+        {
+          "name": "纯能电池",
+          "entries": [],
+          "description": "自身可以安全持有纯能，纯能上限为5。"
+        },
+        {
+          "name": "扩散充能装置",
+          "entries": [
+            {
+              "trigger": "AFTER SPEND_STATUS",
+              "subject": "target",
+              "when": [
+                {
+                  "left": "$event.status",
+                  "op": "eq",
+                  "right": "PureEnergy"
+                },
+                {
+                  "left": "$event.result",
+                  "op": "ge",
+                  "right": 1
+                }
+              ],
+              "operation": {
+                "plscript": "Apply Effect.Charge +1 -> @S-A"
+              },
+              "description": "每次自身消耗纯能，全体存活友方获得1层充能。"
+            }
+          ]
+        },
+        {
+          "name": "自发增压武器",
+          "entries": [
+            {
+              "trigger": "BEFORE DAMAGE",
+              "subject": "source",
+              "when": [
+                {
+                  "left": {
+                    "field": "$self.statuses",
+                    "key": "PureEnergy",
+                    "default": 0
+                  },
+                  "op": "ge",
+                  "right": 3
+                }
+              ],
+              "operation": {
+                "plscript": "Get @G Status.Event | Get Inst Status.DamageStatus -> Inst-Origin | Operate AddDamageModifier modifiers, damage_add, 1, normal -> @T If Inst-Origin == None && @T != @S"
+              },
+              "description": "纯能不少于3层时，自身对敌人造成的非状态伤害+1。"
+            },
+            {
+              "trigger": "BEFORE STATUS",
+              "subject": "target",
+              "when": [
+                {
+                  "left": "$event.status",
+                  "op": "eq",
+                  "right": "Charge"
+                },
+                {
+                  "left": "$pending.amount",
+                  "op": "ge",
+                  "right": 1
+                },
+                {
+                  "left": {
+                    "field": "$self.statuses",
+                    "key": "PureEnergy",
+                    "default": 0
+                  },
+                  "op": "ge",
+                  "right": 3
+                }
+              ],
+              "operation": {
+                "op": "program",
+                "code": [
+                  "POP",
+                  0
+                ]
+              },
+              "description": "纯能不少于3层时，无法获得充能。"
+            },
+            {
+              "trigger": "BEFORE SPEND_STATUS",
+              "subject": "target",
+              "when": [
+                {
+                  "left": "$event.status",
+                  "op": "eq",
+                  "right": "Charge"
+                },
+                {
+                  "left": "$pending.amount",
+                  "op": "ge",
+                  "right": 1
+                },
+                {
+                  "left": {
+                    "field": "$self.statuses",
+                    "key": "PureEnergy",
+                    "default": 0
+                  },
+                  "op": "ge",
+                  "right": 3
+                }
+              ],
+              "operation": {
+                "op": "program",
+                "code": [
+                  1,
+                  "ADD"
+                ]
+              },
+              "description": "纯能不少于3层时，定量消耗的充能+1。"
+            }
+          ]
+        }
+      ],
+      "skills": [
+        {
+          "id": "waa_erkes_load",
+          "name": "纯能填装",
+          "cost": 1,
+          "entries": [
+            {
+              "trigger": "after_skill_use",
+              "operation": {
+                "plscript": "Apply Effect.PureEnergy +1 -> @S"
+              },
+              "description": "【使用后】获得1层纯能。"
+            }
+          ],
+          "dice": [
+            {
+              "type": "block",
+              "level": 2,
+              "entries": [
+                {
+                  "trigger": "on_clash_win",
+                  "operation": {
+                    "plscript": "Get @S Effect.Charge | Apply Effect.Charge +2 -> @S If Val <= 8 | Get @S Effect.PureEnergy | Apply Effect.PureEnergy +1 -> @S If Val <= 2"
+                  },
+                  "description": "【拼点胜利】若充能不高于8层，获得2层充能；若纯能不高于2层，获得1层纯能。"
+                }
+              ]
+            },
+            {
+              "type": "evade",
+              "level": 3,
+              "entries": [
+                {
+                  "trigger": "on_clash_win",
+                  "operation": {
+                    "plscript": "Apply Effect.Charge +1 -> @S"
+                  },
+                  "description": "【拼点胜利】获得1层充能。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "waa_erkes_dissipate",
+          "name": "能源逸散",
+          "cost": 2,
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "operation": {
+                "plscript": "Spend:Full @S Effect.Charge 4 | Log -> Val-Paid | Operate SkillFinalAdd 2 -> @C If Val-Paid != None"
+              },
+              "description": "【使用时】消耗4层充能以使本技能最终点数+2。"
+            },
+            {
+              "trigger": "after_skill_use",
+              "operation": {
+                "plscript": "Get @S Effect.PureEnergy -> Val-Pure | Get @S Effect.Charge | Check Val-Pure >= 2 && Val <= 8 | True: | Spend:Full @S Effect.PureEnergy 1 | Log -> Val-Paid | Apply Effect.Charge +3 -> @S If Val-Paid != None | Check-End"
+              },
+              "description": "【使用后】若纯能不少于2层且充能不高于8层，消耗1层纯能以获得3层充能。"
+            }
+          ],
+          "dice": [
+            {
+              "type": "evade",
+              "level": 3,
+              "entries": [
+                {
+                  "trigger": "on_clash_win",
+                  "operation": {
+                    "plscript": "Operate Heal 1 -> @S"
+                  },
+                  "description": "【拼点胜利】回复1生命值。"
+                }
+              ]
+            },
+            {
+              "type": "blunt",
+              "level": 3,
+              "entries": [
+                "1物理",
+                {
+                  "trigger": "on_dice_hit",
+                  "operation": {
+                    "op": "program",
+                    "code": [
+                      "$self",
+                      "PureEnergy",
+                      1,
+                      {
+                        "call": "SPEND_STATUS",
+                        "with": {
+                          "require_full": true
+                        },
+                        "result": "paid_in_full",
+                        "default": false
+                      },
+                      [
+                        {
+                          "op": "damage",
+                          "amount": 1,
+                          "grade": "normal",
+                          "damage_part": true
+                        },
+                        "$event.target",
+                        "Weakness",
+                        2,
+                        "STATUS"
+                      ],
+                      "WHEN"
+                    ]
+                  },
+                  "description": "【命中时】消耗1层纯能以追加1点普通伤害并对目标施加2层虚弱。"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "waa_erkes_burst",
+          "name": "武器增压迸发",
+          "cost": 5,
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "operation": {
+                "plscript": "Get @S Effect.PureEnergy | Apply Effect.PureEnergy +1 -> @S If Val < 3"
+              },
+              "description": "【使用时】若纯能少于3层则获得1层纯能。"
+            },
+            {
+              "trigger": "on_skill_use",
+              "operation": {
+                "plscript": "Get @S Effect.Charge | Round-Down Val / 4 | * 2 | Min 4 | Operate SkillFinalAdd Val -> @C"
+              },
+              "description": "【使用时】每持有4层充能，本技能最终点数+2（至多+4）。"
+            },
+            {
+              "trigger": "on_skill_use",
+              "operation": {
+                "plscript": "Get @S Effect.Charge -> Val-Before | Spend @S Effect.Charge All | Apply Effect.EnergySeal +1 -> @S If Val-Before < 8"
+              },
+              "description": "【使用时】消耗全部充能。若消耗前的充能低于8层，随后对自身施加能源封印。封印持续至充能达到8层，期间无法消耗充能或纯能。"
+            },
+            {
+              "trigger": "AFTER SPEND_STATUS",
+              "subject": "target",
+              "hidden": true,
+              "when": [
+                {
+                  "left": "$event.status",
+                  "op": "eq",
+                  "right": "Charge"
+                },
+                {
+                  "left": "$event.result",
+                  "op": "gt",
+                  "right": 0
+                }
+              ],
+              "operation": {
+                "plscript": "Get @G Status.Event | Get Inst Status.Result -> Val-Paid | Get @O Status.Val-SpentCharge ?? 0 | Set Status.Val-SpentCharge = Val + Val-Paid -> @O"
+              },
+              "description": "累计本技能实际消耗的充能层数。"
+            }
+          ],
+          "dice": [
+            {
+              "type": "blunt",
+              "level": 4,
+              "entries": [
+                "1物理",
+                {
+                  "trigger": "on_dice_hit",
+                  "operation": {
+                    "plscript": "Spend @S Effect.Charge 2"
+                  },
+                  "description": "【命中时】消耗2层充能。"
+                }
+              ]
+            },
+            {
+              "type": "pierce",
+              "level": 2,
+              "entries": [
+                "1物理",
+                {
+                  "trigger": "before_dice_use",
+                  "operation": {
+                    "plscript": "Get @C Status.Val-SpentCharge ?? 0 | Round-Down Val / 3 | Operate DieLevelAdd Val -> @D"
+                  },
+                  "description": "本技能每实际消耗3层充能，本骰子等级+1。"
+                }
+              ]
+            },
+            {
+              "type": "blunt",
+              "level": 3,
+              "entries": [
+                "1物理",
+                {
+                  "trigger": "on_dice_use",
+                  "hidden": true,
+                  "operation": {
+                    "plscript": "Get @D Status.IsRepeat | Get @C Status.Val-BurstRepeats ?? 0 | Set Status.Val-BurstRepeats = Val + 1 -> @C If Bool"
+                  },
+                  "description": "记录本骰实际作为重复骰使用的次数。"
+                },
+                {
+                  "trigger": "on_dice_hit",
+                  "operation": {
+                    "plscript": "Get @S Effect.PureEnergy -> Val-Pure | Get @C Status.Val-BurstRepeats ?? 0 | Check Val-Pure >= 3 && Val < 3 | True: | Spend:Full @S Effect.PureEnergy 1 | Log -> Val-Paid | Operate RepeatDie -> @D If Val-Paid != None | Check-End"
+                  },
+                  "description": "【命中时】若纯能不少于3层，消耗1层纯能以使本骰重复使用1次（每次技能至多重复3次）。"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -117,3 +117,29 @@ def deliver_scheduled(ctx, event_type, event, fields, valid=None):
         finally:
             effect.executing = False
             ctx.event, ctx.stack, ctx.executions = previous_event, previous_stack, previous_executions
+
+
+@dataclass(frozen=True)
+class DelayedApplication:
+    """A resolved action, never a reference to the scheduling entry's local variables."""
+    action: object
+    view: object
+
+    def __call__(self, ctx):
+        scheduled = ctx.event["scheduled"]
+        self.action.execute(ctx, self.view, scheduled.target, scheduled.capture["args"])
+
+
+def after_turn(ctx, action, view, receiver, args, turns, many):
+    from models.observations import checked
+
+    targets = checked(receiver, "list[Character]") if many else (receiver,)
+    for target in targets or ():
+        action.bind(ctx, view, target, args)
+    terms = ScheduleTerms("on_turn_prepared", "pipeline", turns, turns, 1, False, True, ())
+    for target in targets or ():
+        if ctx.executions and ctx.executions[-1].cancelled:
+            break
+        ctx.stack.extend((ctx.event.get("source"), target, {"args": args}, terms,
+                          [DelayedApplication(action, view)]))
+        ctx.execute_op(OpCode.SCHEDULE_EFFECT)

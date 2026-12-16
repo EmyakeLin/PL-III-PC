@@ -66,6 +66,7 @@ class Character:
     game: "Game"
     player: "Player"
     id: str
+    rules_id: str
     name: str
     faction: str
     rank: str
@@ -158,6 +159,7 @@ class Character:
         self.data = data
         self.faction = data.get("faction", "")
         self.id = data["id"]
+        self.rules_id = data.get("rules_id", self.id)
         self.name = data["name"]
         self.rank = CharacterRank[data["rank"]]
         self.turn_duel_bonus = 0

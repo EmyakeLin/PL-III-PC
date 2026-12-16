@@ -1,0 +1,3217 @@
+{
+  "faction": "藏锋事务所",
+  "faction_passives": [
+    {
+      "name": "藏锋事务所",
+      "entries": [
+        {
+          "trigger": "on_turn_start",
+          "description": "【回合开始】己方每有一名存活的藏锋事务所角色满足“手牌中属于自身的技能不低于 3 张”或“持有偏转力场”，该角色获得 2 护盾且己方提升 1 费用（每回合至多以此提升 2 费用）。",
+          "operation": {
+            "plscript": "Get @S Status.Faction -> Inst-Team | Set Val-Bonus = 0 | Set List = @S-A | Loop [List] -> Inst-Ally | Get Inst-Ally Status.Faction | Check Inst == Inst-Team | True: | Get Inst-Ally Status.HandCount -> Val-Hand | Get Inst-Ally Effect.DeflectionField | Check Val-Hand >= 3 || Val > 0 | True: | Operate Shield normal, 2 -> Inst-Ally | Check Val-Bonus < 2 | True: | Operate TurnCostAdd 1 -> @S-P | Set Val-Bonus = Val-Bonus + 1 | Check-End | Check-End | Check-End | Loop-End"
+          }
+        },
+        {
+          "trigger": "AFTER STATUS",
+          "subject": "any",
+          "when": [
+            {
+              "left": "$event.status",
+              "op": "eq",
+              "right": "FatalStagger"
+            },
+            {
+              "left": "$event.actual_delta",
+              "op": "gt",
+              "right": 0
+            },
+            {
+              "left": "$event.target.is_alive",
+              "op": "eq",
+              "right": true
+            },
+            {
+              "left": "$event.target.player",
+              "op": "ne",
+              "right": "$self.player"
+            }
+          ],
+          "description": "敌方角色获得致命失衡时，立即对其触发一次引燃。",
+          "operation": {
+            "keyword": "ignite"
+          }
+        }
+      ]
+    }
+  ],
+  "characters": [
+    {
+      "id": "cang_feng_he_lian_plscript",
+      "rules_id": "cang_feng_he_lian",
+      "name": "贺敛 plscript",
+      "title": "XVI阶代理人 · 藏锋事务所所长",
+      "faction": "藏锋事务所",
+      "rank": "BOSS",
+      "max_hp": 18,
+      "base_max_duels": 3,
+      "color": "#c95a2b",
+      "passive_skills": [
+        {
+          "name": "XVI阶代理人",
+          "entries": [
+            {
+              "trigger": "on_turn_start",
+              "description": "回合开始时，额外抽 1 卡；若未处于拔芯，获得 3 护盾与 1 偏转力场。",
+              "operation": {
+                "plscript": "Operate Draw 1 -> @S-P | Get @S Effect.CoreExtraction | Check Val == 0 | True: | Operate Shield normal, 3 -> @S | Apply Effect.DeflectionField +1 -> @S | Check-End"
+              }
+            }
+          ]
+        },
+        {
+          "name": "重城·烛芯",
+          "description": "回合开始至开牌前阶段结束前，每回合可选择触发 1 次：\n1. 进入或解除拔芯（场上有剑壳镇压时无法解除）。\n2. 场上无剑壳镇压时，消耗 1 费用进入拔芯，对 1 名敌方造成 2 点普通伤害并施加 4 失衡与剑壳镇压。\n3. 场上有剑壳镇压时，移除该状态并对原持有者造成 2 点穿甲伤害、触发失衡爆发，随后可解除拔芯并获得 2 强化护盾。",
+          "entries": []
+        },
+        {
+          "name": "寸火返",
+          "entries": [
+            {
+              "trigger": "after_dice_use",
+              "subject": "any",
+              "when": [
+                {
+                  "left": "$event.die",
+                  "op": "ne",
+                  "right": null
+                },
+                {
+                  "left": "$event.die.is_attack",
+                  "op": "eq",
+                  "right": true
+                },
+                {
+                  "left": "$event.clash_result",
+                  "op": "eq",
+                  "right": "lose"
+                },
+                {
+                  "left": "$event.opponent_die",
+                  "op": "ne",
+                  "right": null
+                },
+                {
+                  "left": "$event.opponent_die.type",
+                  "op": "eq",
+                  "right": "block"
+                },
+                {
+                  "left": "$event.opponent_die.card",
+                  "op": "ne",
+                  "right": null
+                },
+                {
+                  "left": "$event.opponent_die.card.character",
+                  "op": "eq",
+                  "right": "$self"
+                },
+                {
+                  "left": "$event.die.card",
+                  "op": "ne",
+                  "right": null
+                },
+                {
+                  "left": "$event.die.card.player",
+                  "op": "ne",
+                  "right": "$self.player"
+                },
+                {
+                  "left": "$event.die.card.character.is_alive",
+                  "op": "eq",
+                  "right": true
+                },
+                {
+                  "left": {
+                    "field": "$self.turn_state",
+                    "key": "寸火返次数",
+                    "default": 0
+                  },
+                  "op": "lt",
+                  "right": 1
+                }
+              ],
+              "description": "触发【防反】时，或敌方进攻型骰子拼点败给自身的招架骰子时，可使用一次 -寸火返- 反击该目标（每回合 1 次，选择性触发）。",
+              "operation": {
+                "op": "program",
+                "code": [
+                  {
+                    "literal": {
+                      "title": "寸火返",
+                      "description": "敌方进攻骰拼点败给招架骰，是否反击 -寸火返-？",
+                      "optional": true,
+                      "options": [
+                        {
+                          "id": "counter_inch_flash",
+                          "label": "使用 -寸火返-",
+                          "description": "对目标发起即时交锋反击",
+                          "then": {
+                            "op": "program",
+                            "code": [
+                              "$self",
+                              "寸火返次数",
+                              "$self.turn_state",
+                              "寸火返次数",
+                              0,
+                              "LOOKUP",
+                              1,
+                              "ADD",
+                              "SET_TURN_STATE",
+                              "$self",
+                              "$self.skill_data",
+                              [
+                                "$event.item.id",
+                                "cang_feng_he_lian_inch_flash",
+                                "EQ"
+                              ],
+                              "FILTER",
+                              "FIRST",
+                              "SKILL_COPY",
+                              "$event.die.card.character",
+                              "immediate_attack",
+                              "INSERT_AT",
+                              {
+                                "call": "INSERT_SKILL",
+                                "result": "result",
+                                "default": false
+                              },
+                              "POP"
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "CHOOSE_OPTION"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "id": "he_lian_core_command",
+          "name": "重城·烛芯",
+          "window": "before_reveal",
+          "target": "self",
+          "per_turn": 1,
+          "operation": {
+            "op": "program",
+            "code": [
+              {
+                "literal": {
+                  "title": "重城·烛芯",
+                  "description": "选择本回合「重城·烛芯」战术动作：",
+                  "optional": true,
+                  "options": [
+                    {
+                      "id": "enter_core",
+                      "label": "进入拔芯",
+                      "description": "交锋数+1、速度+1，双形态切换为拔芯形态",
+                      "when": [
+                        {
+                          "left": {
+                            "field": "$self.statuses",
+                            "key": "CoreExtraction",
+                            "default": 0
+                          },
+                          "op": "eq",
+                          "right": 0
+                        }
+                      ],
+                      "then": {
+                        "op": "program",
+                        "code": [
+                          "$self",
+                          "CoreExtraction",
+                          1,
+                          "STATUS"
+                        ]
+                      }
+                    },
+                    {
+                      "id": "sheath_core",
+                      "label": "解除拔芯",
+                      "description": "归鞘并清空剑芯过热",
+                      "when": [
+                        {
+                          "left": {
+                            "field": "$self.statuses",
+                            "key": "CoreExtraction",
+                            "default": 0
+                          },
+                          "op": "gt",
+                          "right": 0
+                        },
+                        {
+                          "left": {
+                            "field": "$self.statuses",
+                            "key": "ExternalScabbard",
+                            "default": 0
+                          },
+                          "op": "eq",
+                          "right": 0
+                        }
+                      ],
+                      "then": {
+                        "op": "program",
+                        "code": [
+                          "$self",
+                          "CoreExtraction",
+                          -1,
+                          "STATUS"
+                        ]
+                      }
+                    },
+                    {
+                      "id": "throw_shell",
+                      "label": "投掷重剑壳（1 费）",
+                      "description": "消耗 1 费进入拔芯，对 1 名敌人造成 2 普通伤害并施加 4 失衡与剑壳镇压",
+                      "when": [
+                        {
+                          "left": {
+                            "field": "$self.statuses",
+                            "key": "ExternalScabbard",
+                            "default": 0
+                          },
+                          "op": "eq",
+                          "right": 0
+                        },
+                        {
+                          "left": {
+                            "left": "$self.available_cost",
+                            "op": "add",
+                            "right": "$self.player.available_cost"
+                          },
+                          "op": "ge",
+                          "right": 1
+                        }
+                      ],
+                      "then": {
+                        "op": "program",
+                        "code": [
+                          "$player",
+                          "OPPONENT",
+                          {
+                            "field": "characters"
+                          },
+                          [
+                            "$event.item.is_alive"
+                          ],
+                          "FILTER",
+                          {
+                            "literal": {
+                              "title": "投掷重剑壳",
+                              "description": "选择 1 名敌方角色承受剑壳撞击与镇压。",
+                              "optional": true,
+                              "then": {
+                                "op": "program",
+                                "code": [
+                                  "$self.available_cost",
+                                  1,
+                                  "GE",
+                                  [
+                                    "$self",
+                                    -1,
+                                    "TURN_COST_ADD"
+                                  ],
+                                  [
+                                    "$player",
+                                    -1,
+                                    "TURN_COST_ADD"
+                                  ],
+                                  "IF_ELSE",
+                                  "$self",
+                                  "CoreExtraction",
+                                  1,
+                                  "STATUS",
+                                  "$event.chosen_character",
+                                  2,
+                                  "normal",
+                                  "none",
+                                  "DAMAGE",
+                                  "$event.chosen_character",
+                                  "Stagger",
+                                  4,
+                                  "STATUS",
+                                  "$event.chosen_character",
+                                  "ScabbardSuppression",
+                                  1,
+                                  "STATUS"
+                                ]
+                              }
+                            }
+                          },
+                          "CHOOSE_CHARACTER"
+                        ]
+                      }
+                    },
+                    {
+                      "id": "recall_shell",
+                      "label": "召回重剑壳",
+                      "description": "移除剑壳镇压并对持有者造成 2 穿甲伤害、触发失衡爆发，随后获 2 强化护盾并可选归鞘",
+                      "when": [
+                        {
+                          "left": {
+                            "field": "$self.statuses",
+                            "key": "ExternalScabbard",
+                            "default": 0
+                          },
+                          "op": "gt",
+                          "right": 0
+                        }
+                      ],
+                      "then": {
+                        "op": "program",
+                        "code": [
+                          "$game.players",
+                          [
+                            "$event.item.characters"
+                          ],
+                          "MAP",
+                          "FLATTEN",
+                          [
+                            "$event.item.is_alive",
+                            "$event.item",
+                            "ScabbardSuppression",
+                            "STATUS_COUNT",
+                            0,
+                            "GT",
+                            "AND"
+                          ],
+                          "FILTER",
+                          "FIRST",
+                          "shell_holder",
+                          "STORE",
+                          {
+                            "local": "shell_holder"
+                          },
+                          null,
+                          "EQ",
+                          "NOT",
+                          [
+                            {
+                              "local": "shell_holder"
+                            },
+                            "ScabbardSuppression",
+                            -1,
+                            "STATUS",
+                            {
+                              "local": "shell_holder"
+                            },
+                            2,
+                            "pierce",
+                            "none",
+                            "DAMAGE",
+                            {
+                              "local": "shell_holder"
+                            },
+                            "STAGGER"
+                          ],
+                          "WHEN",
+                          "$self",
+                          "reinforced",
+                          2,
+                          "SHIELD",
+                          "$self",
+                          "CoreExtraction",
+                          "STATUS_COUNT",
+                          0,
+                          "GT",
+                          [
+                            {
+                              "literal": {
+                                "title": "召回剑壳",
+                                "description": "是否随重剑壳归鞘解除拔芯？",
+                                "optional": true,
+                                "options": [
+                                  {
+                                    "id": "sheath_on_recall",
+                                    "label": "归鞘并解除拔芯",
+                                    "then": {
+                                      "op": "program",
+                                      "code": [
+                                        "$self",
+                                        "CoreExtraction",
+                                        -1,
+                                        "STATUS"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            },
+                            "CHOOSE_OPTION"
+                          ],
+                          "WHEN"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              "CHOOSE_OPTION"
+            ]
+          }
+        }
+      ],
+      "skills": [
+        {
+          "id": "cang_feng_he_lian_inch_flash",
+          "name": "寸火返",
+          "cost": 0,
+          "out_of_combat": true,
+          "description": "本技能仅用作特定效果触发。",
+          "dice": [
+            {
+              "type": "pierce",
+              "level": 4,
+              "printed_text": "突刺 1~12：1 穿甲；施加 3 烧伤与 1 爆燃；触发失衡爆发",
+              "entries": [
+                "1穿甲",
+                {
+                  "trigger": "on_dice_hit",
+                  "description": "【命中时】施加 3 烧伤与 1 爆燃，触发失衡爆发。",
+                  "operation": {
+                    "plscript": "Apply Effect.Burn +3 -> @T | Apply Effect.Deflagration +1 -> @T | Operate Stagger -> @T"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "施加 3 烧伤与 1 爆燃；触发失衡爆发"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "cang_feng_he_lian_flash_draw",
+          "name": "瞬拔·一线火",
+          "cost": 1,
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "description": "【使用时】抽 1 卡。",
+              "operation": {
+                "plscript": "Operate Draw 1 -> @S-P"
+              }
+            },
+            {
+              "trigger": "after_skill_use",
+              "description": "【使用后】可选择进入拔芯。",
+              "when": [
+                {
+                  "left": {
+                    "field": "$self.statuses",
+                    "key": "CoreExtraction",
+                    "default": 0
+                  },
+                  "op": "eq",
+                  "right": 0
+                }
+              ],
+              "operation": {
+                "op": "program",
+                "code": [
+                  {
+                    "literal": {
+                      "title": "瞬拔·一线火",
+                      "description": "是否在技能使用后进入拔芯？",
+                      "optional": true,
+                      "options": [
+                        {
+                          "id": "enter_core_after",
+                          "label": "顺势拔芯",
+                          "then": {
+                            "op": "program",
+                            "code": [
+                              "$self",
+                              "CoreExtraction",
+                              1,
+                              "STATUS"
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "CHOOSE_OPTION"
+                ]
+              }
+            }
+          ],
+          "dice": [
+            {
+              "type": "block",
+              "level": 3,
+              "final_bonus": 1,
+              "printed_text": "招架 1~8+1：获得 1 偏转力场；施加 2 失衡",
+              "entries": [
+                {
+                  "trigger": "on_clash_win",
+                  "description": "【拼点胜利】获得 1 偏转力场，对目标施加 2 失衡。",
+                  "operation": {
+                    "plscript": "Apply Effect.DeflectionField +1 -> @S | Apply Effect.Stagger +2 -> @T"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "获得 1 偏转力场；施加 2 失衡"
+              ]
+            },
+            {
+              "type": "pierce",
+              "level": 3,
+              "printed_text": "突刺 1~8：1 穿甲；施加 2 烧伤与 1 爆燃",
+              "entries": [
+                "1穿甲",
+                {
+                  "trigger": "on_dice_hit",
+                  "description": "【命中时】施加 2 烧伤与 1 爆燃。",
+                  "operation": {
+                    "plscript": "Apply Effect.Burn +2 -> @T | Apply Effect.Deflagration +1 -> @T"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "施加 2 烧伤与 1 爆燃"
+              ]
+            }
+          ],
+          "form_when": {
+            "status": "CoreExtraction",
+            "form": "拔芯",
+            "snapshot": "use"
+          },
+          "forms": {
+            "拔芯": {
+              "name": "瞬拔·一线火",
+              "entries": [
+                {
+                  "trigger": "on_skill_use",
+                  "description": "【使用时】抽 1 卡。",
+                  "operation": {
+                    "plscript": "Operate Draw 1 -> @S-P"
+                  }
+                },
+                {
+                  "trigger": "after_skill_use",
+                  "description": "【使用后】若场上无剑壳镇压，可选择解除拔芯并获得 2 护盾。",
+                  "when": [
+                    {
+                      "left": {
+                        "field": "$self.statuses",
+                        "key": "CoreExtraction",
+                        "default": 0
+                      },
+                      "op": "gt",
+                      "right": 0
+                    },
+                    {
+                      "left": {
+                        "field": "$self.statuses",
+                        "key": "ExternalScabbard",
+                        "default": 0
+                      },
+                      "op": "eq",
+                      "right": 0
+                    }
+                  ],
+                  "operation": {
+                    "op": "program",
+                    "code": [
+                      {
+                        "literal": {
+                          "title": "瞬拔·一线火",
+                          "description": "是否解除拔芯并获得 2 护盾？",
+                          "optional": true,
+                          "options": [
+                            {
+                              "id": "sheath_and_shield",
+                              "label": "归鞘并获得 2 护盾",
+                              "then": {
+                                "op": "program",
+                                "code": [
+                                  "$self",
+                                  "CoreExtraction",
+                                  -1,
+                                  "STATUS",
+                                  "$self",
+                                  "normal",
+                                  2,
+                                  "SHIELD"
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "CHOOSE_OPTION"
+                    ]
+                  }
+                }
+              ],
+              "dice": [
+                {
+                  "type": "pierce",
+                  "level": 3,
+                  "final_bonus": 2,
+                  "printed_text": "突刺 1~8+2：1 穿甲；施加 3 烧伤",
+                  "entries": [
+                    "1穿甲",
+                    {
+                      "trigger": "on_dice_hit",
+                      "description": "【命中时】施加 3 烧伤。",
+                      "operation": {
+                        "plscript": "Apply Effect.Burn +3 -> @T"
+                      }
+                    }
+                  ],
+                  "printed_effects": [
+                    "施加 3 烧伤"
+                  ]
+                },
+                {
+                  "type": "slash",
+                  "level": 3,
+                  "printed_text": "斩击 1~8：1 穿甲；触发失衡爆发",
+                  "entries": [
+                    "1穿甲",
+                    {
+                      "trigger": "on_dice_hit",
+                      "description": "【命中时】触发失衡爆发。",
+                      "operation": {
+                        "plscript": "Operate Stagger -> @T"
+                      }
+                    }
+                  ],
+                  "printed_effects": [
+                    "触发失衡爆发"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "cang_feng_he_lian_force_sweep",
+          "name": "镇岳力场",
+          "cost": 1,
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "description": "【使用时】获得 3 护盾与 1 偏转力场。",
+              "operation": {
+                "plscript": "Operate Shield normal, 3 -> @S | Apply Effect.DeflectionField +1 -> @S"
+              }
+            }
+          ],
+          "dice": [
+            {
+              "type": "block",
+              "level": 3,
+              "roll_max": 10,
+              "printed_text": "招架 1~10：施加 3 失衡；【跳过拼点】使生命值最低的友方角色获得 2 强化护盾",
+              "entries": [
+                {
+                  "trigger": "on_clash_win",
+                  "description": "【拼点胜利】施加 3 失衡。",
+                  "operation": {
+                    "plscript": "Apply Effect.Stagger +3 -> @T"
+                  }
+                },
+                {
+                  "trigger": "on_clash_skip",
+                  "description": "【跳过拼点】使生命值最低的友方角色获得 2 强化护盾。",
+                  "operation": {
+                    "plscript": "Set List = @S-A | Set Inst-Lowest = None | Set Val-Lowest = 0 | Loop [List] -> Inst-Ally | Get Inst-Ally Status.HP | Check Inst-Lowest == None || Val < Val-Lowest | True: | Set Inst-Lowest = Inst-Ally | Set Val-Lowest = Val | Check-End | Loop-End | Operate Shield reinforced, 2 -> Inst-Lowest If Inst-Lowest != None"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "施加 3 失衡；【跳过拼点】最低生命友方获 2 强化护盾"
+              ]
+            },
+            {
+              "type": "blunt",
+              "level": 3,
+              "printed_text": "打击 1~8：1 物理；施加 2 失衡",
+              "entries": [
+                "1物理",
+                {
+                  "trigger": "on_dice_hit",
+                  "description": "【命中时】施加 2 失衡。",
+                  "operation": {
+                    "plscript": "Apply Effect.Stagger +2 -> @T"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "施加 2 失衡"
+              ]
+            }
+          ],
+          "form_when": {
+            "status": "CoreExtraction",
+            "form": "拔芯",
+            "snapshot": "use"
+          },
+          "forms": {
+            "拔芯": {
+              "name": "烛芯掠火",
+              "entries": [
+                {
+                  "trigger": "on_skill_use",
+                  "description": "【使用时】目标每有 4 烧伤，最终点数+1（至多+2）。",
+                  "when": [
+                    {
+                      "left": "$event.target",
+                      "op": "ne",
+                      "right": null
+                    }
+                  ],
+                  "operation": {
+                    "plscript": "Get @T Effect.Burn | / 4 | Round-Down | Min 2 | Operate SkillFinalAdd Val -> @C"
+                  }
+                }
+              ],
+              "dice": [
+                {
+                  "type": "pierce",
+                  "level": 3,
+                  "printed_text": "突刺 1~8：1 物理；施加 3 烧伤",
+                  "entries": [
+                    "1物理",
+                    {
+                      "trigger": "on_dice_hit",
+                      "description": "【命中时】施加 3 烧伤。",
+                      "operation": {
+                        "plscript": "Apply Effect.Burn +3 -> @T"
+                      }
+                    }
+                  ],
+                  "printed_effects": [
+                    "施加 3 烧伤"
+                  ]
+                },
+                {
+                  "type": "slash",
+                  "level": 3,
+                  "final_bonus": 1,
+                  "printed_text": "斩击 1~8+1：1 穿甲；施加 2 烧伤与 1 爆燃",
+                  "entries": [
+                    "1穿甲",
+                    {
+                      "trigger": "on_dice_hit",
+                      "description": "【命中时】施加 2 烧伤与 1 爆燃。",
+                      "operation": {
+                        "plscript": "Apply Effect.Burn +2 -> @T | Apply Effect.Deflagration +1 -> @T"
+                      }
+                    }
+                  ],
+                  "printed_effects": [
+                    "施加 2 烧伤与 1 爆燃"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "cang_feng_he_lian_flat_twin",
+          "name": "阔剑拍脊",
+          "cost": 2,
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "description": "【使用时】获得 2 护盾。",
+              "operation": {
+                "plscript": "Operate Shield normal, 2 -> @S"
+              }
+            }
+          ],
+          "dice": [
+            {
+              "type": "block",
+              "level": 4,
+              "printed_text": "招架 1~12：施加 2 烧伤与 2 失衡；下一骰最终点数+2",
+              "entries": [
+                {
+                  "trigger": "on_clash_win",
+                  "description": "【拼点胜利】施加 2 烧伤与 2 失衡，使下一骰最终点数+2。",
+                  "operation": {
+                    "op": "program",
+                    "code": [
+                      "$event.target",
+                      "Burn",
+                      2,
+                      "STATUS",
+                      "$event.target",
+                      "Stagger",
+                      2,
+                      "STATUS",
+                      {
+                        "schedule": {
+                          "event": "before_dice_use",
+                          "source": "$self",
+                          "target": "$self",
+                          "after_turns": 0,
+                          "through_turns": 0,
+                          "uses": 1,
+                          "require_source_alive": false,
+                          "require_target_alive": true,
+                          "capture": {
+                            "card": "$event.card"
+                          },
+                          "when": [
+                            {
+                              "left": "$event.card",
+                              "op": "eq",
+                              "right": "$event.scheduled.capture.card"
+                            },
+                            {
+                              "left": "$event.die.destroyed",
+                              "op": "eq",
+                              "right": false
+                            }
+                          ],
+                          "then": [
+                            "$event.die",
+                            2,
+                            "DIE_FINAL_ADD"
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              ],
+              "printed_effects": [
+                "施加 2 烧伤与 2 失衡；下一骰最终点数+2"
+              ]
+            },
+            {
+              "type": "blunt",
+              "level": 4,
+              "printed_text": "打击 1~12：2 物理；施加 3 失衡；触发失衡爆发",
+              "entries": [
+                "2物理",
+                {
+                  "trigger": "on_dice_hit",
+                  "description": "【命中时】施加 3 失衡，触发失衡爆发。",
+                  "operation": {
+                    "plscript": "Apply Effect.Stagger +3 -> @T | Operate Stagger -> @T"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "施加 3 失衡；触发失衡爆发"
+              ]
+            }
+          ],
+          "form_when": {
+            "status": "CoreExtraction",
+            "form": "拔芯",
+            "snapshot": "use"
+          },
+          "forms": {
+            "拔芯": {
+              "name": "燎刃双刺",
+              "ignore_range": 1,
+              "dice": [
+                {
+                  "type": "pierce",
+                  "level": 4,
+                  "printed_text": "突刺 1~12：1 穿甲；施加 3 烧伤与 2 失衡",
+                  "entries": [
+                    "1穿甲",
+                    {
+                      "trigger": "on_dice_hit",
+                      "description": "【命中时】施加 3 烧伤与 2 失衡。",
+                      "operation": {
+                        "plscript": "Apply Effect.Burn +3 -> @T | Apply Effect.Stagger +2 -> @T"
+                      }
+                    }
+                  ],
+                  "printed_effects": [
+                    "施加 3 烧伤与 2 失衡"
+                  ]
+                },
+                {
+                  "type": "pierce",
+                  "level": 4,
+                  "printed_text": "突刺 1~12：2 穿甲；施加 1 爆燃；触发失衡爆发",
+                  "entries": [
+                    "2穿甲",
+                    {
+                      "trigger": "on_dice_hit",
+                      "description": "【命中时】施加 1 爆燃并触发失衡爆发。",
+                      "operation": {
+                        "plscript": "Apply Effect.Deflagration +1 -> @T | Operate Stagger -> @T"
+                      }
+                    }
+                  ],
+                  "printed_effects": [
+                    "施加 1 爆燃；触发失衡爆发"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "cang_feng_he_lian_sidestep_shield",
+          "name": "错身力场盾",
+          "cost": 2,
+          "ignore_range": 2,
+          "anytime_replace": true,
+          "replace_targets": "ally",
+          "entries": [
+            {
+              "trigger": "on_skill_replaced",
+              "description": "本技能可在任意时刻替换一张友方技能，此时额外抽 1 卡。",
+              "operation": {
+                "plscript": "Operate Draw 1 -> @S-P If @C === @O"
+              }
+            },
+            {
+              "trigger": "on_skill_use",
+              "description": "【使用时】若处于拔芯且场上无剑壳镇压，可选择解除拔芯；获得 2 强化护盾与 1 偏转力场。",
+              "operation": {
+                "op": "program",
+                "code": [
+                  "$self",
+                  "reinforced",
+                  2,
+                  "SHIELD",
+                  "$self",
+                  "DeflectionField",
+                  1,
+                  "STATUS",
+                  "$self",
+                  "CoreExtraction",
+                  "STATUS_COUNT",
+                  0,
+                  "GT",
+                  "$self",
+                  "ExternalScabbard",
+                  "STATUS_COUNT",
+                  0,
+                  "EQ",
+                  "AND",
+                  [
+                    {
+                      "literal": {
+                        "title": "错身力场盾",
+                        "description": "是否于使用时解除拔芯？",
+                        "optional": true,
+                        "options": [
+                          {
+                            "id": "sheath_on_sidestep",
+                            "label": "解除拔芯",
+                            "then": {
+                              "op": "program",
+                              "code": [
+                                "$self",
+                                "CoreExtraction",
+                                -1,
+                                "STATUS"
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "CHOOSE_OPTION"
+                  ],
+                  "WHEN"
+                ]
+              }
+            }
+          ],
+          "dice": [
+            {
+              "type": "block",
+              "level": 4,
+              "final_bonus": 2,
+              "printed_text": "招架 1~12+2：施加 3 失衡；触发失衡爆发",
+              "entries": [
+                {
+                  "trigger": "on_clash_win",
+                  "description": "【拼点胜利】施加 3 失衡并触发失衡爆发。",
+                  "operation": {
+                    "plscript": "Apply Effect.Stagger +3 -> @T | Operate Stagger -> @T"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "施加 3 失衡；触发失衡爆发"
+              ]
+            },
+            {
+              "type": "slash",
+              "level": 3,
+              "final_bonus": 2,
+              "printed_text": "斩击 1~8+2：2 穿甲；施加 2 烧伤与 1 爆燃",
+              "entries": [
+                "2穿甲",
+                {
+                  "trigger": "on_dice_hit",
+                  "description": "【命中时】施加 2 烧伤与 1 爆燃。",
+                  "operation": {
+                    "plscript": "Apply Effect.Burn +2 -> @T | Apply Effect.Deflagration +1 -> @T"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "施加 2 烧伤与 1 爆燃"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "cang_feng_he_lian_throw_recall",
+          "name": "掷城镇压",
+          "cost": 2,
+          "range_level": 2,
+          "skip_drawcore_cost": true,
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "description": "【使用时】若未处于拔芯，进入拔芯（本次技能不触发拔芯的生命流失与过热增加）。",
+              "operation": {
+                "plscript": "Get @S Effect.CoreExtraction | Apply Effect.CoreExtraction +1 -> @S If Val == 0"
+              }
+            }
+          ],
+          "dice": [
+            {
+              "type": "blunt",
+              "level": 4,
+              "final_bonus": 2,
+              "printed_text": "打击 1~12+2：2 穿甲；施加 4 失衡与剑壳镇压；触发失衡爆发",
+              "entries": [
+                "2穿甲",
+                {
+                  "trigger": "on_dice_hit",
+                  "description": "【命中时】施加 4 失衡与剑壳镇压，触发失衡爆发。",
+                  "operation": {
+                    "plscript": "Apply Effect.Stagger +4 -> @T | Apply Effect.ScabbardSuppression +1 -> @T | Operate Stagger -> @T"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "施加 4 失衡与剑壳镇压；触发失衡爆发"
+              ]
+            },
+            {
+              "type": "pierce",
+              "level": 3,
+              "final_bonus": 1,
+              "printed_text": "突刺 1~8+1：1 穿甲；施加 3 烧伤与 1 爆燃",
+              "entries": [
+                "1穿甲",
+                {
+                  "trigger": "on_dice_hit",
+                  "description": "【命中时】施加 3 烧伤与 1 爆燃。",
+                  "operation": {
+                    "plscript": "Apply Effect.Burn +3 -> @T | Apply Effect.Deflagration +1 -> @T"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "施加 3 烧伤与 1 爆燃"
+              ]
+            }
+          ],
+          "form_when": {
+            "status": "ExternalScabbard",
+            "form": "归城",
+            "snapshot": "use"
+          },
+          "forms": {
+            "归城": {
+              "name": "归城回斩",
+              "cost": 1,
+              "ignore_range": 2,
+              "skip_drawcore_cost": false,
+              "entries": [
+                {
+                  "trigger": "on_skill_use",
+                  "description": "【使用时】移除场上的剑壳镇压，对原持有者造成 2 点穿甲伤害并触发失衡爆发。",
+                  "operation": {
+                    "plscript": "Set List = @G-A | Set Inst-Holder = None | Loop [List] -> Inst-Actor | Get Inst-Actor Effect.ScabbardSuppression | Set Inst-Holder = Inst-Actor If Inst-Holder == None && Val > 0 | Loop-End | Check Inst-Holder != None | True: | Apply Effect.ScabbardSuppression -1 -> Inst-Holder | Operate Damage 2, pierce, none -> Inst-Holder | Operate Stagger -> Inst-Holder | Check-End"
+                  }
+                },
+                {
+                  "trigger": "after_skill_use",
+                  "description": "【使用后】可选择解除拔芯并获得 3 护盾。",
+                  "when": [
+                    {
+                      "left": {
+                        "field": "$self.statuses",
+                        "key": "CoreExtraction",
+                        "default": 0
+                      },
+                      "op": "gt",
+                      "right": 0
+                    }
+                  ],
+                  "operation": {
+                    "op": "program",
+                    "code": [
+                      {
+                        "literal": {
+                          "title": "归城回斩",
+                          "description": "是否解除拔芯并获得 3 护盾？",
+                          "optional": true,
+                          "options": [
+                            {
+                              "id": "sheath_after_recall_slash",
+                              "label": "归鞘并获得 3 护盾",
+                              "then": {
+                                "op": "program",
+                                "code": [
+                                  "$self",
+                                  "CoreExtraction",
+                                  -1,
+                                  "STATUS",
+                                  "$self",
+                                  "normal",
+                                  3,
+                                  "SHIELD"
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "CHOOSE_OPTION"
+                    ]
+                  }
+                }
+              ],
+              "dice": [
+                {
+                  "type": "slash",
+                  "level": 4,
+                  "final_bonus": 2,
+                  "printed_text": "斩击 1~12+2：2 穿甲；施加 3 烧伤；若目标带有致命失衡，额外施加 2 爆燃",
+                  "entries": [
+                    "2穿甲",
+                    {
+                      "trigger": "on_dice_hit",
+                      "description": "【命中时】施加 3 烧伤；目标带有致命失衡时额外施加 2 爆燃。",
+                      "operation": {
+                        "plscript": "Apply Effect.Burn +3 -> @T | Get @T Effect.FatalStagger | Apply Effect.Deflagration +2 -> @T If Val > 0"
+                      }
+                    }
+                  ],
+                  "printed_effects": [
+                    "施加 3 烧伤；若目标带有致命失衡，额外施加 2 爆燃"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "cang_feng_he_lian_crag_frenzy",
+          "name": "重城断岳",
+          "cost": 3,
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "description": "【使用时】获得 3 强化护盾。",
+              "operation": {
+                "plscript": "Operate Shield reinforced, 3 -> @S"
+              }
+            }
+          ],
+          "dice": [
+            {
+              "type": "block",
+              "level": 4,
+              "final_bonus": 2,
+              "printed_text": "招架 1~12+2：施加 4 失衡；使目标本交锋内后续骰子最终点数−2",
+              "entries": [
+                {
+                  "trigger": "on_clash_win",
+                  "description": "【拼点胜利】施加 4 失衡，使目标本交锋内后续骰子最终点数−2。",
+                  "operation": {
+                    "op": "program",
+                    "code": [
+                      "$event.target",
+                      "Stagger",
+                      4,
+                      "STATUS",
+                      "$event.opponent_card",
+                      null,
+                      "EQ",
+                      "NOT",
+                      [
+                        {
+                          "schedule": {
+                            "event": "before_dice_use",
+                            "source": "$self",
+                            "target": "$event.target",
+                            "after_turns": 0,
+                            "through_turns": 0,
+                            "uses": 99,
+                            "require_source_alive": false,
+                            "require_target_alive": false,
+                            "capture": {
+                              "card": "$event.opponent_card",
+                              "duel": "$event.duel"
+                            },
+                            "when": [
+                              {
+                                "left": "$event.card",
+                                "op": "eq",
+                                "right": "$event.scheduled.capture.card"
+                              },
+                              {
+                                "left": "$event.duel",
+                                "op": "eq",
+                                "right": "$event.scheduled.capture.duel"
+                              },
+                              {
+                                "left": "$event.die.destroyed",
+                                "op": "eq",
+                                "right": false
+                              }
+                            ],
+                            "then": [
+                              "$event.die",
+                              -2,
+                              "DIE_FINAL_ADD"
+                            ]
+                          }
+                        }
+                      ],
+                      "WHEN"
+                    ]
+                  }
+                }
+              ],
+              "printed_effects": [
+                "施加 4 失衡；目标本交锋后续骰子最终点数−2"
+              ]
+            },
+            {
+              "type": "blunt",
+              "level": 5,
+              "printed_text": "打击 1~16：3 物理；触发失衡爆发；若因此获得致命失衡，下回合施加 1 限制",
+              "entries": [
+                "3物理",
+                {
+                  "trigger": "on_dice_hit",
+                  "description": "【命中时】触发失衡爆发；若目标因此获得致命失衡，下回合对其施加 1 限制。",
+                  "operation": {
+                    "plscript": "Operate Stagger -> @T | Log -> Bool-Burst | Check Bool-Burst == True | True: | Apply Effect.Restriction +1 -> @T After Turn +1 | Check-End"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "触发失衡爆发；若因此致命失衡，下回合施加 1 限制"
+              ]
+            }
+          ],
+          "form_when": {
+            "status": "CoreExtraction",
+            "form": "拔芯",
+            "snapshot": "use"
+          },
+          "forms": {
+            "拔芯": {
+              "name": "赤芯乱舞",
+              "ignore_range": 2,
+              "entries": [
+                {
+                  "trigger": "on_skill_use",
+                  "description": "【使用时】对目标施加 1 爆燃。",
+                  "when": [
+                    {
+                      "left": "$event.target",
+                      "op": "ne",
+                      "right": null
+                    }
+                  ],
+                  "operation": {
+                    "plscript": "Apply Effect.Deflagration +1 -> @T"
+                  }
+                }
+              ],
+              "dice": [
+                {
+                  "type": "pierce",
+                  "level": 4,
+                  "printed_text": "突刺 1~12：1 穿甲；施加 3 烧伤与 2 失衡",
+                  "entries": [
+                    "1穿甲",
+                    {
+                      "trigger": "on_dice_hit",
+                      "description": "【命中时】施加 3 烧伤与 2 失衡。",
+                      "operation": {
+                        "plscript": "Apply Effect.Burn +3 -> @T | Apply Effect.Stagger +2 -> @T"
+                      }
+                    }
+                  ],
+                  "printed_effects": [
+                    "施加 3 烧伤与 2 失衡"
+                  ]
+                },
+                {
+                  "type": "slash",
+                  "level": 4,
+                  "printed_text": "斩击 1~12：1 穿甲；施加 3 烧伤；触发失衡爆发",
+                  "entries": [
+                    "1穿甲",
+                    {
+                      "trigger": "on_dice_hit",
+                      "description": "【命中时】施加 3 烧伤并触发失衡爆发。",
+                      "operation": {
+                        "plscript": "Apply Effect.Burn +3 -> @T | Operate Stagger -> @T"
+                      }
+                    }
+                  ],
+                  "printed_effects": [
+                    "施加 3 烧伤；触发失衡爆发"
+                  ]
+                },
+                {
+                  "type": "pierce",
+                  "level": 4,
+                  "final_bonus": 2,
+                  "printed_text": "突刺 1~12+2：2 穿甲；触发失衡爆发；若目标带有致命失衡，伤害+1",
+                  "entries": [
+                    "2穿甲",
+                    {
+                      "trigger": "BEFORE DAMAGE",
+                      "subject": "source",
+                      "hidden": true,
+                      "when": [
+                        {
+                          "left": {
+                            "field": "$event.target.statuses",
+                            "key": "FatalStagger",
+                            "default": 0
+                          },
+                          "op": "gt",
+                          "right": 0
+                        }
+                      ],
+                      "description": "目标带有致命失衡时，本骰伤害+1。",
+                      "operation": {
+                        "plscript": "Get @G Status.Event | Get Inst Status.DamageDie -> Inst-Hit | Operate AddDamageModifier modifiers, damage_add, 1, pierce -> @T If Inst-Hit === @O"
+                      }
+                    },
+                    {
+                      "trigger": "on_dice_hit",
+                      "description": "【命中时】触发失衡爆发；若目标带有致命失衡，本骰伤害+1。",
+                      "operation": {
+                        "plscript": "Operate Stagger -> @T"
+                      }
+                    }
+                  ],
+                  "printed_effects": [
+                    "触发失衡爆发；若目标带有致命失衡，伤害+1"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "cang_feng_he_lian_fly_city",
+          "name": "飞城破阵·踏鞘归火",
+          "cost": 5,
+          "ignore_range": 2,
+          "skip_drawcore_hp": true,
+          "entries": [
+            {
+              "protection": true,
+              "trigger": "BEFORE DESTROY",
+              "subject": "any",
+              "description": "本技能无法被摧毁词条摧毁。",
+              "when": [],
+              "operation": {
+                "op": "program",
+                "code": [
+                  "$event.target",
+                  "$owner",
+                  "IS",
+                  [
+                    {
+                      "op": "cancel"
+                    }
+                  ],
+                  "WHEN"
+                ]
+              }
+            },
+            {
+              "trigger": "on_skill_use",
+              "description": "【使用时】若场上有剑壳镇压，先将其移除；本技能不触发拔芯的生命流失。",
+              "operation": {
+                "plscript": "Set List = @G-A | Loop [List] -> Inst-Actor | Get Inst-Actor Effect.ScabbardSuppression | Apply Effect.ScabbardSuppression -1 -> Inst-Actor If Val > 0 | Loop-End"
+              }
+            }
+          ],
+          "dice": [
+            {
+              "type": "blunt",
+              "level": 5,
+              "final_bonus": 2,
+              "range_level": 2,
+              "printed_text": "打击 1~16+2：2 物理；强化远程骰子；自身进入拔芯，施加 4 失衡与剑壳镇压，使目标技能的所有骰子顺延 2 轮并激活剩余骰子",
+              "entries": [
+                "2物理",
+                {
+                  "trigger": "on_dice_hit",
+                  "description": "【命中时】进入拔芯，施加 4 失衡与剑壳镇压，目标技能所有骰子顺延 2 轮并激活剩余骰子。",
+                  "operation": {
+                    "op": "program",
+                    "code": [
+                      "$self",
+                      "CoreExtraction",
+                      1,
+                      "STATUS",
+                      "$event.target",
+                      "Stagger",
+                      4,
+                      "STATUS",
+                      "$event.target",
+                      "ScabbardSuppression",
+                      1,
+                      "STATUS",
+                      "$event.opponent_card",
+                      null,
+                      "EQ",
+                      "NOT",
+                      [
+                        "$event.opponent_card",
+                        "delay_rounds",
+                        "$event.opponent_card.use_state",
+                        "delay_rounds",
+                        0,
+                        "LOOKUP",
+                        2,
+                        "ADD",
+                        "SET_SKILL_STATE"
+                      ],
+                      "WHEN",
+                      "$event.card",
+                      "激活剩余骰子",
+                      true,
+                      "SET_SKILL_STATE"
+                    ]
+                  }
+                }
+              ],
+              "printed_effects": [
+                "强化远程；进入拔芯；4失衡与剑壳镇压；目标顺延2轮并激活剩余骰子"
+              ]
+            },
+            {
+              "type": "slash",
+              "level": 3,
+              "roll_max": 10,
+              "requires_skill_state": "激活剩余骰子",
+              "printed_text": "斩击 1~10：1 穿甲；施加 3 烧伤与 1 爆燃；重复使用 1 次；需激活",
+              "entries": [
+                "1穿甲",
+                {
+                  "trigger": "on_dice_hit",
+                  "description": "【命中时】施加 3 烧伤与 1 爆燃。",
+                  "operation": {
+                    "plscript": "Apply Effect.Burn +3 -> @T | Apply Effect.Deflagration +1 -> @T"
+                  }
+                },
+                {
+                  "trigger": "after_dice_use",
+                  "description": "【使用后】重复使用 1 次。",
+                  "operation": {
+                    "plscript": "Get @D Status.IsRepeat | Operate RepeatDie -> @D If Bool == False"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "施加 3 烧伤与 1 爆燃；重复使用 1 次；需激活"
+              ]
+            },
+            {
+              "type": "blunt",
+              "level": 5,
+              "multiplier": 2,
+              "requires_skill_state": "激活剩余骰子",
+              "printed_text": "打击 1~16×2：2 穿甲；移除目标的剑壳镇压，施加 4 失衡并触发失衡爆发，摧毁目标技能，自身解除拔芯并获得 3 强化护盾与 1 偏转力场；需激活",
+              "entries": [
+                "2穿甲",
+                {
+                  "trigger": "on_dice_hit",
+                  "description": "【命中时】移除剑壳镇压，施加 4 失衡并失衡爆发，摧毁目标技能，解除拔芯并获 3 强化护盾与 1 偏转力场。",
+                  "operation": {
+                    "op": "program",
+                    "code": [
+                      "$event.target",
+                      "ScabbardSuppression",
+                      -1,
+                      "STATUS",
+                      "$event.target",
+                      "Stagger",
+                      4,
+                      "STATUS",
+                      "$event.target",
+                      "STAGGER",
+                      "$event.opponent_card",
+                      null,
+                      "EQ",
+                      "NOT",
+                      [
+                        "$event.opponent_card",
+                        "DESTROY"
+                      ],
+                      "WHEN",
+                      "$self",
+                      "CoreExtraction",
+                      -1,
+                      "STATUS",
+                      "$self",
+                      "reinforced",
+                      3,
+                      "SHIELD",
+                      "$self",
+                      "DeflectionField",
+                      1,
+                      "STATUS"
+                    ]
+                  }
+                }
+              ],
+              "printed_effects": [
+                "移除剑壳镇压；4失衡+失衡爆发；摧毁目标技能；归鞘并获3强化护盾+1偏转力场；需激活"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cang_feng_ji_lan_plscript",
+      "rules_id": "cang_feng_ji_lan",
+      "name": "纪岚 plscript",
+      "title": "XIII阶代理人 · 藏锋事务所重装专员",
+      "faction": "藏锋事务所",
+      "rank": "ELITE",
+      "max_hp": 15,
+      "base_max_duels": 2,
+      "color": "#2f85a8",
+      "passive_skills": [
+        {
+          "name": "双生炉门",
+          "entries": [
+            {
+              "trigger": "on_turn_start",
+              "description": "回合开始时，自身获得 2 护盾，并使另一名生命值最低的存活友方角色获得 2 护盾（若无其他存活友方角色，改为自身获得 1 偏转力场）。",
+              "operation": {
+                "plscript": "Operate Shield normal, 2 -> @S | Set List = @S-A | Set Inst-Lowest = None | Set Val-Lowest = 0 | Loop [List] -> Inst-Ally | Check Inst-Ally != @S | True: | Get Inst-Ally Status.HP | Check Inst-Lowest == None || Val < Val-Lowest | True: | Set Inst-Lowest = Inst-Ally | Set Val-Lowest = Val | Check-End | Check-End | Loop-End | Check Inst-Lowest != None | True: | Operate Shield normal, 2 -> Inst-Lowest | False: | Apply Effect.DeflectionField +1 -> @S | Check-End"
+              }
+            },
+            {
+              "trigger": "AFTER APPLY_DAMAGE",
+              "subject": "any",
+              "when": [
+                {
+                  "left": "$event.target.is_alive",
+                  "op": "eq",
+                  "right": true
+                },
+                {
+                  "left": "$event.target.player",
+                  "op": "eq",
+                  "right": "$self.player"
+                },
+                {
+                  "left": "$event.shield_lost",
+                  "op": "gt",
+                  "right": 0
+                },
+                {
+                  "left": "$event.damage_source",
+                  "op": "ne",
+                  "right": null
+                },
+                {
+                  "left": "$event.damage_source.player",
+                  "op": "ne",
+                  "right": "$self.player"
+                },
+                {
+                  "left": "$event.damage_source.is_alive",
+                  "op": "eq",
+                  "right": true
+                },
+                {
+                  "left": {
+                    "field": "$self.turn_state",
+                    "key": "plscript//Val-FurnaceHits",
+                    "default": 0
+                  },
+                  "op": "lt",
+                  "right": 3
+                }
+              ],
+              "description": "友方角色的护盾抵挡伤害或因磨损失去层数时，对伤害来源施加 2 烧伤，自身获得 1 炉温（每回合至多触发 3 次）。炉温每达到 3 层，消耗 3 层并对该伤害来源施加 1 爆燃。",
+              "operation": {
+                "plscript": "Get @S Status.TurnState -> Inst-Turn | Get Inst-Turn Status.Val-FurnaceHits ?? 0 | Set Status.Val-FurnaceHits = Val + 1 -> Inst-Turn | Get @G Status.Event | Get Inst Status.DamageSource -> Inst-Source | Apply Effect.Burn +2 -> Inst-Source | Apply Effect.FurnaceHeat +1 -> @S | Get @S Effect.FurnaceHeat | Check Val >= 3 | True: | Spend:Full @S Effect.FurnaceHeat 3 | Log -> Val-Paid | Apply Effect.Deflagration +1 -> Inst-Source If Val-Paid == 3 | Check-End"
+              }
+            }
+          ]
+        },
+        {
+          "name": "重盾顶退",
+          "entries": [
+            {
+              "trigger": "before_attack_target",
+              "subject": "any",
+              "when": [
+                {
+                  "left": "$event.one_sided",
+                  "op": "eq",
+                  "right": true
+                },
+                {
+                  "left": "$event.die",
+                  "op": "ne",
+                  "right": null
+                },
+                {
+                  "left": "$event.die.can_attack_alone",
+                  "op": "eq",
+                  "right": true
+                },
+                {
+                  "left": "$event.target.player",
+                  "op": "eq",
+                  "right": "$self.player"
+                },
+                {
+                  "left": "$event.target",
+                  "op": "ne",
+                  "right": "$self"
+                },
+                {
+                  "left": "$self.shield",
+                  "op": "ge",
+                  "right": 2
+                },
+                {
+                  "left": {
+                    "field": "$self.turn_state",
+                    "key": "重盾顶退次数",
+                    "default": 0
+                  },
+                  "op": "lt",
+                  "right": 1
+                }
+              ],
+              "description": "即将有其他友方角色受到单方面攻击时，消耗 2 护盾转火至自身并以 -重盾顶退- 迎击（每回合 1 次，选择性触发）。",
+              "operation": {
+                "op": "program",
+                "code": [
+                  {
+                    "literal": {
+                      "title": "重盾顶退 · 援护转火",
+                      "description": "友方即将遭受单方面攻击，是否消耗 2 护盾替其接下攻击并使用 -重盾顶退- 迎击？",
+                      "optional": true,
+                      "options": [
+                        {
+                          "id": "guard_redirect",
+                          "label": "消耗 2 护盾顶退迎击",
+                          "then": {
+                            "op": "program",
+                            "code": [
+                              "$event.die",
+                              "$self",
+                              {
+                                "call": "REDIRECT_ATTACK",
+                                "result": "result",
+                                "default": false
+                              },
+                              [
+                                "$self",
+                                "normal",
+                                -2,
+                                "SHIELD",
+                                "$self",
+                                "重盾顶退次数",
+                                "$self.turn_state",
+                                "重盾顶退次数",
+                                0,
+                                "LOOKUP",
+                                1,
+                                "ADD",
+                                "SET_TURN_STATE",
+                                "$event.die",
+                                "重盾顶退已触发",
+                                "$self",
+                                "SET_DIE_STATE"
+                              ],
+                              "WHEN"
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "CHOOSE_OPTION"
+                ]
+              }
+            },
+            {
+              "trigger": "before_one_sided_attack",
+              "subject": "target",
+              "when": [
+                {
+                  "left": "$event.die",
+                  "op": "ne",
+                  "right": null
+                },
+                {
+                  "left": "$event.die.can_attack_alone",
+                  "op": "eq",
+                  "right": true
+                }
+              ],
+              "description": "自身受到单方面攻击（含援护转火）时，可使用 -重盾顶退- 迎击（每回合 1 次，选择性触发）。",
+              "operation": {
+                "op": "program",
+                "code": [
+                  "$event.die.use_state",
+                  "重盾顶退已触发",
+                  null,
+                  "LOOKUP",
+                  "$self",
+                  "IS",
+                  [
+                    "$self",
+                    "$self.skill_data",
+                    [
+                      "$event.item.id",
+                      "cang_feng_ji_lan_heavy_bash",
+                      "EQ"
+                    ],
+                    "FILTER",
+                    "FIRST",
+                    "SKILL_COPY",
+                    "respond_to_die",
+                    "INSERT_SKILL"
+                  ],
+                  [
+                    "$self.shield",
+                    2,
+                    "GE",
+                    "$self.turn_state",
+                    "重盾顶退次数",
+                    0,
+                    "LOOKUP",
+                    1,
+                    "LT",
+                    "AND",
+                    [
+                      {
+                        "literal": {
+                          "title": "重盾顶退 · 迎击",
+                          "description": "自身即将遭受单方面攻击，是否消耗 2 护盾使用 -重盾顶退- 迎击？",
+                          "optional": true,
+                          "options": [
+                            {
+                              "id": "self_guard_bash",
+                              "label": "消耗 2 护盾使用 -重盾顶退-",
+                              "then": {
+                                "op": "program",
+                                "code": [
+                                  "$self",
+                                  "normal",
+                                  -2,
+                                  "SHIELD",
+                                  "$self",
+                                  "重盾顶退次数",
+                                  "$self.turn_state",
+                                  "重盾顶退次数",
+                                  0,
+                                  "LOOKUP",
+                                  1,
+                                  "ADD",
+                                  "SET_TURN_STATE",
+                                  "$self",
+                                  "$self.skill_data",
+                                  [
+                                    "$event.item.id",
+                                    "cang_feng_ji_lan_heavy_bash",
+                                    "EQ"
+                                  ],
+                                  "FILTER",
+                                  "FIRST",
+                                  "SKILL_COPY",
+                                  "respond_to_die",
+                                  "INSERT_SKILL"
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "CHOOSE_OPTION"
+                    ],
+                    "WHEN"
+                  ],
+                  "IF_ELSE"
+                ]
+              }
+            },
+            {
+              "trigger": "AFTER SPEND_STATUS",
+              "subject": "target",
+              "when": [
+                {
+                  "left": "$event.status",
+                  "op": "eq",
+                  "right": "FurnaceHeat"
+                },
+                {
+                  "left": "$event.previous_stacks",
+                  "op": "gt",
+                  "right": "$event.current_stacks"
+                }
+              ],
+              "description": "本局首次消耗炉温时将战斗外的 -合炉·焦土锻葬- 置入手牌且本局首次使用费用-1；此后每累计消耗 6 层炉温再次置入手牌。",
+              "operation": {
+                "plscript": "Get @G Status.Event | Get Inst Status.PreviousStacks -> Val-Old | Get Inst Status.CurrentStacks -> Val-New | Get @S Status.Bool-Forged ?? False | Check Bool == False | True: | Set Status.Bool-Forged = True -> @S | Set Status.Bool-FurnaceDiscount = True -> @S | Get @S-P Status.OutOfCombat | Set Inst-Ult = None | Loop [List] -> Inst-Card | Get Inst-Card Status.ID | Set Inst-Ult = Inst-Card If Inst-Ult == None && Inst == \"cang_feng_ji_lan_furnace_burial\" | Loop-End | Check Inst-Ult != None | True: | Operate MoveCard hand -> Inst-Ult | Check-End | False: | Get @S Status.Bool-Reforge ?? False | Check Bool | True: | Get @S Status.Val-HeatSpent ?? 0 | Set Val-Total = Val + Val-Old - Val-New | Set Status.Val-HeatSpent = Val-Total -> @S | Check Val-Total >= 6 | True: | Get @S-P Status.OutOfCombat | Set Inst-Ult = None | Loop [List] -> Inst-Card | Get Inst-Card Status.ID | Set Inst-Ult = Inst-Card If Inst-Ult == None && Inst == \"cang_feng_ji_lan_furnace_burial\" | Loop-End | Check Inst-Ult != None | True: | Set Status.Val-HeatSpent = Val-Total - 6 -> @S | Set Status.Bool-Reforge = False -> @S | Operate MoveCard hand -> Inst-Ult | Check-End | Check-End | Check-End | Check-End"
+              }
+            }
+          ]
+        }
+      ],
+      "skills": [
+        {
+          "id": "cang_feng_ji_lan_heavy_bash",
+          "name": "重盾顶退",
+          "cost": 0,
+          "out_of_combat": true,
+          "description": "本技能仅用作特定效果触发。",
+          "dice": [
+            {
+              "type": "blunt",
+              "level": 4,
+              "printed_text": "打击 1~12：1 物理；施加 3 失衡",
+              "entries": [
+                "1物理",
+                {
+                  "trigger": "on_dice_hit",
+                  "description": "【命中时】施加 3 失衡。",
+                  "operation": {
+                    "plscript": "Apply Effect.Stagger +3 -> @T"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "施加 3 失衡"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "cang_feng_ji_lan_furnace_burial",
+          "name": "合炉·焦土锻葬",
+          "cost": 4,
+          "out_of_combat": true,
+          "ignore_range": 2,
+          "entries": [
+            {
+              "protection": true,
+              "trigger": "BEFORE DESTROY",
+              "subject": "any",
+              "description": "本技能无法被摧毁词条摧毁。",
+              "when": [],
+              "operation": {
+                "op": "program",
+                "code": [
+                  "$event.target",
+                  "$owner",
+                  "IS",
+                  [
+                    {
+                      "op": "cancel"
+                    }
+                  ],
+                  "WHEN"
+                ]
+              }
+            },
+            {
+              "trigger": "BEFORE PAY_COST",
+              "subject": "source",
+              "hidden": true,
+              "when": [
+                {
+                  "left": {
+                    "field": "$self.rule_state",
+                    "key": "plscript//Bool-FurnaceDiscount",
+                    "default": false
+                  },
+                  "op": "eq",
+                  "right": true
+                }
+              ],
+              "description": "本局首次使用时费用−1。",
+              "operation": {
+                "op": "program",
+                "code": [
+                  "$event.card",
+                  "$owner",
+                  "IS",
+                  [
+                    1,
+                    "SUB",
+                    0,
+                    "MAX"
+                  ],
+                  "WHEN"
+                ]
+              }
+            },
+            {
+              "trigger": "AFTER PAY_COST",
+              "subject": "source",
+              "hidden": true,
+              "when": [
+                {
+                  "left": "$event.paid",
+                  "op": "eq",
+                  "right": true
+                },
+                {
+                  "left": {
+                    "field": "$self.rule_state",
+                    "key": "plscript//Bool-FurnaceDiscount",
+                    "default": false
+                  },
+                  "op": "eq",
+                  "right": true
+                }
+              ],
+              "description": "消耗本局首次使用减费资格。",
+              "operation": {
+                "plscript": "Set Status.Bool-FurnaceDiscount = False -> @S If @C === @O"
+              }
+            },
+            {
+              "trigger": "on_skill_use",
+              "description": "【使用时】获得 4 强化护盾；施加 4 烧伤与 2 爆燃。",
+              "when": [
+                {
+                  "left": "$event.target",
+                  "op": "ne",
+                  "right": null
+                }
+              ],
+              "operation": {
+                "plscript": "Operate Shield reinforced, 4 -> @S | Apply Effect.Burn +4 -> @T | Apply Effect.Deflagration +2 -> @T"
+              }
+            },
+            {
+              "trigger": "on_skill_use",
+              "hidden": true,
+              "when": [
+                {
+                  "left": "$event.target",
+                  "op": "eq",
+                  "right": null
+                }
+              ],
+              "description": "【使用时】获得 4 强化护盾。",
+              "operation": {
+                "plscript": "Operate Shield reinforced, 4 -> @S"
+              }
+            },
+            {
+              "trigger": "after_skill_use",
+              "description": "【使用后】移出战斗（此后每累计消耗 6 层炉温，再次置入手牌）。",
+              "operation": {
+                "plscript": "Set Status.Val-HeatSpent = 0 -> @S | Set Status.Bool-Reforge = True -> @S | Operate MoveCard out_of_combat -> @C"
+              }
+            }
+          ],
+          "dice": [
+            {
+              "type": "block",
+              "level": 5,
+              "printed_text": "招架 1~16：施加 4 失衡；触发失衡爆发；【跳过拼点】施加 4 失衡",
+              "entries": [
+                {
+                  "trigger": "on_clash_win",
+                  "description": "【拼点胜利】施加 4 失衡并触发失衡爆发。",
+                  "operation": {
+                    "plscript": "Apply Effect.Stagger +4 -> @T | Operate Stagger -> @T"
+                  }
+                },
+                {
+                  "trigger": "on_clash_skip",
+                  "description": "【跳过拼点】对目标施加 4 失衡。",
+                  "when": [
+                    {
+                      "left": "$event.target",
+                      "op": "ne",
+                      "right": null
+                    }
+                  ],
+                  "operation": {
+                    "plscript": "Apply Effect.Stagger +4 -> @T"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "施加 4 失衡；触发失衡爆发；【跳过拼点】施加 4 失衡"
+              ]
+            },
+            {
+              "type": "blunt",
+              "level": 5,
+              "final_bonus": 2,
+              "printed_text": "打击 1~16+2：2 穿甲；消耗全体友方角色全部护盾与强化护盾（每消耗 3 点使伤害+1，至多+4）；触发失衡爆发",
+              "entries": [
+                {
+                  "trigger": "on_dice_hit",
+                  "description": "2 穿甲；消耗全体友方全部护盾与强化护盾以增伤（每 3 点+1，至多+4）。",
+                  "damage_part": {
+                    "amount": 2,
+                    "grade": "pierce"
+                  },
+                  "operation": {
+                    "plscript": "Set Val-Spent = 0 | Set List = @S-A | Loop [List] -> Inst-Ally | Get Inst-Ally Status.Shield -> Val-Normal | Get Inst-Ally Status.ReinforcedShield -> Val-Reinforced | Operate Shield normal, 0 - Val-Normal -> Inst-Ally If Val-Normal > 0 | Operate Shield reinforced, 0 - Val-Reinforced -> Inst-Ally If Val-Reinforced > 0 | Set Val-Spent = Val-Spent + Val-Normal + Val-Reinforced | Loop-End | Round-Down Val-Spent / 3 | Min 4 | Get @D Status.Type | Operate Damage 2 + Val, pierce, Inst -> @T",
+                    "damage_part": true
+                  }
+                },
+                {
+                  "trigger": "on_dice_hit",
+                  "description": "【命中时】触发失衡爆发。",
+                  "operation": {
+                    "plscript": "Operate Stagger -> @T"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "消耗全体友方护盾与强化护盾（每 3 点+1伤，至多+4）；触发失衡爆发"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "cang_feng_ji_lan_wall_stance",
+          "name": "立盾成垣",
+          "cost": 1,
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "description": "【使用时】抽 1 卡；自身与另一名生命值最低的存活友方角色各获得 2 护盾（若无其他存活友方角色，改为自身获得 4 护盾）。",
+              "operation": {
+                "plscript": "Operate Draw 1 -> @S-P | Set List = @S-A | Operate Size List | Log | Check Val > 1 | True: | Operate Shield normal, 2 -> @S | Set Inst-Lowest = None | Set Val-Lowest = 0 | Loop [List] -> Inst-Ally | Check Inst-Ally != @S | True: | Get Inst-Ally Status.HP | Check Inst-Lowest == None || Val < Val-Lowest | True: | Set Inst-Lowest = Inst-Ally | Set Val-Lowest = Val | Check-End | Check-End | Loop-End | Operate Shield normal, 2 -> Inst-Lowest | False: | Operate Shield normal, 4 -> @S | Check-End"
+              }
+            }
+          ],
+          "dice": [
+            {
+              "type": "block",
+              "level": 3,
+              "final_bonus": 1,
+              "printed_text": "招架 1~8+1：施加 2 失衡",
+              "entries": [
+                {
+                  "trigger": "on_clash_win",
+                  "description": "【拼点胜利】施加 2 失衡。",
+                  "operation": {
+                    "plscript": "Apply Effect.Stagger +2 -> @T"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "施加 2 失衡"
+              ]
+            },
+            {
+              "type": "blunt",
+              "level": 3,
+              "printed_text": "打击 1~8：1 物理；施加 2 烧伤",
+              "entries": [
+                "1物理",
+                {
+                  "trigger": "on_dice_hit",
+                  "description": "【命中时】施加 2 烧伤。",
+                  "operation": {
+                    "plscript": "Apply Effect.Burn +2 -> @T"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "施加 2 烧伤"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "cang_feng_ji_lan_shift_barrier",
+          "name": "移障代受",
+          "cost": 1,
+          "anytime_play": [
+            "place"
+          ],
+          "anytime_replace": true,
+          "replace_targets": "ally",
+          "entries": [
+            {
+              "trigger": "on_skill_replaced",
+              "description": "若替换其他友方角色的技能，使该角色获得 1 个人费。",
+              "when": [
+                {
+                  "left": "$event.replaced_card",
+                  "op": "ne",
+                  "right": null
+                },
+                {
+                  "left": "$event.replaced_card.character",
+                  "op": "ne",
+                  "right": "$self"
+                },
+                {
+                  "left": "$event.replaced_card.character.is_alive",
+                  "op": "eq",
+                  "right": true
+                }
+              ],
+              "operation": {
+                "plscript": "Get @G Status.Event | Get Inst Status.ReplacedCard -> Inst-Old | Get Inst-Old Status.Character -> Inst-Ally | Operate TurnCostAdd 1 -> Inst-Ally If @C === @O"
+              }
+            },
+            {
+              "trigger": "on_skill_use",
+              "description": "【使用时】获得 2 强化护盾与 1 偏转力场。",
+              "operation": {
+                "plscript": "Operate Shield reinforced, 2 -> @S | Apply Effect.DeflectionField +1 -> @S"
+              }
+            }
+          ],
+          "dice": [
+            {
+              "type": "block",
+              "level": 3,
+              "roll_max": 10,
+              "printed_text": "招架 1~10：施加 2 烧伤与 2 失衡；【拼点失败】获得 2 护盾",
+              "entries": [
+                {
+                  "trigger": "on_clash_win",
+                  "description": "【拼点胜利】施加 2 烧伤与 2 失衡。",
+                  "operation": {
+                    "plscript": "Apply Effect.Burn +2 -> @T | Apply Effect.Stagger +2 -> @T"
+                  }
+                },
+                {
+                  "trigger": "on_clash_lose",
+                  "description": "【拼点失败】获得 2 护盾。",
+                  "operation": {
+                    "plscript": "Operate Shield normal, 2 -> @S"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "施加 2 烧伤与 2 失衡；【拼点失败】获得 2 护盾"
+              ]
+            },
+            {
+              "type": "blunt",
+              "level": 3,
+              "printed_text": "打击 1~8：1 物理；下回合施加 1 虚弱",
+              "entries": [
+                "1物理",
+                {
+                  "trigger": "on_dice_hit",
+                  "description": "【命中时】下回合对目标施加 1 虚弱。",
+                  "operation": {
+                    "plscript": "Apply Effect.Weakness +1 -> @T After Turn +1"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "下回合施加 1 虚弱"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "cang_feng_ji_lan_thermal_bulwark",
+          "name": "蓄热铁壁",
+          "cost": 2,
+          "ignore_range": 1,
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "description": "【使用时】获得 3 护盾。",
+              "operation": {
+                "plscript": "Operate Shield normal, 3 -> @S"
+              }
+            }
+          ],
+          "dice": [
+            {
+              "type": "block",
+              "level": 4,
+              "printed_text": "招架 1~12：获得 2 强化护盾；施加 3 烧伤与 1 爆燃；【跳过拼点】获得 1 偏转力场并对目标施加 3 烧伤",
+              "entries": [
+                {
+                  "trigger": "on_clash_win",
+                  "description": "【拼点胜利】获得 2 强化护盾，对目标施加 3 烧伤与 1 爆燃。",
+                  "operation": {
+                    "plscript": "Operate Shield reinforced, 2 -> @S | Apply Effect.Burn +3 -> @T | Apply Effect.Deflagration +1 -> @T"
+                  }
+                },
+                {
+                  "trigger": "on_clash_skip",
+                  "description": "【跳过拼点】获得 1 偏转力场并对目标施加 3 烧伤。",
+                  "operation": {
+                    "plscript": "Apply Effect.DeflectionField +1 -> @S | Apply Effect.Burn +3 -> @T If @T != None"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "获得 2 强化护盾；施加 3 烧伤与 1 爆燃；【跳过拼点】1偏转力场并施加3烧伤"
+              ]
+            },
+            {
+              "type": "blunt",
+              "level": 3,
+              "final_bonus": 2,
+              "printed_text": "打击 1~8+2：2 物理；施加 2 失衡",
+              "entries": [
+                "2物理",
+                {
+                  "trigger": "on_dice_hit",
+                  "description": "【命中时】施加 2 失衡。",
+                  "operation": {
+                    "plscript": "Apply Effect.Stagger +2 -> @T"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "施加 2 失衡"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "cang_feng_ji_lan_heavy_pile",
+          "name": "叩门重桩",
+          "cost": 2,
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "description": "【使用时】自身每有 3 点普通护盾，最终点数+1（至多+3）。",
+              "operation": {
+                "plscript": "Get @S Status.Shield | / 3 | Round-Down | Min 3 | Operate SkillFinalAdd Val -> @C"
+              }
+            }
+          ],
+          "dice": [
+            {
+              "type": "blunt",
+              "level": 3,
+              "final_bonus": 1,
+              "printed_text": "打击 1~8+1：1 物理；施加 3 失衡；下回合施加 1 束缚",
+              "entries": [
+                "1物理",
+                {
+                  "trigger": "on_dice_hit",
+                  "description": "【命中时】施加 3 失衡，下回合施加 1 束缚。",
+                  "operation": {
+                    "plscript": "Apply Effect.Stagger +3 -> @T | Apply Effect.Bind +1 -> @T After Turn +1"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "施加 3 失衡；下回合施加 1 束缚"
+              ]
+            },
+            {
+              "type": "blunt",
+              "level": 4,
+              "printed_text": "打击 1~12：2 穿甲；触发失衡爆发；【拼点失败】驻留（跳过伤害部分）",
+              "entries": [
+                "2穿甲",
+                {
+                  "trigger": "on_clash_lose",
+                  "description": "【拼点失败】驻留（跳过伤害部分）。",
+                  "operation": {
+                    "plscript": "Operate QueueHit effects_only -> @D"
+                  }
+                },
+                {
+                  "trigger": "on_dice_hit",
+                  "description": "【命中时】触发失衡爆发。",
+                  "operation": {
+                    "plscript": "Operate Stagger -> @T"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "触发失衡爆发；【拼点失败】驻留（跳过伤害部分）"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "cang_feng_ji_lan_flame_sweep",
+          "name": "排焰冲击",
+          "cost": 3,
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "description": "【使用时】全体友方角色获得 2 强化护盾；自身获得 1 偏转力场。",
+              "operation": {
+                "plscript": "Operate Shield reinforced, 2 -> @S-A | Apply Effect.DeflectionField +1 -> @S"
+              }
+            }
+          ],
+          "dice": [
+            {
+              "type": "block",
+              "level": 4,
+              "final_bonus": 2,
+              "printed_text": "招架 1~12+2：施加 3 烧伤与 3 失衡",
+              "entries": [
+                {
+                  "trigger": "on_clash_win",
+                  "description": "【拼点胜利】施加 3 烧伤与 3 失衡。",
+                  "operation": {
+                    "plscript": "Apply Effect.Burn +3 -> @T | Apply Effect.Stagger +3 -> @T"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "施加 3 烧伤与 3 失衡"
+              ]
+            },
+            {
+              "type": "blunt",
+              "level": 4,
+              "final_bonus": 2,
+              "printed_text": "打击 1~12+2：2 穿甲；施加 1 爆燃；触发失衡爆发；自身每有 2 点护盾，额外施加 1 烧伤（至多 4）",
+              "entries": [
+                "2穿甲",
+                {
+                  "trigger": "on_dice_hit",
+                  "description": "【命中时】施加 1 爆燃并触发失衡爆发，自身每有 2 点护盾额外施加 1 烧伤（至多 4）。",
+                  "operation": {
+                    "plscript": "Apply Effect.Deflagration +1 -> @T | Operate Stagger -> @T | Get @S Status.Shield | / 2 | Round-Down | Min 4 | Apply Effect.Burn + Val -> @T If Val > 0"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "施加 1 爆燃；触发失衡爆发；每 2 护盾额外+1 烧伤（至多 4）"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cang_feng_ji_xia_plscript",
+      "rules_id": "cang_feng_ji_xia",
+      "name": "季夏 plscript",
+      "title": "XIII阶代理人 · 藏锋事务所先遣专员",
+      "faction": "藏锋事务所",
+      "rank": "ELITE",
+      "max_hp": 9,
+      "base_max_duels": 2,
+      "color": "#c44558",
+      "passive_skills": [
+        {
+          "name": "红线缠缚",
+          "entries": [
+            {
+              "trigger": "on_pre_reveal_play",
+              "subject": "source",
+              "hidden": true,
+              "when": [
+                {
+                  "left": "$event.play_mode",
+                  "op": "eq",
+                  "right": "passive"
+                },
+                {
+                  "left": "$event.duel.origin",
+                  "op": "eq",
+                  "right": "pre_reveal"
+                }
+              ],
+              "description": "标记开牌前被动迎击的技能。",
+              "operation": {
+                "plscript": "Set Status.Bool-PassiveGuard = True -> @C"
+              }
+            },
+            {
+              "trigger": "BEFORE PAY_COST",
+              "subject": "source",
+              "when": [
+                {
+                  "left": {
+                    "field": "$event.card.use_state",
+                    "key": "plscript//Bool-PassiveGuard",
+                    "default": false
+                  },
+                  "op": "eq",
+                  "right": true
+                }
+              ],
+              "description": "在开牌前被动迎击时，该技能费用−1。",
+              "operation": {
+                "op": "program",
+                "code": [
+                  1,
+                  "SUB",
+                  0,
+                  "MAX"
+                ]
+              }
+            },
+            {
+              "protection": true,
+              "trigger": "BEFORE RESOLVE_RANGE_DEFICIT",
+              "subject": "source",
+              "when": [
+                {
+                  "left": {
+                    "field": "$event.card.use_state",
+                    "key": "plscript//Bool-PassiveGuard",
+                    "default": false
+                  },
+                  "op": "eq",
+                  "right": true
+                }
+              ],
+              "description": "在开牌前被动迎击时，该技能无视 1 级远程。",
+              "operation": {
+                "op": "program",
+                "code": [
+                  1,
+                  "SUB",
+                  0,
+                  "MAX"
+                ]
+              }
+            },
+            {
+              "trigger": "on_clash_win",
+              "when": [
+                {
+                  "left": "$event.die.type",
+                  "op": "eq",
+                  "right": "evade"
+                },
+                {
+                  "left": {
+                    "field": "$self.turn_state",
+                    "key": "plscript//Val-EvadeTriggers",
+                    "default": 0
+                  },
+                  "op": "lt",
+                  "right": 2
+                }
+              ],
+              "description": "自身的闪避骰子拼点胜利时，对目标施加 2 烧伤与 2 失衡，下回合自身获得 1 迅捷（每回合至多 2 次）。",
+              "operation": {
+                "plscript": "Get @S Status.TurnState -> Inst-Turn | Get Inst-Turn Status.Val-EvadeTriggers ?? 0 | Set Status.Val-EvadeTriggers = Val + 1 -> Inst-Turn | Apply Effect.Burn +2 -> @T | Apply Effect.Stagger +2 -> @T | Apply Effect.Haste +1 -> @S After Turn +1"
+              }
+            }
+          ]
+        },
+        {
+          "name": "顺丝叩响",
+          "entries": [
+            {
+              "trigger": "after_dice_use",
+              "subject": "any",
+              "when": [
+                {
+                  "left": "$event.die",
+                  "op": "ne",
+                  "right": null
+                },
+                {
+                  "left": "$event.die.is_attack",
+                  "op": "eq",
+                  "right": true
+                },
+                {
+                  "left": "$event.clash_result",
+                  "op": "eq",
+                  "right": "lose"
+                },
+                {
+                  "left": "$event.opponent_die",
+                  "op": "ne",
+                  "right": null
+                },
+                {
+                  "left": "$event.opponent_die.type",
+                  "op": "eq",
+                  "right": "evade"
+                },
+                {
+                  "left": "$event.opponent_die.card",
+                  "op": "ne",
+                  "right": null
+                },
+                {
+                  "left": "$event.opponent_die.card.player",
+                  "op": "eq",
+                  "right": "$self.player"
+                },
+                {
+                  "left": "$event.die.card",
+                  "op": "ne",
+                  "right": null
+                },
+                {
+                  "left": "$event.die.card.player",
+                  "op": "ne",
+                  "right": "$self.player"
+                },
+                {
+                  "left": "$event.die.card.character.is_alive",
+                  "op": "eq",
+                  "right": true
+                },
+                {
+                  "left": {
+                    "field": "$event.die.card.character.statuses",
+                    "key": "Stagger",
+                    "default": 0
+                  },
+                  "op": "ge",
+                  "right": 6
+                },
+                {
+                  "left": {
+                    "field": "$self.turn_state",
+                    "key": "滑步点射次数",
+                    "default": 0
+                  },
+                  "op": "lt",
+                  "right": 1
+                }
+              ],
+              "description": "触发【防反】时，或敌方进攻型骰子拼点败给友方闪避骰子且该敌方失衡不低于 6 时，可使用一次 -滑步点射- 对该目标发起攻击（每回合 1 次，选择性触发）。",
+              "operation": {
+                "op": "program",
+                "code": [
+                  {
+                    "literal": {
+                      "title": "滑步点射",
+                      "description": "高失衡敌方进攻骰被友方闪避，是否立即以 -滑步点射- 追击？",
+                      "optional": true,
+                      "options": [
+                        {
+                          "id": "counter_slide_shot",
+                          "label": "使用 -滑步点射-",
+                          "description": "对该敌人发起即时交锋攻击",
+                          "then": {
+                            "op": "program",
+                            "code": [
+                              "$self",
+                              "滑步点射次数",
+                              "$self.turn_state",
+                              "滑步点射次数",
+                              0,
+                              "LOOKUP",
+                              1,
+                              "ADD",
+                              "SET_TURN_STATE",
+                              "$self",
+                              "$self.skill_data",
+                              [
+                                "$event.item.id",
+                                "cang_feng_ji_xia_slide_shot",
+                                "EQ"
+                              ],
+                              "FILTER",
+                              "FIRST",
+                              "SKILL_COPY",
+                              "$event.die.card.character",
+                              "immediate_attack",
+                              "INSERT_AT",
+                              {
+                                "call": "INSERT_SKILL",
+                                "result": "result",
+                                "default": false
+                              },
+                              "POP"
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "CHOOSE_OPTION"
+                ]
+              }
+            },
+            {
+              "trigger": "AFTER STATUS",
+              "subject": "any",
+              "hidden": true,
+              "when": [
+                {
+                  "left": "$event.status",
+                  "op": "eq",
+                  "right": "FatalStagger"
+                },
+                {
+                  "left": "$event.actual_delta",
+                  "op": "gt",
+                  "right": 0
+                },
+                {
+                  "left": "$event.target.player",
+                  "op": "ne",
+                  "right": "$self.player"
+                }
+              ],
+              "description": "本局首次有敌方累计获得 2 次致命失衡时，解锁 -千丝收束·零距礼花- 并本回合交锋数+1。",
+              "operation": {
+                "plscript": "Get @S Status.Val-FatalCount ?? 0 | + 1 | Set Status.Val-FatalCount = Val -> @S | Get @S Status.Bool-Fireworks ?? False | Check Bool == False && Val >= 2 | True: | Set Status.Bool-Fireworks = True -> @S | Get @S-P Status.OutOfCombat | Set Inst-Ult = None | Loop [List] -> Inst-Card | Get Inst-Card Status.ID | Set Inst-Ult = Inst-Card If Inst-Ult == None && Inst == \"cang_feng_ji_xia_fireworks\" | Loop-End | Check Inst-Ult != None | True: | Operate MoveCard hand -> Inst-Ult | Operate TurnDuelsAdd 1 -> @S | Check-End | Check-End"
+              }
+            },
+            {
+              "trigger": "on_clash_win",
+              "when": [
+                {
+                  "left": "$event.die.type",
+                  "op": "eq",
+                  "right": "evade"
+                }
+              ],
+              "description": "本局首次自身闪避骰累计拼赢 4 次时解锁 -千丝收束·零距礼花- 并本回合交锋数+1；此后每当单回合内自身闪避骰拼赢不低于 2 次，再次置入手牌。",
+              "operation": {
+                "plscript": "Get @S Status.Val-Evasions ?? 0 | + 1 -> Val-All | Set Status.Val-Evasions = Val-All -> @S | Get @S Status.TurnState -> Inst-Turn | Get Inst-Turn Status.Val-Evasions ?? 0 | + 1 -> Val-Wins | Set Status.Val-Evasions = Val-Wins -> Inst-Turn | Get @S Status.Bool-Fireworks ?? False | Check Bool == False && Val-All >= 4 | True: | Set Status.Bool-Fireworks = True -> @S | Get @S-P Status.OutOfCombat | Set Inst-Ult = None | Loop [List] -> Inst-Card | Get Inst-Card Status.ID | Set Inst-Ult = Inst-Card If Inst-Ult == None && Inst == \"cang_feng_ji_xia_fireworks\" | Loop-End | Check Inst-Ult != None | True: | Operate MoveCard hand -> Inst-Ult | Operate TurnDuelsAdd 1 -> @S | Check-End | False: | Get @S Status.Bool-Recover ?? False | Check Bool && Val-Wins >= 2 | True: | Get @S-P Status.OutOfCombat | Set Inst-Ult = None | Loop [List] -> Inst-Card | Get Inst-Card Status.ID | Set Inst-Ult = Inst-Card If Inst-Ult == None && Inst == \"cang_feng_ji_xia_fireworks\" | Loop-End | Check Inst-Ult != None | True: | Set Status.Bool-Recover = False -> @S | Operate MoveCard hand -> Inst-Ult | Check-End | Check-End | Check-End"
+              }
+            }
+          ]
+        }
+      ],
+      "skills": [
+        {
+          "id": "cang_feng_ji_xia_slide_shot",
+          "name": "滑步点射",
+          "cost": 0,
+          "out_of_combat": true,
+          "range_level": 1,
+          "description": "本技能仅用作特定效果触发。",
+          "dice": [
+            {
+              "type": "pierce",
+              "level": 3,
+              "roll_max": 10,
+              "printed_text": "突刺 1~10：1 穿甲；施加 1 爆燃；触发失衡爆发；抽 1 卡",
+              "entries": [
+                "1穿甲",
+                {
+                  "trigger": "on_dice_hit",
+                  "description": "【命中时】施加 1 爆燃，触发失衡爆发，抽 1 卡。",
+                  "operation": {
+                    "plscript": "Apply Effect.Deflagration +1 -> @T | Operate Stagger -> @T | Operate Draw 1 -> @S-P"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "施加 1 爆燃；触发失衡爆发；抽 1 卡"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "cang_feng_ji_xia_fireworks",
+          "name": "千丝收束·零距礼花",
+          "cost": 3,
+          "out_of_combat": true,
+          "range_level": 3,
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "description": "【使用时】目标每有 4 层（烧伤+失衡），最终点数+1（至多+4）；施加 1 爆燃。",
+              "when": [
+                {
+                  "left": "$event.target",
+                  "op": "ne",
+                  "right": null
+                }
+              ],
+              "operation": {
+                "plscript": "Get @T [Effect.Burn + Effect.Stagger] | / 4 | Round-Down | Min 4 | Operate SkillFinalAdd Val -> @C | Apply Effect.Deflagration +1 -> @T"
+              }
+            },
+            {
+              "trigger": "after_skill_use",
+              "description": "【使用后】抽 1 卡，移出战斗（此后每当单回合内自身闪避骰子拼点胜利不低于 2 次，再次置入手牌）。",
+              "operation": {
+                "plscript": "Operate Draw 1 -> @S-P | Set Status.Bool-Recover = True -> @S | Operate MoveCard out_of_combat -> @C"
+              }
+            }
+          ],
+          "dice": [
+            {
+              "type": "pierce",
+              "level": 4,
+              "printed_text": "突刺 1~12：1 穿甲；施加 3 失衡；触发失衡爆发",
+              "entries": [
+                "1穿甲",
+                {
+                  "trigger": "on_dice_hit",
+                  "description": "【命中时】施加 3 失衡并触发失衡爆发。",
+                  "operation": {
+                    "plscript": "Apply Effect.Stagger +3 -> @T | Operate Stagger -> @T"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "施加 3 失衡；触发失衡爆发"
+              ]
+            },
+            {
+              "type": "pierce",
+              "level": 4,
+              "printed_text": "突刺 1~12：1 穿甲；施加 3 烧伤；触发失衡爆发",
+              "entries": [
+                "1穿甲",
+                {
+                  "trigger": "on_dice_hit",
+                  "description": "【命中时】施加 3 烧伤并触发失衡爆发。",
+                  "operation": {
+                    "plscript": "Apply Effect.Burn +3 -> @T | Operate Stagger -> @T"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "施加 3 烧伤；触发失衡爆发"
+              ]
+            },
+            {
+              "type": "blunt",
+              "level": 5,
+              "multiplier": 2,
+              "printed_text": "打击 1~16×2：3 穿甲；若目标带有致命失衡，本骰伤害改为超穿甲伤害，否则触发失衡爆发",
+              "entries": [
+                {
+                  "trigger": "on_dice_hit",
+                  "description": "3 穿甲；若目标带有致命失衡改为超穿甲伤害，否则触发失衡爆发。",
+                  "damage_part": {
+                    "amount": 3,
+                    "grade": "pierce"
+                  },
+                  "operation": {
+                    "plscript": "Get @D Status.Type | Get @T Effect.FatalStagger | Check Val > 0 | True: | Operate Damage 3, concept, Inst -> @T | False: | Operate Damage 3, pierce, Inst -> @T | Check-End",
+                    "damage_part": true
+                  }
+                },
+                {
+                  "trigger": "on_dice_hit",
+                  "description": "【命中时】若未升级为超穿甲（不带致命失衡），触发失衡爆发。",
+                  "when": [
+                    {
+                      "left": {
+                        "field": "$event.target.statuses",
+                        "key": "FatalStagger",
+                        "default": 0
+                      },
+                      "op": "eq",
+                      "right": 0
+                    }
+                  ],
+                  "operation": {
+                    "plscript": "Operate Stagger -> @T"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "若目标带有致命失衡改为超穿甲伤害，否则触发失衡爆发"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "cang_feng_ji_xia_probe_wire",
+          "name": "抛丝探虚",
+          "cost": 1,
+          "range_level": 1,
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "description": "【使用时】抽 1 卡；若本次交锋牵制了敌方技能，获得 1 偏转力场。",
+              "operation": {
+                "plscript": "Operate Draw 1 -> @S-P | Get @G Status.Event | Get Inst Status.Duel -> Inst-Duel | Get @S-P Status.Opponent | Get Inst Status.Side | Operate RemainingCards Val -> Inst-Duel | Log | Operate Size List | Log | Apply Effect.DeflectionField +1 -> @S If @T-C != None || Val > 0"
+              }
+            }
+          ],
+          "dice": [
+            {
+              "type": "pierce",
+              "level": 3,
+              "printed_text": "突刺 1~8：1 物理；施加 2 烧伤与 2 失衡",
+              "entries": [
+                "1物理",
+                {
+                  "trigger": "on_dice_hit",
+                  "description": "【命中时】施加 2 烧伤与 2 失衡。",
+                  "operation": {
+                    "plscript": "Apply Effect.Burn +2 -> @T | Apply Effect.Stagger +2 -> @T"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "施加 2 烧伤与 2 失衡"
+              ]
+            },
+            {
+              "type": "evade",
+              "level": 3,
+              "printed_text": "闪避 1~8：获得 2 护盾；施加 2 烧伤；【跳过拼点】下回合获得 1 迅捷",
+              "entries": [
+                {
+                  "trigger": "on_clash_win",
+                  "description": "【拼点胜利】获得 2 护盾，对目标施加 2 烧伤。",
+                  "operation": {
+                    "plscript": "Operate Shield normal, 2 -> @S | Apply Effect.Burn +2 -> @T"
+                  }
+                },
+                {
+                  "trigger": "on_clash_skip",
+                  "description": "【跳过拼点】下回合获得 1 迅捷。",
+                  "operation": {
+                    "plscript": "Apply Effect.Haste +1 -> @S After Turn +1"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "获得 2 护盾；施加 2 烧伤；【跳过拼点】下回合获 1 迅捷"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "cang_feng_ji_xia_slip_defuse",
+          "name": "侧身卸劲",
+          "cost": 1,
+          "dice": [
+            {
+              "type": "evade",
+              "level": 3,
+              "roll_max": 10,
+              "printed_text": "闪避 1~10：回复 1 生命值；施加 2 失衡；【拼点失败】获得 2 护盾",
+              "entries": [
+                {
+                  "trigger": "on_clash_win",
+                  "description": "【拼点胜利】回复 1 生命值，对目标施加 2 失衡。",
+                  "operation": {
+                    "plscript": "Operate Heal 1 -> @S | Apply Effect.Stagger +2 -> @T"
+                  }
+                },
+                {
+                  "trigger": "on_clash_lose",
+                  "description": "【拼点失败】获得 2 护盾。",
+                  "operation": {
+                    "plscript": "Operate Shield normal, 2 -> @S"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "回复 1 生命；施加 2 失衡；【拼点失败】获 2 护盾"
+              ]
+            },
+            {
+              "type": "pierce",
+              "level": 3,
+              "printed_text": "突刺 1~8：1 穿甲；施加 2 烧伤；若在开牌前交锋中使用，施加 1 爆燃并触发失衡爆发",
+              "entries": [
+                "1穿甲",
+                {
+                  "trigger": "on_dice_hit",
+                  "description": "【命中时】施加 2 烧伤；若在开牌前交锋中使用，额外施加 1 爆燃并触发失衡爆发。",
+                  "operation": {
+                    "plscript": "Apply Effect.Burn +2 -> @T | Get @G Status.Event | Get Inst Status.CombatWindow -> Inst-Window | Check Inst-Window == \"pre_reveal\" | True: | Apply Effect.Deflagration +1 -> @T | Operate Stagger -> @T | Check-End"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "施加 2 烧伤；开牌前交锋使用时+1 爆燃并触发失衡爆发"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "cang_feng_ji_xia_thermal_snare",
+          "name": "导热绊索",
+          "cost": 2,
+          "range_level": 1,
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "description": "【使用时】使下交锋中首个友方技能所属角色获得 2 护盾与 1 偏转力场。",
+              "operation": {
+                "plscript": "Get @G Status.ActiveDuelspace | Operate SlotAtOffset 1 -> Inst | Log -> Inst-Next | Check Inst-Next != None | True: | Get @S-P Status.Side | Operate SlotCards Val -> Inst-Next | Log | Set Inst-First = None | Loop [List] -> Inst-Card | Get Inst-Card Status.Character | Get Inst Status.IsAlive | Set Inst-First = Inst If Bool && Inst-First == None | Loop-End | Check Inst-First != None | True: | Operate Shield normal, 2 -> Inst-First | Apply Effect.DeflectionField +1 -> Inst-First | Check-End | Check-End"
+              }
+            }
+          ],
+          "dice": [
+            {
+              "type": "evade",
+              "level": 3,
+              "final_bonus": 2,
+              "printed_text": "闪避 1~8+2：施加 3 烧伤；下回合施加 1 束缚；【跳过拼点】施加 2 烧伤与 2 失衡",
+              "entries": [
+                {
+                  "trigger": "on_clash_win",
+                  "description": "【拼点胜利】施加 3 烧伤，下回合施加 1 束缚。",
+                  "operation": {
+                    "plscript": "Apply Effect.Burn +3 -> @T | Apply Effect.Bind +1 -> @T After Turn +1"
+                  }
+                },
+                {
+                  "trigger": "on_clash_skip",
+                  "description": "【跳过拼点】对目标施加 2 烧伤与 2 失衡。",
+                  "when": [
+                    {
+                      "left": "$event.target",
+                      "op": "ne",
+                      "right": null
+                    }
+                  ],
+                  "operation": {
+                    "plscript": "Apply Effect.Burn +2 -> @T | Apply Effect.Stagger +2 -> @T"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "施加 3 烧伤；下回合 1 束缚；【跳过拼点】2 烧伤与 2 失衡"
+              ]
+            },
+            {
+              "type": "pierce",
+              "level": 3,
+              "roll_max": 10,
+              "printed_text": "突刺 1~10：1 穿甲；施加 1 爆燃与 3 失衡",
+              "entries": [
+                "1穿甲",
+                {
+                  "trigger": "on_dice_hit",
+                  "description": "【命中时】施加 1 爆燃与 3 失衡。",
+                  "operation": {
+                    "plscript": "Apply Effect.Deflagration +1 -> @T | Apply Effect.Stagger +3 -> @T"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "施加 1 爆燃与 3 失衡"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "cang_feng_ji_xia_flank_pistol",
+          "name": "绕后温压铳",
+          "cost": 2,
+          "ignore_range": 2,
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "description": "【使用时】若己方速度高于对方，最终点数+2。",
+              "operation": {
+                "plscript": "Get @S-P Status.Speed -> Val-Speed | Get @S-P Status.Opponent | Get Inst Status.Speed | Operate SkillFinalAdd 2 -> @C If Val-Speed > Val"
+              }
+            }
+          ],
+          "dice": [
+            {
+              "type": "evade",
+              "level": 4,
+              "printed_text": "闪避 1~12：使目标本交锋内后续骰子最终点数−2；施加 2 失衡",
+              "entries": [
+                {
+                  "trigger": "on_clash_win",
+                  "description": "【拼点胜利】使目标本交锋内后续骰子最终点数−2，施加 2 失衡。",
+                  "operation": {
+                    "op": "program",
+                    "code": [
+                      "$event.target",
+                      "Stagger",
+                      2,
+                      "STATUS",
+                      "$event.opponent_card",
+                      null,
+                      "EQ",
+                      "NOT",
+                      [
+                        {
+                          "schedule": {
+                            "event": "before_dice_use",
+                            "source": "$self",
+                            "target": "$event.target",
+                            "after_turns": 0,
+                            "through_turns": 0,
+                            "uses": 99,
+                            "require_source_alive": false,
+                            "require_target_alive": false,
+                            "capture": {
+                              "card": "$event.opponent_card",
+                              "duel": "$event.duel"
+                            },
+                            "when": [
+                              {
+                                "left": "$event.card",
+                                "op": "eq",
+                                "right": "$event.scheduled.capture.card"
+                              },
+                              {
+                                "left": "$event.duel",
+                                "op": "eq",
+                                "right": "$event.scheduled.capture.duel"
+                              },
+                              {
+                                "left": "$event.die.destroyed",
+                                "op": "eq",
+                                "right": false
+                              }
+                            ],
+                            "then": [
+                              "$event.die",
+                              -2,
+                              "DIE_FINAL_ADD"
+                            ]
+                          }
+                        }
+                      ],
+                      "WHEN"
+                    ]
+                  }
+                }
+              ],
+              "printed_effects": [
+                "使目标本交锋后续骰子最终点数−2；施加 2 失衡"
+              ]
+            },
+            {
+              "type": "pierce",
+              "level": 4,
+              "printed_text": "突刺 1~12：2 穿甲；施加 3 烧伤；触发失衡爆发",
+              "entries": [
+                "2穿甲",
+                {
+                  "trigger": "on_dice_hit",
+                  "description": "【命中时】施加 3 烧伤并触发失衡爆发。",
+                  "operation": {
+                    "plscript": "Apply Effect.Burn +3 -> @T | Operate Stagger -> @T"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "施加 3 烧伤；触发失衡爆发"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "cang_feng_ji_xia_deadwire_strangle",
+          "name": "死线绞杀",
+          "cost": 3,
+          "range_level": 2,
+          "entries": [
+            {
+              "trigger": "on_skill_use",
+              "description": "【使用时】获得 1 偏转力场；目标每有 5 层（烧伤+失衡），进攻型骰子伤害+1（至多+2）。",
+              "operation": {
+                "plscript": "Apply Effect.DeflectionField +1 -> @S | Check @T != None | True: | Get @T [Effect.Burn + Effect.Stagger] | / 5 | Round-Down | Min 2 | Set Status.Val-Deadwire = Val -> @C | Check-End"
+              }
+            },
+            {
+              "trigger": "BEFORE DAMAGE",
+              "subject": "source",
+              "hidden": true,
+              "when": [
+                {
+                  "left": "$event.damage_part",
+                  "op": "eq",
+                  "right": true
+                },
+                {
+                  "left": "$event.damage_die.is_attack",
+                  "op": "eq",
+                  "right": true
+                }
+              ],
+              "description": "目标每有 5 层（烧伤+失衡），进攻型骰子伤害+1（至多+2）。",
+              "operation": {
+                "plscript": "Get @G Status.Event | Get Inst Status.DamageDie -> Inst-Hit | Get Inst-Hit Status.Card -> Inst-Card | Check Inst-Card === @O | True: | Get @O Status.Val-Deadwire ?? 0 | Operate AddDamageModifier modifiers, damage_add, Val, normal -> @T | Check-End"
+              }
+            }
+          ],
+          "dice": [
+            {
+              "type": "evade",
+              "level": 4,
+              "final_bonus": 2,
+              "printed_text": "闪避 1~12+2：施加 3 烧伤与 1 爆燃",
+              "entries": [
+                {
+                  "trigger": "on_clash_win",
+                  "description": "【拼点胜利】施加 3 烧伤与 1 爆燃。",
+                  "operation": {
+                    "plscript": "Apply Effect.Burn +3 -> @T | Apply Effect.Deflagration +1 -> @T"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "施加 3 烧伤与 1 爆燃"
+              ]
+            },
+            {
+              "type": "pierce",
+              "level": 4,
+              "final_bonus": 2,
+              "printed_text": "突刺 1~12+2：2 穿甲；触发失衡爆发；若目标因此获得致命失衡，回复 1 生命值并抽 1 卡",
+              "entries": [
+                "2穿甲",
+                {
+                  "trigger": "on_dice_hit",
+                  "description": "【命中时】触发失衡爆发；若因此获得致命失衡，回复 1 生命值并抽 1 卡。",
+                  "operation": {
+                    "plscript": "Operate Stagger -> @T | Log -> Bool-Burst | Check Bool-Burst == True | True: | Operate Heal 1 -> @S | Operate Draw 1 -> @S-P | Check-End"
+                  }
+                }
+              ],
+              "printed_effects": [
+                "触发失衡爆发；若因此致命失衡，回复 1 生命并抽 1 卡"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

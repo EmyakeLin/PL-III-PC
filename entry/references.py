@@ -12,7 +12,11 @@ def read_path(value, fields, *, missing=_STRICT):
             raise ValueError(f"无效的词条字段 {field!r}")
         if value is None:
             return None
-        if isinstance(value, Mapping):
+        # A second printing has its own roster ID. Original authored rules
+        # still identify the character, even when both printings share a team.
+        if field == "id" and hasattr(value, "rules_id"):
+            value = value.rules_id
+        elif isinstance(value, Mapping):
             value = value.get(field)
         else:
             try:

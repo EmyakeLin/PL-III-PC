@@ -19,7 +19,7 @@ class WaaEastFourTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.roster = {spec["name"]: spec for spec in load_characters_from_packs()
-                      if spec.get("faction") == "WAA东部四科"}
+                      if spec.get("faction") == "WAA东部四科" and not spec["id"].endswith("_plscript")}
 
     def setUp(self):
         self.log = self.enterContext(redirect_stdout(io.StringIO()))
