@@ -11,7 +11,8 @@ from entry.scheduling import schedule_effect
 from models.card import Card, CardState
 from models.character import SHIELD_FIELDS, _public_amount
 from models.die_response import DieResponse, SkillDieTemplate
-from models.duel import DuelSlot
+from models.duel import DuelSlot, remaining_for_side, slot_offset
+from models.actions import action
 from models.opcode import OpCode
 from models.values import ValueBounds
 
@@ -325,10 +326,7 @@ def handle_slot_cards(ctx):
         ctx.push(list(slot.get_rear_content(side)))
         return
     if ctx.current_op == OpCode.REMAINING_CARDS:
-        front = slot.get_content(side)[slot.current_card_index.get(side, 0):]
-        rear = (slot.get_rear_content(side)[slot.rear_card_index.get(side, 0):]
-                if slot.has_valid_front_anchor(side) else [])
-        ctx.push([*front, *rear])
+        ctx.push(remaining_for_side(slot, side))
         return
     ctx.push(slot.all_side_cards(side))
 
@@ -352,8 +350,7 @@ def handle_opponent(ctx):
 
 def handle_slot_offset(ctx):
     offset, space = ctx.pop(), ctx.pop()
-    index = space.current_duel_index + offset
-    ctx.push(space.space[index] if 0 <= index < len(space.space) else None)
+    ctx.push(slot_offset(space, offset))
 
 
 def handle_skill_restricted(ctx):
@@ -503,6 +500,7 @@ def handle_turn_draw_count(ctx):
     return max(0, count)
 
 
+@action("Player", "int", receipt="moved")
 def handle_draw(ctx):
     count, player = ctx.pop(), ctx.pop()
     draw = player.cardspace.draw
@@ -512,6 +510,7 @@ def handle_draw(ctx):
             break
         draw.move_card_to(0, player.cardspace.hand)
         moved += 1
+    ctx.event["moved"] = moved
     if moved:
         ctx.record("cards_drawn", side=player.side, count=moved)
 
@@ -579,6 +578,7 @@ def handle_pay_cost(ctx):
     return True
 
 
+@action("Player", "int")
 def handle_next_turn_cost(ctx):
     amount, player = ctx.pop(), ctx.pop()
     player.next_turn_common_cost += amount
@@ -1110,6 +1110,7 @@ def handle_damage_status(ctx):
     return factor
 
 
+@action("Character", "number", defaults=("normal", None), receipt="hp_lost")
 def handle_damage(ctx):
     attack_type, grade, amount, target = ctx.pop(), ctx.pop(), ctx.pop(), ctx.pop()
     if target == "target":
@@ -1195,6 +1196,7 @@ def handle_damage(ctx):
     return damage
 
 
+@action("Character", "number")
 def handle_heal(ctx):
     amount, target = ctx.pop(), ctx.pop()
     actual = target.heal(amount)
@@ -1204,6 +1206,7 @@ def handle_heal(ctx):
     return actual
 
 
+@action("Character", "int")
 def handle_heal_lightcore(ctx):
     amount, target = ctx.pop(), ctx.pop()
     if target is None or not target.is_alive:
@@ -1215,6 +1218,7 @@ def handle_heal_lightcore(ctx):
     return recovered
 
 
+@action("Character", "int")
 def handle_lightcore_damage(ctx):
     amount, target = max(0, int(ctx.pop())), ctx.pop()
     if target == "target":
@@ -1264,6 +1268,7 @@ def handle_lightcore_damage(ctx):
     return amount
 
 
+@action("Character", "int")
 def handle_real_damage(ctx):
     amount, target = max(0, int(ctx.pop())), ctx.pop()
     if target == "target":
@@ -1378,6 +1383,7 @@ def handle_resolve_status_amount(ctx):
     return ctx.event["value_ref"].apply(amount)
 
 
+@action("Character", "str", "int", receipt="actual_delta")
 def handle_status(ctx):
     amount, name, target = ctx.pop(), ctx.pop(), ctx.pop()
     if target is None or not target.is_alive:
@@ -1405,6 +1411,7 @@ def handle_status(ctx):
     return total
 
 
+@action("Character", "str", "dynamic")
 def handle_spend_status(ctx):
     """Apply a spend after price modifiers, preserving the balance on a failed conditional payment."""
     requested, name, target = ctx.pop(), ctx.pop(), ctx.pop()

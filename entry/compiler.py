@@ -72,6 +72,9 @@ def compile_program(tokens, *, expand=expand_command):
                     def compile_body(body):
                         return Program(tuple(compile_items(body, path)))
                     yield from compile_items(expand_schedule(token["schedule"], compile_body), path)
+                elif "interface" in token:
+                    from entry.interfaces import Interface
+                    yield Interface(**token)
                 elif "literal" in token:
                     yield token["literal"]
                 elif "call" in token:

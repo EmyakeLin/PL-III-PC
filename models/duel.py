@@ -1,8 +1,35 @@
+from typing import TYPE_CHECKING
+
 from models.card import CardState
+from models.observations import fact, observable
 from models.opcode import OpCode
 
+if TYPE_CHECKING:
+    from game import Game
+    from models.card import Card
+    from models.character import Character
+    from models.dice import Dice
+    from player.player import Player
 
+
+def slot_offset(space, offset):
+    index = space.current_duel_index + offset
+    return space.space[index] if 0 <= index < len(space.space) else None
+
+
+def remaining_for_side(slot, side):
+    front = slot.get_content(side)[slot.current_card_index.get(side, 0):]
+    rear = (slot.get_rear_content(side)[slot.rear_card_index.get(side, 0):]
+            if slot.has_valid_front_anchor(side) else [])
+    return [*front, *rear]
+
+
+@observable
 class DuelSpace:
+    game: "Game"
+    space: "list[DuelSlot]"
+    current_duel_index: int
+
     def __init__(self, game):
         self.game = game
         self.space = []
@@ -24,7 +51,12 @@ class DuelSpace:
         return next((i for i in range(len(self.space)) if self.is_empty_duel(target_side, i)),
                     len(self.space))
 
-    def has_next_duel(self):
+    @fact
+    def slot_offset(self, offset: int) -> "DuelSlot":
+        return slot_offset(self, offset)
+
+    @fact
+    def has_next_duel(self) -> bool:
         return any(
             any(slot.content.values())
             or any(slot.rear_content.values())
@@ -33,7 +65,28 @@ class DuelSpace:
         )
 
 
+@observable
 class DuelSlot:
+    game: "Game"
+    settled: bool
+    end_requested: bool
+
+    @fact
+    def cards(self, player: "Player") -> "list[Card]":
+        return tuple(self.get_content(player.side))
+
+    @fact
+    def rear_cards(self, player: "Player") -> "list[Card]":
+        return tuple(self.get_rear_content(player.side))
+
+    @fact
+    def rear_limit(self, player: "Player") -> int:
+        return self.get_rear_capacity(player.side)
+
+    @fact
+    def damage_received(self, actor: "Character") -> int:
+        return self.damage_taken.get(actor, 0)
+
     def __init__(self, game=None):
         self.game = game
         self.content = {}
@@ -51,6 +104,26 @@ class DuelSlot:
 
     def add_content(self, side, content):
         self.content.setdefault(side, []).append(content)
+
+    @fact
+    def front_index(self, player: "Player") -> int:
+        return self.current_card_index.get(player.side, 0)
+
+    @fact
+    def rear_index(self, player: "Player") -> int:
+        return self.rear_card_index.get(player.side, 0)
+
+    @fact
+    def remaining_cards(self, player: "Player") -> "list[Card]":
+        return remaining_for_side(self, player.side)
+
+    @fact
+    def lost_stacks(self, player: "Player", name: str) -> int:
+        return self.status_lost.get((player.side, name), 0)
+
+    @fact
+    def used_skills(self, player: "Player") -> "list[str]":
+        return tuple(data.get("id") for data in self.used_skill_faces.get(player.side, ()))
 
     def get_content(self, side):
         return self.content.get(side, [])
@@ -268,7 +341,13 @@ class DuelSlot:
         return " / ".join(parts)
 
 
+@observable
 class ClashPair:
+    rerolls: int
+    split: bool
+    skipped: bool
+    drawn: bool
+
     def __init__(self, dice_dict, *, lane_dice=None):
         if len(dice_dict) > 2:
             raise ValueError("每次拼点最多两方")
@@ -285,8 +364,17 @@ class ClashPair:
         self.drawn = False
         self.unopposed_results = {}
 
-    def all_dice(self):
+    @fact
+    def all_dice(self) -> "list[Dice]":
         return tuple(self.lane_dice.values())
+
+    @fact
+    def result(self, player: "Player", lane: str) -> str:
+        return self.lane_results.get((player.side, lane))
+
+    @fact
+    def lane_die(self, player: "Player", lane: str) -> "Dice":
+        return self.lane_dice.get((player.side, lane))
 
     def opposing_threshold(self, side, lane):
         enemy = next((s for s in self.dice_dict if s != side), None)

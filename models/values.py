@@ -1,5 +1,17 @@
+from typing import TYPE_CHECKING
+
+from models.observations import observable
+
+if TYPE_CHECKING:
+    from numbers import Number as number
+
+
+@observable
 class ValueBounds:
     """Bounds attached to one evaluation, applied after its ordinary modifiers."""
+    minimum: "number"
+    maximum: "number"
+
 
     def __init__(self):
         self.minimum = float("-inf")

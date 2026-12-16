@@ -1,11 +1,38 @@
 """开牌前的公开声明和延迟牵制。牌进入同一套双方交锋管线结算。"""
 
+from typing import TYPE_CHECKING
+
 from entry.play_conditions import record_card_play
 from models.card import CardState, allows_interception
 from models.duel import DuelSlot, DuelSpace
+from models.observations import observable
+
+if TYPE_CHECKING:
+    from game import Game
+    from models.card import Card
+    from models.character import Character
+    from models.dice import Dice
+    from player.player import Player
 
 
+@observable
 class PreRevealDuel(DuelSlot):
+    attack_card: "Card"
+    intercept_card: "Card"
+    pulled_card: "Card"
+    required_card: "Card"
+    trigger_card: "Card"
+    attacking_side: int
+    target_duel_index: int
+    target_character: "Character"
+    resolved_target: "Character"
+    trigger_die: "Dice"
+    origin: str
+    trigger_name: str
+    interceptable: bool
+    preserve_target: bool
+    ready: bool
+
     def __init__(self, game, attack_card, character, duel_index, *, pre_reveal=True):
         super().__init__(game)
         self.attack_card = attack_card
@@ -78,7 +105,14 @@ class PreRevealDuel(DuelSlot):
         return target if target is not None and target.is_alive else None
 
 
+@observable
 class PreRevealPhase:
+    game: "Game"
+    actor: "Player"
+    attacker: "Player"
+    phase: str
+    space: "DuelSpace"
+
     def __init__(self, game):
         self.game = game
         self.space = DuelSpace(game)

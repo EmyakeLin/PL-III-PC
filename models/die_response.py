@@ -2,6 +2,7 @@ from copy import copy, deepcopy
 from dataclasses import dataclass, field
 
 from models.card import Card
+from models.observations import observable
 
 
 def _copy_use_state(state):
@@ -24,6 +25,7 @@ def _copy_use_state(state):
 
 
 @dataclass(frozen=True)
+@observable
 class SkillDieTemplate:
     card: Card
     position: int
@@ -51,6 +53,7 @@ class SkillDieTemplate:
 
 
 @dataclass(eq=False)
+@observable
 class DieResponse:
     template: SkillDieTemplate
     trigger: str

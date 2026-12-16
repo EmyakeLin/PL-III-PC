@@ -1,0 +1,46 @@
+{
+  "faction": "Workshop",
+  "characters": [{
+    "id": "Primer",
+    "name": "Primer",
+    "rank": "NORMAL",
+    "max_hp": 24,
+    "speed_die": [2, 5],
+    "passive_skills": [{
+      "trigger": "on_turn_start",
+      "operation": {"plscript": "Get @S Status.HandCount | Apply Effect.Energy +1 -> @S If Val >= 3"}
+    }],
+    "skills": [
+      {
+        "id": "Spark", "name": "Spark", "cost": 0,
+        "entries": [{
+          "trigger": "on_skill_use",
+          "operation": {"plscript": "Get @S Effect.Energy | Set Status.Bool-Charged = Val >= 1 -> @O"}
+        }],
+        "dice": [{
+          "type": "slash", "level": 2,
+          "entries": [{
+            "trigger": "on_dice_hit",
+            "operation": {"plscript": "Get @C Status.Bool-Charged | Apply Effect.Burn +2 -> @T If Bool | Get @O Status.Value | Operate Damage Val -> @T", "damage_part": true}
+          }]
+        }]
+      },
+      {
+        "id": "Recover", "name": "Recover", "cost": 0,
+        "entries": [{
+          "trigger": "on_skill_use",
+          "operation": {"plscript": "Get @S [Status.MaxHP - Status.HP] | Min 2 | Operate Heal Val -> @S"}
+        }],
+        "dice": [{"type": "slash", "level": 1, "entries": [{
+          "trigger": "on_dice_hit", "operation": {"plscript": "Operate Damage 1 -> @T", "damage_part": true}
+        }]}]
+      },
+      {
+        "id": "Kindle", "name": "Kindle", "cost": 0,
+        "dice": [{"type": "slash", "level": 2, "entries": [{
+          "trigger": "on_dice_hit", "operation": {"plscript": "Apply Effect.Burn +1 -> @T"}
+        }]}]
+      }
+    ]
+  }]
+}

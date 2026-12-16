@@ -1,10 +1,35 @@
+from dataclasses import dataclass
 from enum import Enum, auto
+from typing import TYPE_CHECKING
 
-from entry.authority import (CARD_TRAITS, DIE_TRAITS, NORMAL, action_by, printed_entries, printed_power,
-                             printed_traits, trait_rank, validate_trait_authority)
-from entry.predicates import Calculation, Conditional, Rank, Reference, compile_value, compile_when, read_value
+from entry.authority import (
+    CARD_TRAITS,
+    DIE_TRAITS,
+    NORMAL,
+    action_by,
+    printed_entries,
+    printed_power,
+    printed_traits,
+    trait_rank,
+    validate_trait_authority,
+)
+from entry.predicates import (
+    Calculation,
+    Conditional,
+    Rank,
+    Reference,
+    compile_value,
+    compile_when,
+    read_value,
+)
 from models.conditions import matches_value, skill_state_allows
+from models.observations import fact, observable
 from models.opcode import OpCode
+
+if TYPE_CHECKING:
+    from models.character import Character
+    from models.dice import Dice
+    from player.player import Player
 
 
 RANGE_NAMES = ("近战", "普通远程", "强化远程", "极限远程")
@@ -131,7 +156,111 @@ class CardState(Enum):
     NEGATED = auto()
 
 
+@observable
+@dataclass(frozen=True)
+class PrintedDie:
+    type: str
+    level: int
+    position: int
+    is_repeat: bool
+    roll_max: int
+
+    @classmethod
+    def snapshot(cls, data, index, repeat=False):
+        from models.dice import DiceLevel, dice_value_range
+        level = data.get("level", 1)
+        return cls(data["type"], level, index + 1, repeat,
+                   data.get("roll_max", dice_value_range[DiceLevel(level)][1]))
+
+
+@observable
 class Card:
+    instance_id: int
+    cost: int
+    range_level: int
+    ignore_range: int
+    range_deficit: int
+    current_dice_index: int
+    level_bonus: int
+    final_bonus: int
+    id: str
+    name: str
+    deck_name: str
+    state: str
+    player: "Player"
+    character: "Character"
+    deck_owner: "Character"
+    printed_owner: "Character"
+    range_opponent: "Card"
+    temporary: bool
+    ignore_conditions: bool
+    form_locked: bool
+    out_of_combat: bool
+    destroyed: bool
+    use_effects_resolved: bool
+
+    def visible_to(self, viewer):
+        if viewer is self.player:
+            return True
+        if self.state is CardState.PLACED_FACE_DOWN:
+            return False
+        zones = self.player.cardspace
+        return not any(self in pile.content for pile in (zones.hand, zones.draw, zones.decisive))
+
+    @fact
+    def form(self) -> str:
+        return self._form
+
+    @fact
+    def has_next_die(self) -> bool:
+        return not self.destroyed and self.current_dice_index < len(self._dice_order)
+
+    @fact
+    def printed_cost(self) -> int:
+        return self.printed_data.get("cost", 0)
+
+    @fact
+    def printed_dice(self) -> "list[PrintedDie]":
+        return tuple(PrintedDie.snapshot(spec, i) for i, spec in enumerate(self.dice))
+
+    @fact
+    def dice_count(self) -> int:
+        return len(self.dice)
+
+    @fact
+    def planned_faces(self) -> "list[PrintedDie]":
+        """Inspect pending faces, including a requested repeat, without creating any live dice."""
+        if self.destroyed:
+            return ()
+        order = list(self._dice_order)
+        live = list(self.instantiated_dice or [None] * len(order))
+        self._project_repeat(order, live)
+        faces = []
+        for index in range(self.current_dice_index, len(order)):
+            printed_index, repeated = order[index]
+            data, die = self.dice[printed_index], live[index]
+            if data["type"] == "skip" or not skill_state_allows(self.use_state, data.get("requires_skill_state")):
+                continue
+            if die is not None and (die.destroyed or not die.can_afford_use()):
+                continue
+            cost = data.get("resource_cost")
+            if die is None and cost and data["type"] != "blank" and self.character.spendable_status(cost["status"]) < cost["amount"]:
+                continue
+            faces.append(PrintedDie.snapshot(data, printed_index, repeated))
+        return tuple(faces)
+
+    @fact
+    def remaining_dice_count(self) -> int:
+        return 0 if self.destroyed else max(0, len(self._dice_order) - self.current_dice_index)
+
+    @fact
+    def materialized_dice(self) -> "list[Dice]":
+        return tuple(die for die in self.instantiated_dice or () if die is not None)
+
+    @fact
+    def skill_use_count(self) -> int:
+        return self.character.skill_use_count(self) if self.character else None
+
     def __init__(self, player, data, character=None, *, temporary=False):
         validate_skill_traits(data)
         game = getattr(player, "game", None)
@@ -178,7 +307,8 @@ class Card:
             character.conditional_cards.append(self)
             self.refresh_status_form()
 
-    def meets_use_requirements(self):
+    @fact
+    def meets_use_requirements(self) -> bool:
         if self.ignore_conditions:
             return True
         return (all(self.character is not None and self.character.statuses.get(name, 0) >= minimum
@@ -190,7 +320,8 @@ class Card:
         return self.deck_owner.player.cardspace.zone(self.deck_name)
 
     @property
-    def can_open_pre_reveal(self):
+    @fact
+    def can_open_pre_reveal(self) -> "bool":
         if self.effective_range > 0 or self.data.get("pre_reveal"):
             return True
         required = self.data.get("pre_reveal_requires_status", {})
@@ -198,7 +329,8 @@ class Card:
             self.character.statuses.get(name, 0) >= count for name, count in required.items())
 
     @property
-    def range_target(self):
+    @fact
+    def range_target(self) -> "Character":
         game = getattr(self.player, "game", None)
         if game is not None and game.pipeline.in_duel_phase:
             sides = game.pipeline.side_pipelines
@@ -210,9 +342,6 @@ class Card:
                 if pipe.target is not None:
                     return pipe.target
         return self.range_opponent.character if self.range_opponent is not None else None
-
-    def has_next_die(self):
-        return not self.destroyed and self.current_dice_index < len(self._dice_order)
 
     def get_current_die(self, game, *, register=True):
         while self.has_next_die():
@@ -363,13 +492,15 @@ class Card:
             self.character.conditional_cards.remove(self)
 
     @property
-    def effective_range(self):
+    @fact
+    def effective_range(self) -> "int":
         if self.explicitly_disables(NORMAL):
             return 0
         return min(3, range_trait(self.data, "range_level", self) + self.use_state.get("range_bonus", 0))
 
     @property
-    def effective_ignore_range(self):
+    @fact
+    def effective_ignore_range(self) -> "int":
         return self.range_ignored(self.data, self.range_opponent)
 
     def range_ignored(self, face, opponent):
@@ -403,7 +534,8 @@ class Card:
                                       target=opponent.character, opponent_card=opponent, reason="range")
 
     @property
-    def blanked(self):
+    @fact
+    def blanked(self) -> "bool":
         return self.range_deficit >= 3 or self.explicitly_disables(NORMAL)
 
     @property
@@ -483,20 +615,24 @@ class Card:
         return max(own, own_die), max(other, other_die)
 
     def _sync_requested_repeat(self):
-        if self.instantiated_dice and self.has_next_die():
+        self._project_repeat(self._dice_order, self.instantiated_dice)
+
+    def _project_repeat(self, order, live):
+        if live and self.has_next_die():
             index = self.current_dice_index
-            die = self.instantiated_dice[index]
+            die = live[index]
             if die is None:
                 return
             requested = die.repeat_requested and not die.destroyed
             if requested and not die.repeat_materialized:
-                printed_index, _ = self._dice_order[index]
-                self._dice_order.insert(index + 1, (printed_index, True))
-                self.instantiated_dice.insert(index + 1, None)
+                printed_index, _ = order[index]
+                order.insert(index + 1, (printed_index, True))
+                live.insert(index + 1, None)
             elif die.repeat_materialized and not requested:
-                del self._dice_order[index + 1]
-                del self.instantiated_dice[index + 1]
-            die.repeat_materialized = requested
+                del order[index + 1]
+                del live[index + 1]
+            if order is self._dice_order:
+                die.repeat_materialized = requested
 
     def advance_die(self):
         self._sync_requested_repeat()

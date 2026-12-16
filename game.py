@@ -1,5 +1,6 @@
 import random
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 from context.context import Context
 from gamerule import GameRule
@@ -7,16 +8,59 @@ from loader import base_effects
 from models.card import CardState
 from models.character import Character
 from models.duel import DuelSpace
+from models.observations import fact, observable
 from models.opcode import OpCode
 from models.pre_reveal import PreRevealPhase
 from models.special_actions import SpecialActions
 from models.turn_history import TurnHistory
-from player.draw_choice import InvalidBottomSelection
 from pipeline.pipeline import Pipeline
 from pipeline.pipeline_steps import step_list
+from player.draw_choice import InvalidBottomSelection
+
+if TYPE_CHECKING:
+    from typing import Any as dynamic
+
+    from models.card import Card
+    from models.duel import DuelSlot
+    from models.observations import Event
+    from player.draw_choice import DrawChoice
+    from player.player import Player
 
 
+@observable
 class Game:
+    turn_count: int
+    turn_number: int
+    placed_this_window: int
+    placement_capacity: int
+    is_over: bool
+    cards_revealed: bool
+    turn_ending: bool
+    players: "list[Player]"
+    ended_player: "list[Player]"
+    first_player: "Player"
+    placing: "Player"
+    winner: "Player"
+    used_cards: "list[Card]"
+    gamerule: "GameRule"
+    turn_history: "TurnHistory"
+    duelspace: "DuelSpace"
+    pre_reveal: "PreRevealPhase"
+    pipeline: "Pipeline"
+    event: "Event"
+    special: "SpecialActions"
+    pending_draw: "DrawChoice"
+    last_step: "dynamic"
+
+    @fact
+    def duel_offset(self, offset: int) -> "list[dynamic]":
+        space, index = self.duel_position()
+        return space, index + offset
+
+    @fact
+    def slots(self) -> "list[DuelSlot]":
+        return tuple(self.board_slots())
+
     def __init__(self, players, rng=None):
         self.players = list(players)
         if len(self.players) != 2 or len({p.side for p in self.players}) != 2:
@@ -62,6 +106,9 @@ class Game:
         rosters = tuple(rosters)
         if len(rosters) != len(self.players) or any(not roster for roster in rosters):
             raise ValueError("每个席位都需要一份非空出战阵容")
+        from entry.pls.native import Native, contains_script
+        if contains_script(rosters):
+            rosters = Native(self).prepare_rosters(rosters)
         for player, roster in zip(self.players, rosters):
             for data in roster:
                 character = Character(data, player)
@@ -102,7 +149,8 @@ class Game:
         return self.last_step
 
     @property
-    def active_duelspace(self):
+    @fact
+    def active_duelspace(self) -> "DuelSpace":
         if self.pipeline.interrupt_space is not None:
             return self.pipeline.interrupt_space
         if self.pre_reveal.phase == "resolving":
@@ -115,7 +163,8 @@ class Game:
         yield from self.special.duels
 
     @property
-    def resolving_duel(self):
+    @fact
+    def resolving_duel(self) -> "DuelSlot":
         if self.pipeline.in_duel_phase:
             return self.pipeline._get_current_duel()
         return None

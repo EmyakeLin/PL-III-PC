@@ -3,6 +3,8 @@ the central pipeline may insert a whole child section in front of the remainder.
 """
 
 from dataclasses import dataclass
+
+from models.observations import fact, observable
 from models.pack_types import PackType
 
 NEXT_CARD = "wait_skill_section_expand_check"
@@ -14,12 +16,14 @@ NEXT_DUEL = "wait_duel_section_expand_check"
 
 
 @dataclass(frozen=True)
+@observable
 class CombatStep:
     id: str
     pack_type: PackType
 
     @property
-    def is_wait(self):
+    @fact
+    def is_wait(self) -> "bool":
         return self.id.startswith("wait_")
 
 

@@ -3,6 +3,7 @@
 Run with python -m unittest tests.entry_semantics.
 """
 MODULES = (
+    "tests.test_pls_interfaces",
     "tests.test_effect_ids",
     "tests.test_angel",
     "tests.test_empire_first_sequence",

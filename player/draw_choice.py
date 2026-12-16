@@ -1,14 +1,22 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
+
+from models.observations import fact, observable
+
+if TYPE_CHECKING:
+    from models.card import Card
+    from player.player import Player
 
 
 class InvalidBottomSelection(ValueError):
     """The candidate list or submitted ordering could not be accepted."""
 
 
+@observable
 @dataclass(frozen=True)
 class DrawChoice:
-    player: object
-    candidates: tuple
+    player: "Player"
+    candidates: "list[Card]" = field(metadata={"own_only": True})
     keep: int
 
     @classmethod
@@ -19,7 +27,8 @@ class DrawChoice:
         return cls(player, candidates, min(len(candidates), keep))
 
     @property
-    def discard_count(self):
+    @fact
+    def discard_count(self) -> int:
         return len(self.candidates) - self.keep
 
     def settle(self, bottom):

@@ -1,6 +1,14 @@
+from models.observations import observable
 
 
+@observable
 class GameRule():
+    MAX_CHAR_COUNT: int
+    DRAW_COUNT: int
+    PLACE_CAPACITY: int
+    MAX_BASIC_COST: int
+    CHAR_INDEPENDENT_COST: int
+
     def __init__(self):
 
         # rule

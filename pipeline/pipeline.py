@@ -1,13 +1,24 @@
 from collections import deque
 from contextlib import contextmanager
+from typing import TYPE_CHECKING
 from weakref import WeakSet
 
 from models.card import CardState
 from models.duel import ClashPair, DuelSpace
+from models.observations import Event, fact, observable
 from models.opcode import OpCode
 from models.pack_types import PackType
+
 from . import combat_steps as steps
 from .pipeline_errors import PipelineFinished
+
+if TYPE_CHECKING:
+    from game import Game
+    from models.card import Card
+    from models.character import Character
+    from models.dice import Dice
+    from pipeline.combat_steps import CombatStep
+    from player.player import Player
 
 
 BEFORE_ATTACK_TARGET = "before_attack_target"
@@ -18,8 +29,32 @@ class DuelEnded(Exception):
     """An effect ended the currently executing slot between combat nodes."""
 
 
+@observable
 class SidePipeline:
     """Only a dispatched packet or an explicit release can resume a waiting side."""
+    side: int
+    lane: str
+    current_node: "CombatStep"
+    blocked_at: "CombatStep"
+    paid: bool
+    game: "Game"
+
+    @fact
+    def payment_receipt(self) -> "Event":
+        return Event.snapshot(self.payment) if self.payment is not None else None
+
+    @fact
+    def upcoming(self) -> "list[CombatStep]":
+        return tuple(self.queue)
+
+    card: "Card"
+    opposing_card: "Card"
+    die: "Dice"
+    target: "Character"
+    withdrawn: bool
+    used: bool
+    is_response: bool
+
 
     def __init__(self, side, game=None, *, lane="front"):
         self.side = side
@@ -41,7 +76,8 @@ class SidePipeline:
         self.is_response = False
 
     @property
-    def current_pack_type(self):
+    @fact
+    def current_pack_type(self) -> str:
         node = self.blocked_at or (self.queue[0] if self.queue else None)
         return node.pack_type if node else PackType.NONE
 
@@ -92,7 +128,11 @@ class CombatFrame:
         self.suspended_skills = {p.side: [] for p in players}
 
 
+@observable
 class Pipeline:
+    is_finished: bool
+    current_step_index: int
+
     def __init__(self, game=None, step_list=None):
         self.game = game
         self.pause_on_clash_scores = False
@@ -105,12 +145,21 @@ class Pipeline:
         self._pending_special_duels = []
 
     @property
-    def in_duel_phase(self):
+    @fact
+    def in_duel_phase(self) -> "bool":
         return bool(self._frames)
 
     @property
     def _frame(self):
         return self._frames[-1]
+
+    @fact
+    def clash_result(self, player: "Player", lane: str) -> str:
+        return self.current_lane_clash_results.get((player.side, lane))
+
+    @fact
+    def lanes(self) -> "list[SidePipeline]":
+        return tuple(self.side_pipelines.values()) + tuple(self.rear_side_pipelines.values())
 
     @property
     def side_pipelines(self):
@@ -121,7 +170,8 @@ class Pipeline:
         return self._frame.rear_sides if self._frames else {}
 
     @property
-    def current_clash_pair(self):
+    @fact
+    def current_clash_pair(self) -> "ClashPair":
         return self._frame.pair if self._frames else None
 
     @property
@@ -160,11 +210,13 @@ class Pipeline:
         return None
 
     @property
-    def round_id(self):
+    @fact
+    def round_id(self) -> "int":
         return self._frame.round_id if self._frames else self._rounds_started
 
     @property
-    def interrupt_space(self):
+    @fact
+    def interrupt_space(self) -> "DuelSpace":
         return self._frame.space if self._frames and self._frame.interrupt else None
 
     def suspended_uses(self):
@@ -187,7 +239,8 @@ class Pipeline:
             parent = frame
 
     @property
-    def before_duel_start(self):
+    @fact
+    def before_duel_start(self) -> "bool":
         return bool(self._frames and not self._frame.started and any(
             pipe.current_node and pipe.current_node.id == "before_duel_start"
             for pipe in self.side_pipelines.values()))

@@ -1,8 +1,46 @@
+from typing import TYPE_CHECKING
+
+from models.observations import balances, fact, observable
 from models.opcode import OpCode
+
 from .draw_choice import DrawChoice
 
+if TYPE_CHECKING:
+    from game import Game
+    from models.character import Character
+    from models.observations import Balance
 
+
+@observable
 class Player:
+    game: "Game"
+    characters: "list[Character]"
+    name: str
+    side: int
+    max_cost: int
+    used_cost: int
+    next_turn_common_cost: int
+    turn_common_cost_bonus: int
+    turn_cost_adjustment: int
+    speed: int
+    default_target_character: "Character"
+
+    @fact
+    def alive_characters(self) -> "list[Character]":
+        return tuple(c for c in self.characters if c.is_alive)
+
+    @fact
+    def opponent(self) -> "Player":
+        return next((p for p in self.game.players if p is not self), None)
+
+    @fact
+    def team_effects(self) -> "list[Balance]":
+        return balances(self.team_statuses)
+
+    @fact
+    def clash_count(self, outcome: str) -> int:
+        return self.game.turn_history.clash_count(self, outcome)
+
     def __init__(self, side, name):
         from .card_space import CardSpace
         self.game = None
@@ -23,7 +61,8 @@ class Player:
         self.cardspace = CardSpace(self)
 
     @property
-    def available_cost(self):
+    @fact
+    def available_cost(self) -> "int":
         return self.max_cost + self.turn_cost_adjustment - self.used_cost
 
     def register_faction_passives(self, character):
@@ -42,14 +81,20 @@ class Player:
                     self.register_faction_passives(ally)
                     break
 
-    def lost_clash_in_previous_duel(self):
+    @fact
+    def lost_clash_in_previous_duel(self) -> bool:
         series, index = self.game.duel_position()
         return self.game.turn_history.clash_count(self, "lose", (series, index - 1)) > 0
 
     def set_default_target(self, target):
         self.default_target_character = target
 
-    def get_default_target(self, enemy_player):
+    @fact
+    def faction_leaders(self) -> "list[Character]":
+        return tuple(self.faction_representatives.values())
+
+    @fact
+    def get_default_target(self, enemy_player: "Player") -> "Character":
         alive = [character for character in enemy_player.characters if character.is_alive]
         if self.default_target_character in alive:
             return self.default_target_character

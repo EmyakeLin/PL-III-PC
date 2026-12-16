@@ -1,8 +1,59 @@
 from collections import Counter
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+from models.observations import fact, observable
+
+if TYPE_CHECKING:
+    from typing import Any as dynamic
+
+    from models.character import Character
 
 
+@observable
+@dataclass(frozen=True)
+class SkillRecord:
+    actor: "Character"
+    skill_id: str
+    count: int
+
+
+@observable
+@dataclass(frozen=True)
+class ClashRecord:
+    position: "list[dynamic]"
+    actor: "Character"
+    outcome: str
+    count: int
+
+
+@observable
 class TurnHistory:
     """Facts about completed skill uses and clash results in the current turn."""
+
+    @fact
+    def skills(self) -> "list[SkillRecord]":
+        return tuple(SkillRecord(*key, count) for key, count in self.skill_uses.items())
+
+    @fact
+    def results(self) -> "list[ClashRecord]":
+        return tuple(ClashRecord(*key, count) for key, count in self.clashes.items())
+
+    @fact
+    def sides(self) -> "list[int]":
+        return tuple(sorted(self.played_sides))
+
+    @fact
+    def previous_sides(self) -> "list[int]":
+        return tuple(sorted(self.previous_played_sides))
+
+    @fact
+    def clashes_at(self, actor: "Character", outcome: str, position: "list[dynamic]") -> int:
+        return self.clash_count(actor, outcome, position)
+
+    @fact
+    def uses(self, actor: "Character", skill_id: str) -> int:
+        return self.skill_uses.get((actor, skill_id), 0)
 
     def __init__(self):
         self.skill_uses = Counter()

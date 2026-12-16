@@ -583,6 +583,11 @@ class Context:
                     member.group_name = spec.get("name")
                 registered.extend(group)
             elif isinstance(spec, dict):
+                operation = spec.get("operation")
+                if isinstance(operation, dict) and "plscript" in operation:
+                    from entry.pls.native import Native
+                    from models.observations import value_type
+                    spec = Native(self.game).entry(spec, owner=value_type(owner))
                 entry = Entry.from_spec(owner, spec)
                 self.entries.append(entry)
                 registered.append(entry)

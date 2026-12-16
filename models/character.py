@@ -1,14 +1,24 @@
+import random
 from collections import ChainMap, Counter
 from decimal import Decimal
 from enum import Enum, auto
-import random
+from typing import TYPE_CHECKING
 
 from entry.authority import HIGHEST, NORMAL
 from loader import require_status_id, validate_effect_declarations
 from models.card import Card
 from models.dice import Dice, DiceLevel, dice_value_range
+from models.observations import balances, fact, observable, own_only
 from models.opcode import OpCode
 from models.values import ValueBounds
+
+if TYPE_CHECKING:
+    from numbers import Number as number
+
+    from game import Game
+    from models.die_response import DieResponse
+    from models.observations import Balance, TurnMemory
+    from player.player import Player
 
 
 class CharacterRank(Enum):
@@ -19,8 +29,12 @@ class CharacterRank(Enum):
     EXTREME = auto()
 
 
+@observable
 class SpeedDie(Dice):
     """An initiative die uses the same level ladder as combat dice."""
+    owner: "Character"
+    character: "Character"
+
 
     def __init__(self, owner, high):
         grade = next((level for level, bounds in dice_value_range.items() if bounds[1] >= high), DiceLevel.D20)
@@ -47,7 +61,96 @@ def _public_amount(value):
     return int(value) if value == int(value) else float(value)
 
 
+@observable
 class Character:
+    game: "Game"
+    player: "Player"
+    id: str
+    name: str
+    faction: str
+    rank: str
+    turn_duel_bonus: int
+    next_turn_duels: int
+    speed: int
+    original_max_hp: int
+    max_lightcore_hp: int
+    lightcore_hp: int
+    used_duels: int
+    independent_cost: int
+    used_independent_cost: int
+    turn_cost_adjustment: int
+    shield: int
+    reinforced_shield: int
+    concept_shield: int
+    is_alive: bool
+    reserved_dice: "list[DieResponse]"
+
+    @own_only
+    def skill_cards(self) -> "list[Card]":
+        return tuple(self.skills)
+
+    turn_state: "TurnMemory"
+
+    @fact
+    def hand_plays(self) -> int:
+        return self.game.turn_history.hand_plays.get(self, 0)
+
+    @fact
+    def previous_hand_plays(self) -> int:
+        return self.game.turn_history.previous_hand_plays.get(self, 0)
+
+    @fact
+    def remaining_duels(self) -> int:
+        return max(0, self.max_duels - self.used_duels)
+
+    @fact
+    def effects(self) -> "list[Balance]":
+        return balances(self.statuses)
+
+    @fact
+    def personal_effects(self) -> "list[Balance]":
+        return balances(self.personal_statuses)
+
+    @fact
+    def overflow(self) -> "list[Balance]":
+        return balances(self.status_overflow)
+
+    @fact
+    def abilities(self) -> "list[Balance]":
+        return balances(self.ability_effects)
+
+    @fact
+    def resident_effects(self) -> "list[str]":
+        return tuple(sorted(self.resident_statuses))
+
+    @fact
+    def activating_effects(self) -> "list[str]":
+        return tuple(sorted(self.activating_statuses))
+
+    @fact
+    def active_effects(self) -> "list[str]":
+        return tuple(sorted(self.active_statuses))
+
+    @fact
+    def round_trigger_count(self, key: str) -> int:
+        return self.round_triggers.get(key, 0)
+
+    @fact
+    def round_triggers_used(self) -> "list[Balance]":
+        return balances(self.round_triggers)
+
+    @fact
+    def ability_use_count(self, name: str) -> int:
+        return self.game.special.ability_uses.get((self, name), 0)
+
+    @fact
+    def skill_use_count(self, card: Card) -> int:
+        return self.game.turn_history.skill_uses.get((self, card.id), 0)
+
+    @fact
+    def clash_count(self, outcome: str) -> int:
+        return self.game.turn_history.clash_count(self, outcome)
+
     def __init__(self, data, player):
         validate_effect_declarations(data)
         self.player = player
@@ -117,11 +220,13 @@ class Character:
             self._set_status(name, 0, 0, notify=False)
 
     @property
-    def won_clash_this_turn(self):
+    @fact
+    def won_clash_this_turn(self) -> "bool":
         return self.game is not None and self.game.turn_history.clash_count(self, "win") > 0
 
     @property
-    def hp(self):
+    @fact
+    def hp(self) -> "int":
         return int(self._hp)
 
     @hp.setter
@@ -129,7 +234,8 @@ class Character:
         self._hp = max(Decimal(0), Decimal(str(value)))
 
     @property
-    def exact_hp(self):
+    @fact
+    def exact_hp(self) -> "Decimal":
         return self._hp
 
     def _deduct_hp(self, amount):
@@ -138,7 +244,8 @@ class Character:
         return _public_amount(lost)
 
     @property
-    def max_hp(self):
+    @fact
+    def max_hp(self) -> "int":
         return max(0, self._base_max_hp + self._status_max_hp_delta)
 
     @max_hp.setter
@@ -146,11 +253,13 @@ class Character:
         self._base_max_hp = value - self._status_max_hp_delta
 
     @property
-    def max_duels(self):
+    @fact
+    def max_duels(self) -> "int":
         return max(self.data.get("min_max_duels", 0), self.base_duels(self.data) + self.turn_duel_bonus)
 
     @property
-    def combat_name(self):
+    @fact
+    def combat_name(self) -> "str":
         if self.game and any(c is not self and c.name == self.name
                              for player in self.game.players for c in player.characters):
             return f"{self.player.name}的{self.name}"
@@ -165,7 +274,8 @@ class Character:
         return data.get("base_max_duels", RANK_DUEL_MAP[CharacterRank[data["rank"]]])
 
     @property
-    def available_cost(self):
+    @fact
+    def available_cost(self) -> "int":
         return self.independent_cost + self.turn_cost_adjustment - self.used_independent_cost
 
     @property
@@ -202,7 +312,8 @@ class Character:
         self.record("initiative_die", raw=raw, speed=self.speed, modifiers=dict(self.statuses))
         return self.speed
 
-    def status_modifier(self, value):
+    @fact
+    def status_modifier(self, value: str) -> "number":
         """Read continuous per-stack adjustments without triggering effects in a preview."""
         rules = self.status_rules
         contributions = (count * rules.get(name, {}).get("per_stack", {}).get(value, 0)
@@ -245,7 +356,8 @@ class Character:
                      for reply in self.reserved_dice)
         return " · ".join(parts)
 
-    def available_die_responses(self, trigger, turn_number):
+    @fact
+    def available_die_responses(self, trigger: str, turn_number: int) -> "list[DieResponse]":
         return [reply for reply in self.reserved_dice if reply.available(trigger, turn_number)]
 
     def expire_die_responses(self, finished_turn):
@@ -278,7 +390,8 @@ class Character:
             self.ability_effects.pop(name, None)
         return remaining
 
-    def ability_permission(self, permission):
+    @fact
+    def ability_permission(self, permission: str) -> str:
         return next((name for name in self.ability_effects
                      if self.ability_rules[name].get("permission") == permission
                      or permission in self.ability_rules[name].get("permissions", ())), None)
@@ -310,7 +423,8 @@ class Character:
     def status_rules(self):
         return self.game.status_rules if self.game else self._standalone_status_rules
 
-    def status_cap(self, name):
+    @fact
+    def status_cap(self, name: str) -> int:
         global_cap = self.status_rules.get(name, {}).get("cap")
         personal = self.data.get("resource_rules", {}).get("caps", {}).get(name)
         if global_cap is None:
@@ -323,7 +437,8 @@ class Character:
     def _ordinary_status(self, name):
         return self._ordinary_stacks.get(name, self.statuses.get(name, 0))
 
-    def spendable_status(self, name):
+    @fact
+    def spendable_status(self, name: str) -> int:
         return 0 if self.status_rules.get(name, {}).get("permanent") else self._ordinary_status(name)
 
     def set_sustained_stacks(self, name, source, amount):
@@ -346,7 +461,8 @@ class Character:
         total = self._sustained_stacks.get(name, 0) + amount - previous
         return self._set_status(name, self._ordinary_status(name), total)
 
-    def skill_restricted(self, card):
+    @fact
+    def skill_restricted(self, card: Card) -> bool:
         from entry.play_conditions import denies_skill_use
         return not card.ignore_conditions and (not card.meets_use_requirements() or denies_skill_use(self, card))
 

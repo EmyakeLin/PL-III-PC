@@ -1,15 +1,21 @@
 """Player decisions at the boundary between two resolved game actions."""
 
 from dataclasses import dataclass, field, replace
+from typing import TYPE_CHECKING
 
-from entry.entry import Entry, TriggerType, character_of
 from entry.effects import run_effect
-from entry.predicates import compile_value, compile_when, read_value
+from entry.entry import Entry, TriggerType, character_of
 from entry.play_conditions import record_card_play
+from entry.predicates import compile_value, compile_when, read_value
 from models.card import Card, CardState
 from models.character import Character
+from models.observations import fact, observable
 from models.opcode import OpCode
 from models.pre_reveal import PreRevealDuel
+
+if TYPE_CHECKING:
+    from game import Game
+    from models.duel import DuelSlot
 
 
 @dataclass(frozen=True)
@@ -106,7 +112,11 @@ class SlotDecision:
     event: dict
 
 
+@observable
 class SpecialActions:
+    duels: "list[DuelSlot]"
+    game: "Game"
+
     def __init__(self, game):
         self.game = game
         self.duels = []
@@ -518,11 +528,13 @@ class SpecialActions:
         return True
 
     @property
-    def pending_attacks(self):
+    @fact
+    def pending_attacks(self) -> "list[PreRevealDuel]":
         return [s for s in self._declarations if not s.ready]
 
     @property
-    def pending_attack(self):
+    @fact
+    def pending_attack(self) -> "PreRevealDuel":
         return next((s for s in self._declarations if not s.ready), None)
 
     def clear(self):

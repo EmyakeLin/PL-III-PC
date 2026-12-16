@@ -1,13 +1,31 @@
 import ast
 import operator
 from collections import deque
+from dataclasses import dataclass
 from enum import Enum, auto
 from functools import lru_cache
+from typing import TYPE_CHECKING
 
-from entry.authority import DIE_TRAITS, NORMAL, action_by, printed_entries, printed_power, trait_rank, validate_trait_authority
+from entry.authority import (
+    DIE_TRAITS,
+    NORMAL,
+    action_by,
+    printed_entries,
+    printed_power,
+    trait_rank,
+    validate_trait_authority,
+)
 from entry.effects import damage_part, independent_damage_part
 from models.card import describe_entry, describe_range_traits, range_trait, validate_range_trait
+from models.observations import fact, observable
 from models.opcode import OpCode
+
+if TYPE_CHECKING:
+    from numbers import Number as number
+
+    from game import Game
+    from models.card import Card
+    from models.character import Character
 
 
 class DiceType(Enum):
@@ -56,7 +74,55 @@ def _evaluate(node, values):
     raise ValueError("骰子公式只支持数值、b/v/m/f 与算术运算")
 
 
+@observable
+@dataclass(frozen=True)
+class QueuedHit:
+    mode: str
+    origin: str
+    target: "Character" = None
+
+
+@observable
 class Dice:
+    game: "Game"
+    card: "Card"
+    fixed_scores: bool
+    entries_registered: bool
+    blanked_by_range: bool
+    repeat_requested: bool
+    repeat_materialized: bool
+    resource_paid: bool
+    is_repeat: bool
+    did_deal_damage: bool
+    attack_redirected: bool
+    win_branch_skipped: bool
+    destroyed: bool
+    keep_position: bool
+    critical: bool
+    paired_range_deficit: int
+    position: int
+    hit_index: int
+    landed_hits: int
+    base_value: "number"
+    final_bonus: "number"
+    multiplier: "number"
+    final_score: "number"
+    clash_score: "number"
+    hit_target: "Character"
+    attack_target: "Character"
+    hit_mode: str
+    hit_origin: str
+    calc_formula: str
+    clash_result: str
+
+    @fact
+    def pending_hits(self) -> "list[QueuedHit]":
+        return tuple(QueuedHit(*hit) for hit in self.queued_hits)
+
+    @fact
+    def current_score(self) -> float:
+        return self.get_value()
+
     def __init__(self, data, game=None):
         self.game = game
         self.card = None
@@ -119,7 +185,8 @@ class Dice:
         self.critical = False
 
     @property
-    def type(self):
+    @fact
+    def type(self) -> "str":
         if self.explicitly_disables(NORMAL):
             return "blank"
         if self.blanked_by_range and self.effective_ignore_range < 3:
@@ -142,11 +209,13 @@ class Dice:
         return active
 
     @property
-    def range_deficit(self):
+    @fact
+    def range_deficit(self) -> "int":
         return self.paired_range_deficit if self.paired_range_deficit and self.effective_ignore_range < 3 else 0
 
     @property
-    def blanked(self):
+    @fact
+    def blanked(self) -> "bool":
         return self.type == "blank"
 
     def explicitly_disables(self, authority, *, protected=False):
@@ -171,19 +240,23 @@ class Dice:
         self.blanked_by_range = blank_at is not None and self.range_deficit >= blank_at
 
     @property
-    def is_printed_on_card(self):
+    @fact
+    def is_printed_on_card(self) -> "bool":
         return self.card is not None and any(self.data is face for face in self.card.data.get("dice", ()))
 
     @property
-    def printed_label(self):
+    @fact
+    def printed_label(self) -> "str":
         return f"{self.card.name} · {describe_die(self.data)}"
 
     @property
-    def is_passive(self):
+    @fact
+    def is_passive(self) -> "bool":
         return self.type in ("block", "evade")
 
     @property
-    def can_attack_alone(self):
+    @fact
+    def can_attack_alone(self) -> "bool":
         return self.is_attack and not self.data.get("passive_activation", False)
 
     def pay_use_cost(self):
@@ -198,7 +271,8 @@ class Dice:
             self.resource_paid = ctx.pay_status_cost()
         return self.resource_paid
 
-    def can_afford_use(self):
+    @fact
+    def can_afford_use(self) -> bool:
         cost = self.data.get("resource_cost")
         return (not cost or self.resource_paid or self.blanked
                 or self.card.character.spendable_status(cost["status"]) >= cost["amount"])
@@ -209,17 +283,20 @@ class Dice:
             self.entries_registered = True
 
     @property
-    def is_attack(self):
+    @fact
+    def is_attack(self) -> "bool":
         return self.type in ("slash", "pierce", "blunt")
 
     @property
-    def effective_range(self):
+    @fact
+    def effective_range(self) -> "int":
         if self.card and self.card.explicitly_disables(NORMAL):
             return 0
         return max(self.card.effective_range if self.card else 0, range_trait(self.data, "range_level", self.card))
 
     @property
-    def effective_ignore_range(self):
+    @fact
+    def effective_ignore_range(self) -> "int":
         return self.ignore_against(self.card.range_opponent if self.card else None)
 
     def ignore_against(self, opponent):
@@ -231,7 +308,8 @@ class Dice:
         return max(skill_ignore, self.card.range_ignored(self.data, opponent))
 
     @property
-    def paired_range(self):
+    @fact
+    def paired_range(self) -> "int":
         opponent = self.card.range_opponent if self.card else None
         if opponent is None:
             return self.effective_range
@@ -245,7 +323,8 @@ class Dice:
         return self.card.paired_ranges(opponent, self.effective_range, opposing_range)[0]
 
     @property
-    def has_damage_part(self):
+    @fact
+    def has_damage_part(self) -> "bool":
         return any(damage_part(entry) is not None or independent_damage_part(entry) is not None or (
             isinstance(entry, dict) and isinstance(entry.get("operation"), dict)
             and entry["operation"].get("damage_part")) for entry in self.entries)
@@ -266,11 +345,13 @@ class Dice:
         self.attack_target = None
 
     @property
-    def printed_level(self):
+    @fact
+    def printed_level(self) -> int:
         return self._printed_level
 
     @property
-    def increases_suppressed(self):
+    @fact
+    def increases_suppressed(self) -> bool:
         return bool(self.card and self.card.character and
                     getattr(self.card.character, "turn_state", {}).get("suppress_dice_increases"))
 
@@ -279,14 +360,16 @@ class Dice:
         return value - component.positive_modifiers.get(field, 0) if self.increases_suppressed else value
 
     @property
-    def modified_level(self):
+    @fact
+    def modified_level(self) -> "int":
         if self.fixed_scores:
             return self._printed_level.value
         return (self._printed_level.value + self.effective_modifier(self, "_level_bonus")
                 + (self.effective_modifier(self.card, "level_bonus") if self.card else 0))
 
     @property
-    def level(self):
+    @fact
+    def level(self) -> int:
         if self.fixed_scores or self.data.get("fixed_level"):
             return self._printed_level
         value = self.modified_level if self._resolved_level is None else self._resolved_level
@@ -317,7 +400,8 @@ class Dice:
         return self.resolve_value(OpCode.RESOLVE_DIE_LEVEL, self.modified_level)
 
     @property
-    def roll_max(self):
+    @fact
+    def roll_max(self) -> "int":
         level = self.level
         if level == self._printed_level:
             return self._printed_roll_max
@@ -339,7 +423,8 @@ class Dice:
         return True
 
     @property
-    def value(self):
+    @fact
+    def value(self) -> "number":
         return min(self._value, self.roll_max)
 
     @value.setter
@@ -367,7 +452,8 @@ class Dice:
         return value
 
     @property
-    def reverses_clash(self):
+    @fact
+    def reverses_clash(self) -> "bool":
         return self.data.get("clash_order") == "lower" and not self.effect_disabled(self.clash_order_authority)
 
     def score_traits(self):

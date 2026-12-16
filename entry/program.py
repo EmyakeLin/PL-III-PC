@@ -2,6 +2,7 @@
 
 from entry.compiler import Access, Effect, Field, Invocation, Local, Program, Word, compile_program
 from entry.stack_words import WORDS
+from entry.interfaces import Interface, Timing
 from entry.references import read_path
 from entry.scheduling import ScheduledProgram
 from entry.entry import character_of
@@ -14,6 +15,7 @@ def run_program(ctx, entry, tokens):
     if actor is not None and not actor.is_alive:
         return
     player = getattr(actor, "player", None)
+    timing = Timing(player, ctx.event)
     invocation = ctx.executions[-1] if ctx.executions else None
     variables = invocation.variables if invocation is not None and invocation.entry is entry else {}
 
@@ -51,6 +53,8 @@ def run_program(ctx, entry, tokens):
                 def push_scheduled(vm, body=instruction.program):
                     vm.push([lambda current: execute_program_block(current, bind(body, {}))])
                 block.append(push_scheduled)
+            elif isinstance(instruction, Interface):
+                block.append(lambda vm, op=instruction: op.execute(vm, scope, timing))
             elif isinstance(instruction, (Access, Invocation)):
                 block.append(instruction.execute)
             elif isinstance(instruction, Field):

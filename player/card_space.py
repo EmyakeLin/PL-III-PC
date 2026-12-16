@@ -1,7 +1,9 @@
 from __future__ import annotations
 
-from .player import Player
 from models.card import Card
+
+from .player import Player
+
 
 class CardList():
     def __init__(self, all_cards = None):
@@ -115,9 +117,15 @@ class OutOfCombat(CardList):
         super().__init__(all_cards)
         self.player = player
 
-class CardSpace():
+class CardSpace:
+    hand: Hand
+    draw: Draw
+    decisive: Draw
+    delayed_discard: DelayedDiscard
+    out_of_combat: OutOfCombat
+
     def zone(self, name):
-        if name not in ("hand", "draw", "decisive", "delayed_discard", "out_of_combat"):
+        if name not in CardSpace.__annotations__:
             raise ValueError(f"未知牌区 {name!r}")
         return getattr(self, name)
 
@@ -129,4 +137,4 @@ class CardSpace():
         self.out_of_combat = OutOfCombat(player)
 
     def piles(self):
-        return self.hand, self.draw, self.decisive, self.delayed_discard, self.out_of_combat
+        return tuple(self.zone(name) for name in CardSpace.__annotations__)
