@@ -3516,42 +3516,99 @@ function issue(command){
 
 // The one input controller owns focus, ordered selections and the set of valid
 // moves left after intersecting any references the player has already indicated.
+// A tool limits which granted relations may be used. Only the default
+// tool may start from a free hand gesture without an explicit declaration.
+const handTools={
+ place:{name:'置卡',key:'Q',direct:true},
+ replace:{name:'换卡',key:'E'},
+ stage:{name:'预排',key:'R'}
+};
+const toolKeys=new Map(Object.entries(handTools).map(([name,t])=>['Key'+t.key,name]));
 const input={
- get menuKeys(){return view.picking||this.scope||!hand.length||!ui.fan},
+ get menuKeys(){return view.picking||!!this.menu.length&&(!!this.scope||!hand.length||!ui.fan)},
  sync(reset){
   const d=view.decision,key=[state.match_number,state.frame.viewer_side,d.id].join('/');
-  if(reset||this.key!==key){
-   this.key=key;this.clear();ui.pointerDown=null;ui.over=null
-  }else{
-   this.chosen=this.chosen.filter(id=>view.byId.has(id));
-   this.scope=this.scope?.filter(id=>view.byId.has(id))||null;
-   if(!this.scope?.length)this.scope=null
+  const changed=reset||this.key!==key;
+  this.key=key;
+  this.indexScene();
+  if(changed){
+   this.clear();ui.pointerDown=null;ui.over=null;
+   return
+  }
+  // Rebind a held gesture when another room publication keeps this decision.
+  const current=n=>{
+   if(!n)return null;
+   if(n.hand){
+    const i=hand.findIndex(c=>handId(c)===n.id);
+    return i<0?null:handNode(hand[i],i)
+   }
+   return this.ports.find(p=>p.node.id===n.id)?.node??n
+  };
+  this.anchorNode=current(this.anchorNode);this.keyNode=current(this.keyNode);
+  if(this.origin){
+   if(!this.anchorNode)return this.clear();
+   this.origin=this.endpoint(this.anchorNode)
+  }
+  this.chosen=this.chosen.filter(id=>view.byId.has(id));
+  if(this.scope){
+   this.scope=this.scope.filter(id=>view.byId.has(id));
+   if(!this.scope.length)return this.clear()
   }
   this.refresh()
  },
+ indexScene(){
+  // Match known physical objects to the server's endpoint identities once
+  // per snapshot. No candidate card pairs are constructed by the client.
+  this.ports=[];
+  this.routes=new Map();
+  this.byTool=new Map();
+  this.free=[];
+  const all=new Set(view.items);
+  const add=n=>{
+   const port=this.endpoint(n);
+   const links=this.matches(n,all).filter(o=>port.ends(o)&&!port.starts(o)&&view.sourceCard(o));
+   if(!links.length)return;
+   this.ports.push({node:n,links});
+   for(const o of links)this.routes.set(o,n)
+  };
+  if(!view.picking){
+   for(const q of pairs)for(const i of [0,1])add(railCell(q,i));
+   for(const a of field.units.values())add({id:'unit/'+a.key,actor:a,refs:[unitRef(a)]})
+  }
+  for(const o of view.items){
+   const tool=!view.picking&&handTools[o.group];
+   if(tool){
+    if(!this.byTool.has(o.group))this.byTool.set(o.group,[]);
+    this.byTool.get(o.group).push(o)
+   }
+   if(!tool||tool.direct)this.free.push(o)
+  }
+ },
  clear(){
-  this.chosen=[];this.scope=null;this.method=null;this.filter='';this.anchor='';this.origin=null;this.cursor=-1;this.offset=0;
+  this.chosen=[];this.scope=null;this.method=null;this.filter='';this.anchor='';this.origin=null;this.anchorNode=null;
+  this.joined=false;this.destination='';this.keyNode=null;this.cursor=-1;this.offset=0;
   ui.selected=-1;ui.spotlight=null;ui.filter='';this.refresh()
  },
  refresh(){
-  this.list=this.scope?this.scope.map(k=>view.byId.get(k)).filter(Boolean):view.items;
+  const pool=this.filter?this.byTool.get(this.filter)||[]:this.free;
+  this.pool=new Set(pool);
+  this.list=this.scope?this.scope.map(k=>view.byId.get(k)).filter(o=>this.pool.has(o)):pool;
   this.exit=this.list.find(o=>o.group==='end');
   this.pass=this.list.find(o=>o.group==='pass');
   this.main=this.list.find(o=>o.group==='commit')||this.exit;
-  const simple=!this.scope&&!view.picking;
-  const menu=this.list.filter(o=>!simple||(
-   o!==this.pass&&o!==this.main&&
-   !(o.group==='place'&&o.target?.lane==='front'&&this.exit)&&
-   !(o.group==='stage'&&o.source)
-  ));
-  this.method=this.scope&&menu.length===1&&menu[0].methods?.length>1?menu[0]:null;
-  this.menu=this.method?.methods??menu;
-  // The subject belongs to the whole decision, regardless of how many
-  // targets or ways of paying are currently available for it.
-  const first=menu[0],card=first&&view.sourceCard(first);
-  this.subject=card&&menu.length&&menu.every(o=>view.sourceCard(o)===card)?first:null;
-  this.cursor=clip(this.cursor,-1,this.menu.length-1);
   this.allowed=new Set(this.list);
+  this.spatial=!this.joined&&this.list.some(o=>this.routes.has(o));
+  this.sourceFirst=this.origin&&this.list.some(this.origin.starts);
+  this.targetFirst=this.origin&&this.list.some(this.origin.ends);
+  // Selection prompts remain literal choices. A spatial action only needs
+  // a menu when a real decision remains after both objects are specified.
+  const menu=this.list.filter(o=>view.picking||this.joined||
+   o!==this.pass&&o!==this.main&&!handTools[o.group]&&!this.routes.has(o));
+  this.method=this.joined&&menu.length===1&&menu[0].methods?.length>1?menu[0]:null;
+  this.menu=this.method?.methods??menu;
+  const first=menu[0],card=first&&view.sourceCard(first);
+  this.subject=card&&menu.every(o=>view.sourceCard(o)===card)?first:null;
+  this.cursor=clip(this.cursor,-1,this.menu.length-1);
   ui.filter=this.filter||this.scope&&'focus'||'';
   this.focused=new Set();
   for(const item of this.list)for(const ref of [item.target,item.source])if(ref)this.focused.add(subjectKey(ref))
@@ -3573,7 +3630,9 @@ const input={
   const refs=new Set((n.refs||[]).map(r=>this.targetKey(r)));
   const destinations=new Set((n.destinations||[]).map(o=>o.id));
   return {
-   starts:o=>!!o.source&&refs.has(this.targetKey(o.source)),
+   // A hand card may also have a projected face on the board. That
+   // face supplies its destination, only the hand supplies the source.
+   starts:o=>!!o.source&&(!this.inHand(o.source)||n.hand)&&refs.has(this.targetKey(o.source)),
    ends:o=>!!o.target&&(refs.has(this.targetKey(o.target))||destinations.has(o.id))
   }
  },
@@ -3585,12 +3644,43 @@ const input={
   for(const o of n?.destinations||[])if(within.has(o))out.add(o);
   return [...out]
  },
- show(items,anchor='',filter='',origin=null){
+ // Collect legal arcs incident to an actual scene object. A target
+ // can start a gesture, but it cannot complete another target.
+ incident(n,within=this.pool){
+  const end=this.endpoint(n);
+  return this.matches(n,within).filter(o=>end.starts(o)||end.ends(o))
+ },
+ paths(start,n,within=this.pool){
+  const finish=this.endpoint(n);
+  return this.matches(n,within).filter(o=>
+   start.starts(o)&&finish.ends(o)||start.ends(o)&&finish.starts(o))
+ },
+ get dragNode(){
+  const d=ui.pointerDown;
+  return d?.moved&&d.n?.refs?.length&&!view.picking?d.n:null
+ },
+ canStart(n){return this.incident(n).length>0},
+ canReselect(n,items=this.incident(n)){
+  if(!this.origin||this.joined||!items.length)return false;
+  const port=this.endpoint(n);
+  return this.sourceFirst&&items.some(port.starts)||this.targetFirst&&items.some(port.ends)
+ },
+ linked(n){
+  if(view.picking)return n.refs?.some(r=>this.targets(r))||this.incident(n,this.allowed).some(this.endpoint(n).ends);
+  const drag=this.dragNode;
+  if(drag)return drag.id!==n.id&&this.paths(this.endpoint(drag),n).length>0;
+  if(this.joined)return false;
+  if(this.origin)return this.anchor!==n.id&&this.paths(this.origin,n,this.allowed).length>0;
+  return !!this.filter&&this.canStart(n)
+ },
+ marked(n){return !!n.id&&(n.id===this.anchor||n.id===this.destination||n.id===this.keyNode?.id||n.id===this.dragNode?.id)},
+ show(items,anchor='',filter=this.filter,origin=null,joined=false){
   if(!items.length)return;
   this.scope=items.map(o=>o.id);this.anchor=anchor;this.filter=filter;
-  const selected=hand[ui.selected];
-  this.origin=origin||((selected&&anchor===handId(selected))?this.endpoint({refs:[handRef(selected)]}):null);
-  this.cursor=items.length===1&&!(items[0].methods?.length>1)?0:-1;this.offset=0;this.refresh()
+  this.origin=origin;this.keyNode=null;this.joined=joined;
+  if(!joined)this.destination='';
+  this.cursor=-1;this.offset=0;this.refresh();
+  if(!this.spatial&&this.menu.length===1&&!this.menu[0].methods?.length)this.cursor=0
  },
  choose(o){
   if(!o||busy||notice||!view.grants.has(o.id))return;
@@ -3598,7 +3688,7 @@ const input={
   if(o.methods?.length>1){
    const card=view.sourceCard(o);
    if(card)ui.selected=hand.indexOf(card);
-   this.show([o],this.anchor||'intent/'+o.id,'',this.origin);return
+   this.show([o],this.anchor||'intent/'+o.id,this.filter,this.origin,true);return
   }
   if(!view.picking){issue(view.grants.get(o.id).command);return}
   const {max}=view.decision;
@@ -3613,26 +3703,45 @@ const input={
   this.cursor=this.menu.indexOf(o);
   if(this.cursor>=0)this.offset=groupStart(this.cursor,this.capacity||1,this.menu.length)
  },
- resolve(n,from){
-  const all=new Set(view.items);
-  const within=from?new Set(this.matches(from,all)):this.allowed;
-  const overlap=this.matches(n,within);
-  const start=from?this.endpoint(from):this.origin,finish=this.endpoint(n);
-  if(start&&overlap.length===1){
-   const o=overlap[0];
-   if(start.starts(o)&&finish.ends(o)||start.ends(o)&&finish.starts(o)){
-    this.choose(o);return
+ resolve(n,from=null){
+  const start=from?this.endpoint(from):this.origin;
+  if(start){
+   const links=this.paths(start,n,from?this.pool:this.allowed);
+   if(links.length){
+    // A unique command is authoritative. If this exact gesture has more
+    // than one payment method, ask only about those methods.
+    if(links.length===1&&(links[0].methods?.length||0)<=1)return this.choose(links[0]);
+    const origin=from||this.anchorNode;
+    this.anchorNode=origin;this.destination=n.id;
+    ui.selected=hand.indexOf(view.sourceCard(links[0]));
+    this.show(links,origin?.id||this.anchor,this.filter,start,true);
+    return
    }
+   if(from)return
   }
-  const next=overlap.length?overlap:from?[...within]:this.matches(n,all);
-  const origin=from||n;
-  ui.spotlight=origin.actor||null;
-  if(origin.actor)ui.selected=-1;
-  if(origin.hand)ui.selected=hand.indexOf(origin.card);
-  if(next.length){
-   this.show(next,origin.id,'',from?start:finish);
-   if(!from&&n.card&&!n.hand&&n.doc)ui.pin(n.doc,ui.preview)
-  }else if(!from&&n.doc){this.clear();ui.pin(n.doc,ui.preview)}
+  const next=this.incident(n);
+  if(!next.length){
+   if(!this.filter&&n.doc){this.clear();ui.pin(n.doc,ui.preview)}
+   return
+  }
+  // A second source changes the selection without escaping the tool.
+  // An incompatible destination is never taken as a new instruction.
+  if(start&&!this.canReselect(n,next))return;
+  const point=this.endpoint(n);
+  ui.spotlight=n.actor||null;ui.selected=n.hand?hand.indexOf(n.card):-1;
+  this.anchorNode=n;
+  this.show(next,n.id,this.filter,point);
+  if(this.spatial)this.revealChoices()
+ },
+ revealChoices(){
+  const destinations=this.ports.filter(p=>p.links.some(o=>this.allowed.has(o)));
+  const rows=destinations.map(p=>p.node.pair?.idx).filter(i=>i!=null);
+  if(rows.length&&!rows.some(i=>i>=ui.rail&&i<ui.rail+ui.rowCount))ui.rail=rows[0];
+  const cards=new Set(this.list.map(o=>view.sourceCard(o)).filter(Boolean));
+  if(cards.size){
+   ui.fan=true;
+   if(!hand.slice(palm.first,palm.first+palm.extent).some(c=>cards.has(c)))palm.aim(hand.findIndex(c=>cards.has(c)))
+  }
  },
  point(n){
   if(n?.click){n.click();return}
@@ -3644,7 +3753,7 @@ const input={
    else if(n.doc)ui.pin(n.doc,ui.preview);
    return
   }
-  if(this.anchor===n.id){this.clear();return}
+  if(this.anchor===n.id||this.destination===n.id)return this.back();
   this.resolve(n)
  },
  drop(origin,dest){
@@ -3659,7 +3768,8 @@ const input={
   return picks.length===1?picks[0].command:null
  },
  get candidate(){
-  return this.menu[this.cursor]||(!this.scope?this.main:null)||(this.menu.length===1?this.menu[0]:null)
+  if(this.keyNode||this.filter&&!this.joined)return null;
+  return this.menu[this.cursor]||(!this.scope?this.main:null)||(!this.spatial&&this.menu.length===1?this.menu[0]:null)
  },
  confirm(){
   if(notice){held=false;return send('state')}
@@ -3670,6 +3780,14 @@ const input={
    if(command)return issue(command);
    return this.choose(this.menu[this.cursor])
   }
+  if(this.keyNode){
+   const key=this.keyNode;
+   const node=key.hand?palm.exposed(key.index):ui.nodes.find(n=>n.id===key.id);
+   this.keyNode=null;
+   if(node)this.point(node);
+   return
+  }
+  if(this.filter&&!this.joined)return;
   const o=this.candidate;
   if(o)return this.choose(o);
   if(!this.scope&&state.paused_by===state.side&&state.paused_by!=null)this.pause()
@@ -3680,26 +3798,65 @@ const input={
    if(state.paused_by===state.side)send('resume')
   }else if(state.can_pause)send('pause')
  },
+ openTool(name,preserve=false){
+  const list=this.byTool.get(name);
+  if(!list?.length)return;
+  const saved=preserve?this.anchorNode:null;
+  this.clear();this.show(list,'',name);
+  if(saved&&this.canStart(saved))this.resolve(saved);
+  else this.revealChoices()
+ },
  group(name){
-  if(view.picking||end)return;
+  if(view.picking||end||busy||notice)return;
   if(name===this.filter)return this.clear();
-  const list=view.items.filter(o=>o.group===name);
-  if(list.length){this.clear();this.show(list,'',name);ui.fan=!!list.some(o=>o.source?.zone==='hand');return}
+  if(this.byTool.has(name))return this.openTool(name,true);
   const timing=view.decision.reservations?.[name];
   if(timing)issue(timing)
  },
+ navigateHand(step){
+  if(this.joined||!hand.length)return;
+  ui.fan=true;
+  const previous=this.keyNode?.hand?this.keyNode.index:ui.selected;
+  let index=previous<0?(step>0?palm.first:Math.min(hand.length,palm.first+(palm.extent||hand.length))-1):previous+step;
+  for(;index>=0&&index<hand.length;index+=step){
+   const node=handNode(hand[index],index);
+   if(this.targetFirst){
+    if(!this.paths(this.origin,node,this.allowed).length)continue;
+    this.keyNode=node;this.cursor=-1
+   }else{
+    if(!this.canStart(node))continue;
+    this.resolve(node)
+   }
+   palm.aim(index);return
+  }
+ },
  turnTo(index){
   this.offset=groupStart(index,this.capacity||1,this.menu.length);
-  this.cursor=-1
+  this.cursor=-1;this.keyNode=null
  },
  move(step){
-  if(!this.menu.length){ui.rail+=step*ui.rowCount;return}
-  const begin=step>0?this.offset:this.offset+(this.visible||1)-1;
-  this.cursor=clip(this.cursor<0?begin:this.cursor+step,0,this.menu.length-1);
-  this.offset=groupStart(this.cursor,this.capacity||1,this.menu.length)
+  // Traverse reachable scene targets before the remaining non-spatial
+  // commands. A focus change never commits a move.
+  const ports=this.scope&&this.spatial?this.ports.filter(p=>this.linked(p.node)):[];
+  const size=ports.length+this.menu.length;
+  if(!size){if(!this.scope)ui.rail+=step*ui.rowCount;return}
+  const current=this.cursor>=0?ports.length+this.cursor:ports.findIndex(p=>p.node.id===this.keyNode?.id);
+  const first=ports.length?(step>0?0:size-1):this.offset+(step>0?0:(this.visible||1)-1);
+  const index=clip(current<0?first:current+step,0,size-1);
+  this.keyNode=ports[index]?.node??null;
+  this.cursor=this.keyNode?-1:index-ports.length;
+  if(this.keyNode?.pair)ui.rail=this.keyNode.pair.idx;
+  if(this.cursor>=0)this.offset=groupStart(this.cursor,this.capacity||1,this.menu.length)
  },
  back(){
   if(this.chosen.length){this.chosen.pop();return}
+  if(this.joined&&this.anchorNode){
+   const first=this.anchorNode,mode=this.filter;
+   if(mode)this.openTool(mode);else this.clear();
+   if(this.canStart(first))this.resolve(first);
+   return
+  }
+  if(this.filter&&this.anchor)return this.openTool(this.filter);
   if(this.scope||this.cursor>=0){this.clear();return}
   if(ui.panels.length)ui.panels.pop();
   else ui.fan=false
@@ -4358,8 +4515,8 @@ function actorPlate(a,xy,yy,size,quiet){
  const y=clip(foot,72,H-p.height-6);
  const id='unit/'+a.key;
  const hot=ui.region(id,l,y,w,p.start,{doc,actor:a,refs:[ref]});
- const target=(view.picking||input.scope||ui.drag)&&input.has(ref);
- if(target)ellipse(xy,foot,size*.365,size*.059,null,hot?'#ba7520':'#ca912f',hot?3:1.5);
+ const target=input.linked({id,refs:[ref]}),marked=input.marked({id});
+ if(target||marked)ellipse(xy,foot,size*.365,size*.059,null,hot||marked?'#ba7520':'#ca912f',hot||marked?3:1.5);
  g.save();if(quiet&&!hot)g.globalAlpha*=.55;
  plateText(p.name,l,y,nameW,bar,INK);
  const valueX=l+w-valueW;
@@ -4473,13 +4630,15 @@ function pileInfo(i){
 // Resolve the actor and the prospective debit together. Looking at a
 // reference sheet or at an already placed skill never spends it again.
 function resourceFocus(){
- const n=ui.over,selected=ui.drag||hand[ui.selected];
+ const n=input.keyNode??ui.over,selected=ui.drag||hand[ui.selected];
  const cardFocus=(card,i,quote)=>({i,owner:quote?.character_id??card?.character_id,card,quote});
- if(selected&&n?.refs&&!view.picking){
-  const endpoint=input.endpoint(n);
-  const moves=input.matches(n,new Set(view.matches(handRef(selected))||[]))
-   .filter(o=>view.sourceCard(o)===selected&&endpoint.ends(o));
-  if(moves.length)return cardFocus(selected,0,view.quoteOptions(selected,moves))
+ if(n?.refs&&!view.picking){
+  const source=input.dragNode??(selected?{hand:true,refs:[handRef(selected)]}:input.anchorNode);
+  const card=n.hand?n.card:selected;
+  if(source&&card){
+   const moves=input.paths(input.endpoint(source),n).filter(o=>view.sourceCard(o)===card);
+   if(moves.length)return cardFocus(card,0,view.quoteOptions(card,moves))
+  }
  }
  if(ui.drag)return cardFocus(ui.drag,0,view.quote(ui.drag));
  if(n?.hand)return cardFocus(n.card,0,view.quote(n.card));
@@ -4489,7 +4648,7 @@ function resourceFocus(){
   return cardFocus(c,q?0:view.sideFor(option),q)
  }
  if(n?.pair&&n.card){
-  const i=n.doc?.i;
+  const i=n.sideIndex??n.doc?.i;
   return cardFocus(n.card,i,i===0?view.uses.get(n.card.instance_id):null)
  }
  if(n?.actor&&ui.hoverArmed)return {i:n.actor.i,owner:n.actor.id};
@@ -4620,15 +4779,14 @@ function cached(key,fn){if(!mem.has(key))mem.set(key,fn());return mem.get(key)}
 // Card references, hand objects and pending targets use the same component.
 // Only the caller supplies a location, never a replacement copy of the hand.
 function cardAt(c,i,x,y,w,h,id,props={}){
- const hot=ui.over?.id===id,selected=props.selected||input.anchor===id;
- const linked=(props.refs?.some(r=>input.has(r))||props.destinations?.some(o=>input.allowed.has(o)))&&(view.picking||input.scope||ui.drag);
+ const hot=ui.over?.id===id,{selected,linked}=props;
  if(!c||c.hidden){
   const name=c?.hidden?'扣置':props.label||'';
-  if(name||linked)line(x+17,y,x+w-17,y,linked?'#dbba73':'#415674',1.3);
+  if(name||linked||selected)line(x+17,y,x+w-17,y,linked||selected?'#dbba73':'#415674',selected?2.5:1.3);
   if(name){
    const full=labelWidth(name,14,true),space=Math.min(w-48,full);
    box(x+(w-space)/2-9,y-10,space+18,20,props.bg||'#192d47');
-   txt(name,x+w/2,y,14,hot||linked?GOLD:'#a1b6d0','center',true,space);
+   txt(name,x+w/2,y,14,hot||linked||selected?GOLD:'#a1b6d0','center',true,space);
    if(full>space)props.doc=notes(name,'',i)
   }
   if(!props.item)ui.region(id,x,y-h/2,w,h,props);
@@ -4650,7 +4808,7 @@ function cardAt(c,i,x,y,w,h,id,props={}){
   g.save();g.translate(x+w*.5,y);g.scale(from?.flip?.08+.92*k:1,.92+.08*k);g.translate(-x-w*.5,-y);
   paint(x,y,w,h);g.restore()
  }
- if(!props.item)ui.region(id,x,y-h/2,w,h,{card:c,doc:sheetFor(c,i),...props})
+ if(!props.item)ui.region(id,x,y-h/2,w,h,{card:c,doc:props.doc??sheetFor(c,i),...props})
 }
 // Every ring has the same angular pitch and pivot. One step turns all
 // rings through one column. Neither the wheel nor hover affects card size.
@@ -4697,11 +4855,11 @@ function groupTurn(id,x,y,first,size,total,select,dark=true){
  }
 }
 const handId=c=>'hand/'+(c.instance_id??uid(c));
-const handNode=(card,index)=>({id:handId(card),hand:true,index,card,doc:sheetFor(card,0),refs:[handRef(card)]});
+const handNode=(card,index)=>({id:handId(card),hand:true,index,card,doc:sheetFor(card,0),refs:[handRef(card)],destinations:[]});
 const palm={
  reset(){
   this.layout=null;this.signature='';this.tracks=new Map();this.first=0;this.angle=0;
-  this.depth=0;this.shift=false;this.source=null;this.sweep=0;this.rearm=false;this.settled=false
+  this.depth=0;this.shift=false;this.source=null;this.sweep=0;this.rearm=false;this.settled=false;this.pending=null
  },
  get extent(){return this.layout?.capacity||0},
  get last(){
@@ -4709,9 +4867,14 @@ const palm={
   return q?Math.max(0,Math.ceil(hand.length/q.rows)-q.cols)*q.rows:0
  },
  bank(shift){return this.first+(shift&&this.extent>10?10:0)},
+ exposed(index){
+  if(!ui.fan||this.rearm||index<this.first||index>=this.first+this.extent)return null;
+  return ui.nodes.find(n=>n.hand&&n.index===index&&n.card===hand[index]&&n.y+n.h/2<H)
+ },
  get reserve(){return Math.max(this.depth,ui.fan?this.layout?.depth||0:0)},
  aim(index){
-  if(!this.layout||index>=this.first&&index<this.first+this.extent)return;
+  if(!this.layout||this.source!==hand){this.pending=hand[index]&&handId(hand[index]);return}
+  if(index>=this.first&&index<this.first+this.extent)return;
   this.jump(index<this.first?index:index-this.extent+this.layout.rows)
  },
  jump(index){
@@ -4734,7 +4897,7 @@ const palm={
    if(this.layout)this.reset();
    ui.fanOpen=0;return
   }
-  const open=ui.fan||ui.drag||input.anchor.startsWith('hand/');
+  const open=ui.fan||ui.drag;
   if(!open&&ui.fanOpen<.006){this.depth=0;this.tracks.clear();return}
   const key=[U,H,hand.length,appearance.width].join('/');
   if(key!==this.signature||this.source!==hand){
@@ -4746,6 +4909,11 @@ const palm={
    this.first=clip(Math.floor((keep<0?this.first:keep)/rows)*rows,0,this.last);
    this.angle=this.first/rows*pitch;
    this.signature=key;this.source=hand
+  }
+  if(this.pending){
+   const index=hand.findIndex(c=>handId(c)===this.pending);
+   this.pending=null;
+   if(index>=0)this.aim(index)
   }
   const target=this.first/this.layout.rows*this.layout.pitch;
   this.angle=blend(this.angle,target,1-Math.exp(-dt*18));
@@ -4767,7 +4935,7 @@ const palm={
   const approach=1-Math.exp(-dt*24);
   const owner=!view.picking&&!input.scope&&ui.hoverArmed&&ui.over?.actor&&ui.selected<0&&!ui.drag?ownerFocus(0):null;
   const inHand=input.inHand;
-  const choosing=view.picking?input.targetsHand:view.decision.required&&input.list.some(o=>inHand(o.target)||inHand(o.source));
+  const choosing=view.picking?input.targetsHand:!!input.filter||view.decision.required&&input.list.some(o=>inHand(o.target)||inHand(o.source));
   const chosen=new Set(input.chosen.map(k=>view.byId.get(k)?.target).filter(inHand).map(subjectKey));
   for(let index=from;index<end;index++){
    const c=hand[index],id=handId(c),row=index%rows,col=Math.floor(index/rows);
@@ -4778,16 +4946,18 @@ const palm={
    const edge=clip((U/2+w*.51-Math.abs(x-C))/w,0,1);
    if(!edge)continue;
    seen.add(id);
-   const ref=handRef(c),selected=view.picking?chosen.has(subjectKey(ref)):ui.selected===index;
-   const eligible=view.picking?input.targets(ref):input.has(ref);
+   const node=handNode(c,index),ref=node.refs[0];
+   const selected=view.picking?chosen.has(subjectKey(ref)):input.marked(node);
+   const linked=input.linked(node);
+   const eligible=view.picking?input.targets(ref):input.filter?linked||input.canReselect(node):input.has(ref);
    const dim=choosing&&!eligible&&!selected;
    const raised=!this.rearm&&ui.over?.id===id&&!ui.drag||selected;
    let p=this.tracks.get(id);
    if(!p){p={lift:0,fade:0};this.tracks.set(id,p)}
    p.lift=blend(p.lift,raised?1:0,approach);
    p.fade=blend(p.fade,owner&&c.character_id!==owner&&!selected ? .47 : 0,approach);
-   const refs=view.picking&&!eligible?[]:[ref];
-   visible.push({c,index,x,y,id,refs,selected,dim,angle:theta,w,h,lift:p.lift,fade:1-(1-p.fade)*edge})
+   if(view.picking&&!eligible)node.refs=[];
+   visible.push({node,x,y,selected,linked,dim,angle:theta,w,h,lift:p.lift,fade:1-(1-p.fade)*edge})
   }
   for(const id of this.tracks.keys())if(!seen.has(id))this.tracks.delete(id);
   visible.sort((a,b)=>a.lift-b.lift);
@@ -4797,7 +4967,8 @@ const palm={
   g.restore()
  },
  face(p){
-  const {c,index,id,x,y,angle,w,h,refs,selected,dim,lift}=p;
+  const {node:source,x,y,angle,w,h,selected,linked,dim,lift}=p;
+  const {card:c,index,id}=source;
   const cs=Math.cos(angle),sn=Math.sin(angle);
   const bounds=miniBounds(c,0,w,h),cw=bounds.width,ch=bounds.height;
   const l=x-cw/2,t=y-ch/2;
@@ -4808,7 +4979,7 @@ const palm={
   g.shadowColor=lift>.3?'#15253954':'#1c344329';
   g.shadowOffsetY=(3+lift*4)*px;g.shadowBlur=(6+lift*7)*px;
   cut(l+2,t+2,cw-4,ch-4,'#c5d2df',9);g.restore();
-  cardAt(c,0,l,y,cw,ch,id,{hand:true,index,refs,selected,dim,bounds});
+  cardAt(c,0,l,y,cw,ch,id,{...source,linked,selected,dim,bounds});
   const node=ui.nodes.at(-1);
   // Project the lifted, rotated face rather than reserving the entire hand.
   node.edge={x:x+sn*rise,y:y-cs*rise-(Math.abs(sn)*cw+cs*ch)/2};
@@ -4853,10 +5024,26 @@ function railTarget(q,i){
  if(target)return target.side===groups[i].side?field.get(target.id,target.side)?.c?.name||'':'';
  return slot?.attacking_side===groups[other].side?slot.target?.name:''
 }
+function railCell(q,i){
+ const side=groups[i].side,card=q.cards[i],refs=[slotRef(q,side)];
+ if(i===0)refs.push(slotRef(q));
+ if(card)refs.unshift(q.draft?handRef(card):boardRef(q,i));
+ const destinations=q.destinations.filter(o=>(o.target?.side??view.seat)===side);
+ return {id:'pair/'+q.idx+'/'+i,refs,destinations,card,pair:q,sideIndex:i}
+}
 function railRow(q,y,depth){
  const hover=ui.mouse.x>=U&&Math.abs(ui.mouse.y-y)<depth*.5;
  const slots=[slotRef(q),...groups.map(p=>slotRef(q,p.side))];
- const hi=q.now||(slots.some(r=>input.has(r))||q.destinations.some(o=>input.allowed.has(o)))&&(input.scope||view.picking||ui.drag);
+ const cells=groups.map((_,i)=>{
+  const cell=railCell(q,i);
+  cell.linked=input.linked(cell);
+  cell.selected=view.picking?input.chosen.some(key=>{
+   const target=view.grants.get(key)?.target;
+   return target&&cell.refs.some(ref=>input.targetKey(ref)===input.targetKey(target))
+  }):input.marked(cell);
+  return cell
+ });
+ const hi=q.now||cells.some(cell=>cell.linked||cell.selected);
  const bg=q.now?'#284364':hover?'#243850':'#192d47';
  box(U+9,y-depth*.5+1,R-18,depth-2,bg);
  if(hi)box(U+9,y-depth*.5+2,3,depth-4,GOLD);
@@ -4867,17 +5054,12 @@ function railRow(q,y,depth){
  digit(num,middle,y+(pos?10:0),15,hi?GOLD:'#a8bbd2','center');
  ui.region('slot/'+q.idx,U+8,y-depth/2,R-16,depth,{refs:slots,destinations:q.destinations,pair:q});
  const {slotWidth:width,slotHeight,gutter}=arenaMetrics;
- for(const i of [0,1]){
-  const c=q.cards[i],x=(i?middle:U)+gutter,refs=[slotRef(q,groups[i].side),slotRef(q)];
-  if(c)refs.unshift(q.draft?handRef(c):boardRef(q,i));
-  const destinations=q.destinations.filter(o=>o.target?.side===groups[i].side);
+ for(const cell of cells){
+  const {card:c,sideIndex:i,id}=cell,left=i?middle:U,x=left+gutter;
   const focus=currentLane(q,i)?.die?.position??0;
-  const chosen=input.chosen.some(key=>{
-   const target=view.grants.get(key)?.target;
-   return target&&refs.some(ref=>input.targetKey(ref)===input.targetKey(target))
-  });
   const label=c?'':railTarget(q,i);
-  cardAt(c,i,x,y,width,slotHeight,'pair/'+q.idx+'/'+i,{refs,pair:q,selected:chosen,focus,bg,destinations,label,dim:!!(c?.used||c?.destroyed||c?.skipped)})
+  const contains=(mx,my)=>mx>=left&&mx<left+R/2&&my>=y-depth/2&&my<y+depth/2;
+  cardAt(c,i,x,y,width,slotHeight,id,{...cell,contains,focus,bg,label,dim:!!(c?.used||c?.destroyed||c?.skipped)})
  }
 }
 const zoneName={draw:'牌顶',hand:'手牌',delayed_discard:'延迟弃牌',out_of_combat:'场外'};
@@ -4989,7 +5171,7 @@ function choiceRow(o,y,j,h,context){
 }
 
 
-const shortcutNames={place:'置卡',replace:'换卡',stage:'预排',intercept:'迎击',attack:'进攻'};
+
 function cue(id,key,name,x,y,w,run,strong=false){
  const hot=ui.region('cmd/'+id,x,y-20,w,40,{click:run});
  const keyW=key.length*7+14;
@@ -5032,10 +5214,10 @@ function footer(){
   const action=candidate.methods?.length>1?'选择途径':!candidate.source&&!candidate.target?candidate.label:candidate.verb;
   cue('confirm','Enter',action,x+w-174,y,174,()=>input.confirm(),true)
  }
- if(input.scope)cue('back','Esc','返回',x,y,136,()=>input.clear());
+ if(input.scope)cue('back','Esc','返回',x,y,136,()=>input.back());
  else if(input.pass)cue('pass','P',input.pass.verb,x,y,196,()=>input.choose(input.pass));
  else if(state.can_pause||state.paused_by&&state.paused_by===state.side)cue('pause','Space',state.paused_by?'继续':'暂停',x,y,160,()=>input.pause());
- if(!state.client_paced&&state.can_advance&&!state.next_voted&&!candidate){
+ if(!input.scope&&!state.client_paced&&state.can_advance&&!state.next_voted&&!candidate){
   const handNavigation=(ui.fan||f.mode==='placement')&&hand.length;
   cue('advance',handNavigation?'':'→','继续',x+w-160,y,160,()=>send('next'),true)
  }
@@ -5054,8 +5236,8 @@ function sidebar(){
  const entry=ui.region('journal',W-60,4,52,54,{click:()=>ui.pin(journal())});
  icon('log',W-34,31,22,entry?WHITE:tone.quiet);
  line(x,62,W-16,62,'#3c5571');
- const available=['place','replace','stage'].filter(group=>!view.picking&&!end&&!state.hotseat_handoff_side&&
-  (view.items.some(o=>o.group===group)||d.reservations?.[group]));
+ const available=Object.keys(handTools).filter(group=>!view.picking&&!end&&!state.hotseat_handoff_side&&
+  (input.byTool.has(group)||d.reservations?.[group]));
  const controls=available.length?45:0;
  const bottom=H-74-controls;
  const title=lead?'':prompt;
@@ -5103,10 +5285,10 @@ function sidebar(){
   if(overflow)groupTurn('choices',U+R/2,listTop+capacity*itemH+15,input.offset,capacity,items.length,n=>input.turnTo(n))
  }
  for(const [j,group] of available.entries()){
-  const w=(R-28)/available.length,k={place:'Q',replace:'E',stage:'R'}[group];
-  const immediate=view.items.some(o=>o.group===group);
+  const w=(R-28)/available.length,k=handTools[group].key;
+  const immediate=input.byTool.has(group);
   const reserved=!immediate&&d.reservations?.[group]?.declaration?.cancel;
-  const label=(immediate?'':reserved?'撤销':'预留')+shortcutNames[group];
+  const label=(immediate?'':reserved?'撤销':'预留')+handTools[group].name;
   cue('filter/'+group,k,label,U+14+w*j,bottom+22,w,()=>input.group(group),input.filter===group||!!reserved)
  }
  footer()
@@ -5115,24 +5297,29 @@ function sidebar(){
 
 
 const point=e=>canvasPoint(surface,e,W,H);
+const operating=()=>!view.picking&&!!input.scope;
+const dragsObject=n=>!!(n?.refs?.length||n?.destinations?.length);
+const draggingToHand=d=>d?.moved&&!view.picking&&!d.n?.hand&&dragsObject(d.n);
 function pointer(e){
  if(appearance.opened||!state)return;
- const p=ui.mouse=point(e),down=ui.pointerDown;
+ const down=ui.pointerDown;
+ if(down&&down.id!==e.pointerId)return;
+ const p=ui.mouse=point(e),edge=p.x>=0&&p.x<U&&p.y>=H-18;
  if(down){
   const dx=p.x-down.x,dy=p.y-down.y;
   if(Math.hypot(dx,dy)>6)down.moved=true;
   if(down.moved&&down.n?.panel){
    down.n.panel.x=down.left+dx;down.n.panel.y=down.top+dy
-  }
- }else if(p.x<U&&p.y>=H-18)ui.fan=true;
- else if(f.mode!=='placement'&&!palm.inReach(p.x,p.y)&&!input.scope&&
-   !(view.picking&&view.items.some(o=>o.target?.zone==='hand'&&o.target.side===state.side)))ui.fan=false;
+  }else if(edge&&draggingToHand(down))ui.fan=true
+ }else if(edge)ui.fan=true;
+ else if(f.mode!=='placement'&&!palm.inReach(p.x,p.y)&&!input.scope&&!input.targetsHand)ui.fan=false;
  ui.move(true);redraw()
 }
 surface.onpointermove=pointer;
 surface.onpointerdown=e=>{
- if(appearance.opened||!state||e.button!==0)return;
+ if(appearance.opened||!state||e.button!==0||ui.pointerDown)return;
  e.preventDefault();surface.focus();stage.audio._ensure();
+ input.keyNode=null;
  pointer(e);
  const n=ui.find(),p=n?.panel;
  if(p)ui.raise(p);
@@ -5149,7 +5336,7 @@ surface.onpointerup=e=>{
  const n=ui.find(point(e));
  if(d.n?.panel)return;
  if(d.moved){
-  if(d.n?.refs&&!view.picking&&n?.refs)input.drop(d.n,n)
+  if(!view.picking&&dragsObject(d.n)&&dragsObject(n)&&d.n.id!==n.id)input.drop(d.n,n)
  }else if(d.n?.id===n?.id){
   if(e.shiftKey&&n?.doc)ui.pin(n.doc,ui.preview);
   else input.point(n)
@@ -5158,10 +5345,10 @@ surface.onpointerup=e=>{
 };
 surface.oncontextmenu=e=>{
  e.preventDefault();
- if(appearance.opened||!state)return;
+ if(appearance.opened||!state||ui.pointerDown)return;
  const n=ui.find(point(e));
  if(n?.panel)ui.close(n.panel);
- else if(n?.actor&&n.actor.i===1&&n.actor.c.alive&&!view.picking&&state.seat_role==='player'&&!end)send('set_default_target',{character_id:n.actor.id});
+ else if(!operating()&&n?.actor&&n.actor.i===1&&n.actor.c.alive&&!view.picking&&state.seat_role==='player'&&!end)send('set_default_target',{character_id:n.actor.id});
  else if(n?.doc)ui.pin(n.doc,ui.preview);
  else input.back()
 };
@@ -5173,7 +5360,8 @@ surface.addEventListener('wheel',e=>{
  e.preventDefault();
  const p=point(e),n=ui.find(p),step=Math.sign(e.deltaY||e.deltaX);
  if(n?.panel?.max)n.panel.scroll=clip(n.panel.scroll+step*88,0,n.panel.max);
- else if(!ui.pointerDown&&ui.fan&&palm.last&&!n?.panel&&(n?.hand||n?.turning||!n&&palm.inReach(p.x,p.y))){
+ else if(input.dragNode&&n?.pair&&pairs.length>ui.rowCount)ui.rail+=step*ui.rowCount;
+ else if((!ui.pointerDown||draggingToHand(ui.pointerDown))&&ui.fan&&palm.last&&!n?.panel&&(n?.hand||n?.turning||!n&&palm.inReach(p.x,p.y))){
   palm.rotate(e)
  }else if(ui.preview?.max&&n?.doc&&ui.preview.doc.key===n.doc.key){
   ui.follow=false;ui.peek=clip(ui.peek+step*95,0,ui.preview.max)
@@ -5187,27 +5375,28 @@ window.onkeydown=e=>{
  if(e.repeat&&!k.startsWith('Arrow')&&!k.startsWith('Page'))return;
  if(e.key==='Shift'){palm.shift=true;return}
  if(k==='F2'){appearance.open();e.preventDefault();return}
- if(k==='Escape'){if(ui.panels.length)ui.panels.pop();else input.back()}
+ const active=operating();
+ if(k==='Escape'){
+  const dragging=ui.pointerDown?.moved;
+  ui.pointerDown=null;
+  if(active)input.back();
+  else if(!dragging){if(ui.panels.length)ui.panels.pop();else input.back()}
+ }
  else if(k==='Tab')ui.fan=!ui.fan;
- else if(busy)return;
+ else if(busy||ui.pointerDown)return;
  else if(k==='Space'){
   if(view.picking)input.choose(input.menu[input.cursor<0?input.offset:input.cursor]);
-  else input.pause()
+  else if(!active)input.pause()
  }
  else if(k==='Enter')input.confirm();
- else if(k==='KeyP'&&!view.picking)input.choose(input.pass);
- else if(['KeyQ','KeyE','KeyR'].includes(k))input.group(({KeyQ:'place',KeyE:'replace',KeyR:'stage'})[k]);
+ else if(k==='KeyP'&&!view.picking&&!active)input.choose(input.pass);
+ else if(toolKeys.has(k))input.group(toolKeys.get(k));
  else if(k==='ArrowUp'||k==='ArrowDown')input.move(k==='ArrowUp'?-1:1);
  else if(k==='ArrowLeft'||k==='ArrowRight'){
   const delta=k==='ArrowRight'?1:-1;
   if(view.picking)input.move(delta);
-  else if((ui.fan||f.mode==='placement')&&hand.length){
-   ui.fan=true;
-   ui.selected=clip(ui.selected<0?(delta<0?hand.length-1:palm.first):ui.selected+delta,0,hand.length-1);
-   palm.aim(ui.selected);
-   const c=hand[ui.selected],id=handId(c),moves=Array.from(view.matches(handRef(c))||[]);
-   if(moves.length)input.show(moves,id);else {const at=ui.selected;input.clear();ui.selected=at}
-  }else if(delta>0&&state.can_advance&&!state.next_voted)send('next')
+  else if((active||ui.fan||f.mode==='placement')&&hand.length)input.navigateHand(delta);
+  else if(!active&&delta>0&&state.can_advance&&!state.next_voted)send('next')
  }else if((k==='Home'||k==='End')&&ui.fan&&palm.last){
   palm.jump(k==='Home'?0:palm.last)
  }else if(k==='PageDown'||k==='PageUp'){
@@ -5222,8 +5411,8 @@ window.onkeydown=e=>{
   if(input.menuKeys){
    if(j<input.visible)input.choose(input.menu[input.offset+j])
   }else{
-   const index=palm.bank(e.shiftKey)+j;
-   if(index<palm.first+palm.extent&&hand[index])input.point(handNode(hand[index],index))
+   const node=palm.exposed(palm.bank(e.shiftKey)+j);
+   if(node)input.point(node)
   }
  }else return;
  stage.audio._ensure();e.preventDefault();redraw()
