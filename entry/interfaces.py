@@ -152,7 +152,7 @@ class Interface:
         if kind == "memory":
             if not timing.view(self.pack).visible(receiver):
                 raise ContractError("不能写入隐藏对象")
-            store_memory(vm, receiver, key, args[0], self.pack)
+            store_memory(vm, timing.view(self.pack), receiver, key, args[0])
             return
         view = timing.view(self.pack, event=kind == "read" and key == "Event")
         if kind == "group":
@@ -172,9 +172,6 @@ class Interface:
             action = actions().get(key)
             if action is None:
                 raise ContractError(f"未声明操作 {key}")
-            if action.owner == "Character" and action.arguments[:1] == ("str",):
-                view.effect(receiver, args[0])
-            result = action.execute(vm, receiver, args, full=self.full)
-            scope["_result"] = result
+            scope["_result"] = action.execute(vm, view, receiver, args, full=self.full, many=self.many)
         else:
             raise ContractError(f"未知原生接口 {kind}")

@@ -53,9 +53,13 @@
 
 单次动作的 `Log` 只能紧跟该动作。`Apply` 返回实际增量，`Spend:Full` 未足额支付时得到空值。`Operate Draw 1` 返回实际抽到的张数，`Operate Damage 2 -> @T` 返回实际生命损失。
 
+## 如何让角色执行动作
+
+见 [Operate 写法与回执](OPERATE.md)。输入 `Operate ` 后可从原生操作签名取得名称、参数顺序和类型。例如 `Operate NextDieOnCard -> @C | Log -> Inst-Next | Operate DieLevelAdd 2 -> Inst-Next If Inst-Next != None` 先取得当前卡的下一颗骰子，再给它加两级。
+
 ## 如何发现可读信息
 
 - `models.observations.members(type)` 提供原生静态成员、输入、结果和可见性。英文成员名从声明直接生成，区分大小写。新增加的持久数据在原生对象上标注类型，纯计算用 `@fact`。集合会派生数量查询。生成的同名拼写冲突会报错。
 - `View.discover(instance)` 和 `View.read(instance, key, *inputs)` 按观察者限制读取。事件成员来自当前上下文。牌区内容仅所属玩家能读取。接口不会遍历任意 Python 属性，不允许把字典、操作栈、执行器或随机数发生器传给脚本。
-- `models.actions.actions()` 从原生处理器声明发现已接入的动作。`entry.interfaces.Timing` 将事件限定在一次词条调用内。`entry.pls.native.Native(game).scope.complete("Get @S Status.")` 返回编译器可识别的角色成员。
-- 当前范围是本机原生引擎。未声明为安全读取的内部对象和有副作用的方法不会自动开放。此入口尚未覆盖选择、发布、结算修正、跨事件等待和全部原生动作。
+- `models.actions.actions()` 从原生操作码、内建命令与栈词的签名生成动作目录。`entry.interfaces.Timing` 将事件限定在一次词条调用内。`entry.pls.native.Native(game).scope.complete("Get @S Status.")` 返回编译器可识别的角色成员。
+- 当前范围是本机原生引擎。尚未覆盖需要挂起与恢复的玩家选择、跨事件等待、原始字典和直接操作调用栈的指令。命名事件可以用 `Operate Publish "TurnPulse"` 发出，事件监听仍由 Entry 登记。

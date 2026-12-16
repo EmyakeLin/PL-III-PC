@@ -1,6 +1,8 @@
 """Postfix words shared by compiled entry programs."""
+
 from entry.entry import character_of
 from loader import require_status_id
+from models.actions import Internal, Parameter, Signature, on, option
 from models.character import SHIELD_FIELDS
 
 
@@ -36,12 +38,14 @@ def shield_count(vm):
 
 def skill_use(vm):
     from models.special_actions import SkillUse
+
     terms, card = vm.pop(), vm.pop()
     vm.push(SkillUse(card, **terms) if isinstance(terms, dict) else SkillUse(card, discount=terms))
 
 
 def skill_copy(vm):
     from models.special_actions import SkillCopy
+
     data, owner = vm.pop(), vm.pop()
     vm.push(SkillCopy(owner, data) if data is not None and owner is not None else None)
 
@@ -54,8 +58,20 @@ def blank_skill_face(vm):
         return
     dice = []
     for printed in face.get("dice", ()):
-        die = {key: printed[key] for key in ("level", "roll_max", "fixed_level", "fixed_scores", "base_value",
-                                              "multiplier", "calc_formula", "calc_fomula") if key in printed}
+        die = {
+            key: printed[key]
+            for key in (
+                "level",
+                "roll_max",
+                "fixed_level",
+                "fixed_scores",
+                "base_value",
+                "multiplier",
+                "calc_formula",
+                "calc_fomula",
+            )
+            if key in printed
+        }
         die["type"] = "skip" if printed["type"] == "skip" else "blank"
         dice.append(die)
     vm.push(dict(id=face["id"], name=face["name"] + "（空白复制品）", cost=0, dice=dice))
@@ -71,15 +87,57 @@ def insert_at(vm):
     vm.push({"at": at, "target": entity})
 
 
+def word(contract, function):
+    """Keep the original VM callable and its native contract together."""
+    function.contract = contract
+    return function
+
+
+_status = Parameter("str", domain="effect")
+_collection = "list[dynamic]"
 WORDS = {
-    "KEYS": lambda vm: vm.push(tuple(vm.pop())),
-    "UNIQUE": lambda vm: vm.push(tuple(dict.fromkeys(vm.pop()))),
-    "REPEAT_WHILE": repeat_while,
-    "CHARACTER_OF": lambda vm: vm.push(character_of(vm.pop())),
-    "STATUS_ACTIVE": status_active,
-    "SKILL_USE": skill_use, "SKILL_COPY": skill_copy, "INSERT_AT": insert_at,
-    "BLANK_SKILL_FACE": blank_skill_face,
-    "CARD_COST": lambda vm: vm.push(vm.pop().cost), "CONTAINS": contains,
-    "SHIELD_COUNT": shield_count,
-    "STATUS_COUNT": status_count,
+    "KEYS": word(Internal("structure", "mapping"), lambda vm: vm.push(tuple(vm.pop()))),
+    "UNIQUE": word(
+        Signature(collection=_collection, out=_collection, pushed=1),
+        lambda vm: vm.push(tuple(dict.fromkeys(vm.pop()))),
+    ),
+    "REPEAT_WHILE": word(Internal("block", "limit", "condition", "action"), repeat_while),
+    "CHARACTER_OF": word(
+        Signature(entity=on("Character|Card|Dice"), out="Character", pushed=1),
+        lambda vm: vm.push(character_of(vm.pop())),
+    ),
+    "STATUS_ACTIVE": word(
+        Signature(target=on("Character"), name=_status, out="bool", pushed=1), status_active
+    ),
+    "SKILL_USE": word(
+        Signature(
+            card=on("Card|SkillCopy"),
+            discount=Parameter("int", minimum=0, default=0),
+            out="SkillUse",
+            pushed=1,
+        ),
+        skill_use,
+    ),
+    "SKILL_COPY": word(
+        Signature(
+            owner=on("Character"), data=Parameter("Card", domain="card_data"), out="SkillCopy", pushed=1
+        ),
+        skill_copy,
+    ),
+    "INSERT_AT": word(Internal("structure", "entity", "at"), insert_at),
+    "BLANK_SKILL_FACE": word(Internal("structure", "face"), blank_skill_face),
+    "CARD_COST": word(Signature(card=on("Card"), out="number", pushed=1), lambda vm: vm.push(vm.pop().cost)),
+    "CONTAINS": word(
+        Signature(collection=_collection, element=Parameter("dynamic", nullable=True), out="bool", pushed=1),
+        contains,
+    ),
+    "SHIELD_COUNT": word(
+        Signature(
+            target=on("Character"), kind=option("normal", "reinforced", "concept"), out="number", pushed=1
+        ),
+        shield_count,
+    ),
+    "STATUS_COUNT": word(
+        Signature(target=on("Character"), name=_status, out="number", pushed=1), status_count
+    ),
 }

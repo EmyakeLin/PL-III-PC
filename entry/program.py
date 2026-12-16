@@ -8,7 +8,7 @@ from entry.scheduling import ScheduledProgram
 from entry.entry import character_of
 
 
-def run_program(ctx, entry, tokens):
+def run_program(ctx, entry, tokens, *, local_scope=None):
     from entry.effects import run_effect, select_entity
 
     actor = character_of(entry.owner)
@@ -18,6 +18,9 @@ def run_program(ctx, entry, tokens):
     timing = Timing(player, ctx.event)
     invocation = ctx.executions[-1] if ctx.executions else None
     variables = invocation.variables if invocation is not None and invocation.entry is entry else {}
+
+    if local_scope is not None:
+        variables = local_scope
 
     def read(field):
         root, *path = field.split(".")

@@ -3,7 +3,7 @@ import operator
 import random
 
 from entry.authority import action_by, trait_rank
-from entry.entry import Entry, EntryExecution, TriggerType, character_of, kind_of
+from entry.entry import Entry, EntryExecution, TriggerType, character_of
 from entry.effects import GRADE_RANK
 from entry.play_conditions import record_card_play
 from entry.program import adjusted_value
@@ -12,7 +12,7 @@ from models.card import Card, CardState
 from models.character import SHIELD_FIELDS, _public_amount
 from models.die_response import DieResponse, SkillDieTemplate
 from models.duel import DuelSlot, remaining_for_side, slot_offset
-from models.actions import action
+from models.actions import Internal, Parameter, Signature, implicit, on, option
 from models.opcode import OpCode
 from models.values import ValueBounds
 
@@ -500,7 +500,6 @@ def handle_turn_draw_count(ctx):
     return max(0, count)
 
 
-@action("Player", "int", receipt="moved")
 def handle_draw(ctx):
     count, player = ctx.pop(), ctx.pop()
     draw = player.cardspace.draw
@@ -578,7 +577,6 @@ def handle_pay_cost(ctx):
     return True
 
 
-@action("Player", "int")
 def handle_next_turn_cost(ctx):
     amount, player = ctx.pop(), ctx.pop()
     player.next_turn_common_cost += amount
@@ -1110,9 +1108,8 @@ def handle_damage_status(ctx):
     return factor
 
 
-@action("Character", "number", defaults=("normal", None), receipt="hp_lost")
 def handle_damage(ctx):
-    attack_type, grade, amount, target = ctx.pop(), ctx.pop(), ctx.pop(), ctx.pop()
+    _attack_type, grade, amount, target = ctx.pop(), ctx.pop(), ctx.pop(), ctx.pop()
     if target == "target":
         target = ctx.event.get("target")
     if target is None or not target.is_alive:
@@ -1196,7 +1193,6 @@ def handle_damage(ctx):
     return damage
 
 
-@action("Character", "number")
 def handle_heal(ctx):
     amount, target = ctx.pop(), ctx.pop()
     actual = target.heal(amount)
@@ -1206,7 +1202,6 @@ def handle_heal(ctx):
     return actual
 
 
-@action("Character", "int")
 def handle_heal_lightcore(ctx):
     amount, target = ctx.pop(), ctx.pop()
     if target is None or not target.is_alive:
@@ -1218,7 +1213,6 @@ def handle_heal_lightcore(ctx):
     return recovered
 
 
-@action("Character", "int")
 def handle_lightcore_damage(ctx):
     amount, target = max(0, int(ctx.pop())), ctx.pop()
     if target == "target":
@@ -1268,7 +1262,6 @@ def handle_lightcore_damage(ctx):
     return amount
 
 
-@action("Character", "int")
 def handle_real_damage(ctx):
     amount, target = max(0, int(ctx.pop())), ctx.pop()
     if target == "target":
@@ -1383,7 +1376,6 @@ def handle_resolve_status_amount(ctx):
     return ctx.event["value_ref"].apply(amount)
 
 
-@action("Character", "str", "int", receipt="actual_delta")
 def handle_status(ctx):
     amount, name, target = ctx.pop(), ctx.pop(), ctx.pop()
     if target is None or not target.is_alive:
@@ -1411,7 +1403,6 @@ def handle_status(ctx):
     return total
 
 
-@action("Character", "str", "dynamic")
 def handle_spend_status(ctx):
     """Apply a spend after price modifiers, preserving the balance on a failed conditional payment."""
     requested, name, target = ctx.pop(), ctx.pop(), ctx.pop()
@@ -1709,105 +1700,437 @@ DISPATCH_TABLE = {
     OpCode.NEGATE_SKILL: handle_negate_skill,
 }
 
-# Names follow stack order so pre/post listeners can inspect explicit action operands.
+
+def _nonzero(vm, fields):
+    """除数不能为零。"""
+    if fields["b"] == 0:
+        raise ValueError("除数不能为零")
+
+
+def _compare(vm, fields):
+    from models.observations import compatible, value_type
+
+    a, b = map(value_type, fields.values())
+    if a != "None" and not compatible(a, b):
+        raise ValueError(f"不能混用 {a} 和 {b}")
+
+
+def _range(vm, fields):
+    """下限不能超过上限。"""
+    if fields["low"] > fields["high"]:
+        raise ValueError("数值下限不能超过上限")
+
+
+def _payment(vm, fields):
+    """只有绑定角色的卡牌可以支付费用。"""
+    if fields["card"].character is None:
+        raise ValueError("未绑定角色的卡牌不能支付费用")
+
+
+def _shield_window(vm, fields):
+    """需要正在结算的护盾。"""
+    if vm.event.get("_shield_settlement") is None:
+        raise ValueError("需要正在结算的护盾")
+
+
+def _bounds(vm, fields):
+    """仅限 BEFORE 阶段，接收对象须为本次事件的 ValueRef。"""
+    if fields["value_ref"] is not vm.event.get("value_ref") or vm.event.get("timing") != "BEFORE":
+        raise ValueError("只能在结算前调整当前值的边界")
+
+
+def _damage(vm, fields):
+    """省略攻击类型时沿用当前骰子的类型。当前没有骰子时使用 none。"""
+    if fields["attack_type"] is None:
+        die = vm.event.get("die")
+        fields["attack_type"] = die.type if die is not None else "none"
+
+
+def _modifier(vm, fields):
+    """需要当前命中的修正通道，或 BEFORE DAMAGE 事件的伤害修正通道。"""
+    channel = fields["channel"]
+    if channel is vm.event.get("hit_modifiers"):
+        if not any(channel is current for current in vm.hit_modifiers.values()):
+            raise ValueError("需要当前命中的修正通道")
+    elif vm.event.get("timing") != "BEFORE" or vm.event.get("opcode") != "DAMAGE":
+        raise ValueError("需要伤害结算前的修正通道")
+
+
+def _event_protection(vm):
+    """仅限 BEFORE DAMAGE，自动使用当前事件的保护记录。"""
+    if vm.event.get("timing") != "BEFORE" or vm.event.get("opcode") != "DAMAGE":
+        raise ValueError("需要伤害结算前的修正通道")
+    return vm.event["reduction_protections"]
+
+
+def _own_zone(vm, fields):
+    """只有词条所属玩家可以查看自己的牌区。"""
+    from entry.entry import character_of
+
+    owner = character_of(vm.executions[-1].entry.owner) if vm.executions else None
+    if owner is None or owner.player is not fields["seat"]:
+        raise ValueError("牌区内容仅对所属玩家可见")
+
+
+def _placement(vm, fields):
+    """位置不能超过当前对局的交锋区长度。"""
+    if fields["duel_index"] > len(vm.game.active_duelspace.space):
+        raise ValueError("交锋位置不在当前对局中")
+
+
+def _current_die(vm, fields):
+    """仅限当前事件中正在使用的骰子。"""
+    die = fields["die"]
+    if die.card is None or die is not vm.event.get("die"):
+        raise ValueError("此时没有正在使用的骰子")
+
+
+def _named_event(vm, fields):
+    """事件名使用英文字母、数字和下划线，以字母开头。发布时不附加自定义字段。"""
+    if not fields["name"].isascii() or not fields["name"].isidentifier() or fields["name"].startswith("_"):
+        raise ValueError("命名事件需要有效的英文标识")
+
+
+# OPERANDS is the native positional contract. Internal operands stay in their native frame.
+# The names, argument order, types and result channel are declared together.
+_numeric = Signature(a="number", b="number", out="number", pushed=1)
+_comparison = Signature(a="number", b="number", out="bool", pushed=1)
+_logical = Signature(a="bool", b="bool", out="bool", pushed=1)
+_value = Parameter("dynamic", nullable=True)
+_count = Parameter("int", minimum=0)
+_positive = Parameter("int", minimum=1)
+_side = Parameter("int", domain="side")
+_grade = option(*GRADE_RANK, default="normal")
+_shield = option("normal", "reinforced", "concept")
+_effect = Parameter("str", domain="effect")
+_ability = Parameter("str", domain="ability")
+_channel = Parameter("str", choices=("hit_modifiers", "modifiers", "incoming_modifiers"), domain="channel")
+_zone = Parameter("str", domain="zone")
+_mode = option("full", "damage_only", "effects_only")
+_roll_mode = option("set", "add")
+_outcome = option("win", "lose", "draw")
+_optional_tag = Parameter("str", nullable=True, default=None)
+
+
 OPERANDS = {
-    OpCode.PLACE_EMPTY_REGULAR: ("card",), OpCode.STAGE_PRE_ATTACK: ("card", "target"),
-    OpCode.JOIN_DUEL: ("card", "slot"), OpCode.TAKE_BOARD_CARD: ("receiver", "card", "deck", "ignore_conditions"),
-    OpCode.APPLY_DAMAGE: ("target", "amount", "penetration"),
-    OpCode.PUBLISH: ("name", "fields"),
-    OpCode.SAMPLE_INT: ("low", "high"),
-    OpCode.TRANSFER_HAND_CARD: ("giver", "card", "receiver"),
-    OpCode.SET_STATUS_OVERFLOW: ("target", "status", "amount"),
-    OpCode.UPDATE_ROLL: ("die", "mode", "amount"), OpCode.QUEUE_ROLL_UPDATE: ("die", "mode", "amount"),
-    OpCode.ADD_DAMAGE_MODIFIER: ("target", "channel", "kind", "amount", "grade"),
-    OpCode.ADD_SHIELD_DEFENSE: ("channel", "holder", "rule"),
-    OpCode.SHIELD_ABSORB: ("holder", "shield_kind", "shield_cost", "blocked_damage"),
-    OpCode.SHIELD_ERODE: ("holder", "shield_kind", "amount"),
-    OpCode.SKIP_SHIELD_EROSION: ("shield_kind",),
-    OpCode.WINDOW_OPEN: ("window",), OpCode.SET_CARD_FACE: ("card", "face"),
-    OpCode.SET_PLACEMENT_LOCK: ("card", "locked"), OpCode.WITH_BINDINGS: ("names", "block"),
-    OpCode.MAP: ("collection", "expression"), OpCode.FLATTEN: ("collection",), OpCode.FIRST: ("collection",),
-    OpCode.LOOKUP: ("collection", "key", "default"), OpCode.OPPONENT: ("seat",), OpCode.BOARD_SLOTS: (),
-    OpCode.ZONE_CARDS: ("seat", "zone"), OpCode.PLACE_IN_DUEL: ("card", "slot"),
-    OpCode.SLOT_CARDS: ("slot", "side"), OpCode.REMAINING_CARDS: ("slot", "side"),
-    OpCode.REAR_SLOT_CARDS: ("slot", "side"),
-    OpCode.REAR_CAPACITY: ("slot", "side"), OpCode.SET_REAR_CAPACITY: ("slot", "side", "amount"),
-    OpCode.SLOT_AT_OFFSET: ("space", "offset"), OpCode.SKILL_RESTRICTED: ("holder", "skill"),
-    OpCode.CAN_JOIN_DUEL: ("slot",), OpCode.NEXT_PLANNED_DIE: ("holder",), OpCode.DIE_VALUE: ("component",),
-    OpCode.SIZE: ("collection",), OpCode.FILTER: ("collection", "predicate"),
-    OpCode.EACH: ("collection", "block"), OpCode.FIRST_IN_ORDER: ("collection", "first"),
-    OpCode.SKILL_USE_COUNT: ("actor", "skill_id"), OpCode.CLASH_COUNT: ("subject", "outcome", "position"),
-    OpCode.DUEL_OFFSET: ("offset",),
-    OpCode.ROUND_TRIGGER_COUNT: ("character", "key"),
-    OpCode.RECORD_ROUND_TRIGGER: ("character", "key"),
-    OpCode.CAPTURE_SKILL_DIE: ("card", "position"),
-    OpCode.PREPEND_PRINTED_DIE: ("card", "printing", "count"), OpCode.NEXT_DIE_ON_CARD: ("holder",),
-    OpCode.HEAL_LIGHTCORE: ("target", "amount"),
-    OpCode.GRANT_DIE_RESPONSE: ("target", "template", "count", "trigger", "through_turn", "spend_on", "spend_amount"),
-    OpCode.ACTIVATE_STATUS: ("target", "status"), OpCode.SET_DIE_STATE: ("die", "key", "value"),
-    OpCode.SET_CHARACTER_STATE: ("target", "key", "value"),
-    OpCode.SET_TURN_STATE: ("target", "key", "value"),
-    OpCode.PROTECT_DAMAGE_AMOUNT: ("protections",),
-    OpCode.REROLL_DIE: ("die",), OpCode.SET_MAX_HP: ("target", "amount"),
-    OpCode.SET_SUSTAINED_STACKS: ("target", "status", "grant_source", "amount"),
-    OpCode.CHOOSE_CARD: ("candidates", "specification"), OpCode.CHOOSE_OPTION: ("specification",),
-    OpCode.CHOOSE_CHARACTER: ("candidates", "specification"),
-    OpCode.INSERT_SKILL: ("use", "anchor"),
-    OpCode.QUEUE_HIT: ("die", "mode", "origin"), OpCode.SKIP_ROUND: ("die",),
-    OpCode.QUEUE_TARGET_HIT: ("die", "mode", "origin", "target"),
-    OpCode.DRAW_CLASH: ("die",), OpCode.SET_UNOPPOSED_RESULT: ("die", "result_value"),
-    OpCode.SCHEDULE_EFFECT: ("source", "target", "capture", "terms", "block"),
-    OpCode.SET_SKILL_FORM: ("card", "form"), OpCode.SPLIT_CLASH: ("die",),
-    OpCode.TRANSFER_REMAINING_DICE: ("target", "receiving_card"),
-    OpCode.DEFER_REMAINING_DICE: ("card", "slot"), OpCode.RESOLVE_ROLL_VALUE: ("die", "value"),
-    OpCode.SAMPLE_ROLL_VALUE: ("die", "low", "high", "bonus"), OpCode.SELECT_ROLL_VALUE: ("die", "value"),
-    OpCode.RESOLVE_RAW_ROLL: ("die", "value"),
-    OpCode.PAIR_SKILL_COPY: ("card", "sample"),
-    OpCode.RESOLVE_DAMAGE_STATUS: ("target", "status", "penetration", "factor"),
-    OpCode.TAKE_HAND_CARD: ("target", "receiver"), OpCode.CHOOSE_SLOT: ("subject", "candidates", "continuation"),
-    OpCode.CHECK_DEATH: ("target",), OpCode.RANDOM_INT: ("low", "high"),
-    OpCode.RESOLVE_DAMAGE: ("target", "amount"), OpCode.FINALIZE_DAMAGE: ("target", "amount"),
-    OpCode.MARK_DAMAGE_DEALT: ("die",),
-    OpCode.RESOLVE_RANGE_DEFICIT: ("card", "value"),
-    OpCode.LOSE_HP: ("target", "amount"), OpCode.TURN_DUELS_ADD: ("target", "amount"),
-    OpCode.TURN_COST_ADD: ("pool", "amount"),
-    **dict.fromkeys(VALUE_RESOLVERS, ("die", "value")),
-    OpCode.VALUE_FLOOR: ("value_ref", "bound"), OpCode.VALUE_CEILING: ("value_ref", "bound"),
-    **dict.fromkeys(_BINARY_OPERATIONS, ("a", "b")),
-    OpCode.ADD: ("a", "b"), OpCode.SUB: ("a", "b"), OpCode.MUL: ("a", "b"),
-    OpCode.NOT: ("value",), OpCode.WHEN: ("condition", "block"),
-    OpCode.IF_ELSE: ("condition", "then_block", "else_block"),
-    OpCode.CLAMP: ("value", "low", "high"), OpCode.DUP: ("value",), OpCode.POP: ("value",),
-    OpCode.SWAP: ("a", "b"), OpCode.EVAL: ("block",),
-    OpCode.RESOLVE_TURN_DRAW_COUNT: ("player", "amount"),
-    OpCode.DRAW: ("player", "amount"), OpCode.DISCARD: ("player", "discarded_card"),
-    OpCode.RESET_COST: ("player", "common", "personal"), OpCode.PAY_COST: ("card", "amount"),
-    OpCode.NEXT_TURN_COST: ("player", "amount"),
-    OpCode.SKILL_FINAL_ADD: ("card", "amount"), OpCode.SKILL_LEVEL_ADD: ("card", "amount"),
-    OpCode.DIE_FINAL_ADD: ("die", "amount"), OpCode.DIE_LEVEL_ADD: ("die", "amount"),
-    OpCode.DIE_BASE_ADD: ("die", "amount"),
-    OpCode.REPEAT_DIE: ("die",), OpCode.NEXT_TURN_DUELS: ("target", "amount"),
-    OpCode.SET_SKILL_STATE: ("card", "key", "value"),
-    OpCode.PLACE: ("side", "duel_index", "card"), OpCode.ROLL: ("low", "high", "bonus", "die"),
-    OpCode.REPLACE_SKILL: ("card", "target"),
-    OpCode.MOVE_CARD: ("card", "zone"), OpCode.ROUTE_DIE_ATTACK: ("die", "target"),
-    OpCode.REDIRECT_ATTACK: ("die", "new_target"),
-    OpCode.SELECT_SKILL_TARGET: ("card",),
-    OpCode.FOR_EACH_TARGET: ("targets", "block"),
-    OpCode.DAMAGE: ("target", "amount", "penetration", "attack_type"),
-    OpCode.RESOLVE_DAMAGE_BASE: ("amount", "penetration", "percentage_damage"),
-    OpCode.LIGHTCORE_DAMAGE: ("target", "amount"), OpCode.REAL_DAMAGE: ("target", "amount"),
-    OpCode.CHANGE_LIGHTCORE_MAX: ("target", "amount"), OpCode.INSTANT_DEATH: ("target",),
-    OpCode.SET_HP: ("target", "amount"), OpCode.END_DUEL: ("duel",),
-    OpCode.RESTORE_STATUS_STACKS: ("target", "status", "amount"),
-    OpCode.BLANK_DIE: ("die",), OpCode.SELECT_ENEMY_CHARACTER: ("player",),
-    OpCode.HEAL: ("target", "amount"), OpCode.RESOLVE_STATUS_AMOUNT: ("target", "status", "amount"),
-    OpCode.STATUS: ("target", "status", "amount"),
-    OpCode.SPEND_STATUS: ("target", "status", "amount"),
-    OpCode.ABILITY_EFFECT: ("target", "ability", "amount"),
-    OpCode.SPEND_ABILITY_EFFECT: ("target", "ability", "amount"),
-    OpCode.SHIELD: ("target", "shield_kind", "amount"), OpCode.STAGGER: ("target",),
-    OpCode.DESTROY: ("target",),
-    OpCode.NEGATE_SKILL: ("target",),
-    OpCode.CLASH: ("clash_pair",), OpCode.ATTEMPT_HIT: ("die", "target"), OpCode.RESOLVE_HIT: ("die", "target"),
+    OpCode.PLACE_EMPTY_REGULAR: Signature(card=on("Card"), out="bool"),
+    OpCode.STAGE_PRE_ATTACK: Signature(card=on("Card"), target="Character", out="bool"),
+    OpCode.JOIN_DUEL: Signature(card=on("Card"), slot="DuelSlot", out="bool"),
+    OpCode.TAKE_BOARD_CARD: Signature(
+        receiver=on("Character"),
+        card="Card",
+        deck=option("draw", "decisive"),
+        ignore_conditions="bool",
+        out="bool",
+    ),
+    OpCode.APPLY_DAMAGE: Internal("settlement", "target", "amount", "penetration"),
+    OpCode.PUBLISH: Signature(name="str", fields=implicit(lambda vm: {}), validate=_named_event),
+    OpCode.SAMPLE_INT: Signature(low="int", high="int", out="int", pushed=1, validate=_range),
+    OpCode.TRANSFER_HAND_CARD: Signature(giver="Player", card="Card", receiver=on("Character"), out="Card"),
+    OpCode.SET_STATUS_OVERFLOW: Signature(target=on("Character"), status=_effect, amount=_count, out="int"),
+    OpCode.UPDATE_ROLL: Signature(die=on("Dice"), mode=_roll_mode, amount="int"),
+    OpCode.QUEUE_ROLL_UPDATE: Signature(die=on("Dice"), mode=_roll_mode, amount="int"),
+    OpCode.ADD_DAMAGE_MODIFIER: Signature(
+        target=on("Character"),
+        channel=_channel,
+        kind=option("damage_add", "damage_multiply", "armor"),
+        amount="number",
+        grade=_grade,
+        validate=_modifier,
+    ),
+    OpCode.ADD_SHIELD_DEFENSE: Internal("block", "channel", "holder", "rule"),
+    OpCode.SHIELD_ABSORB: Signature(
+        holder=on("Character"),
+        shield_kind=_shield,
+        shield_cost="number",
+        blocked_damage="number",
+        out="number",
+        validate=_shield_window,
+    ),
+    OpCode.SHIELD_ERODE: Signature(
+        holder=on("Character"),
+        shield_kind=_shield,
+        amount="number",
+        out="number",
+        validate=_shield_window,
+    ),
+    OpCode.SKIP_SHIELD_EROSION: Signature(shield_kind=_shield, out="bool", validate=_shield_window),
+    OpCode.WINDOW_OPEN: Signature(
+        window=option("turn_start", "before_reveal", "placement", "before_duel"), out="bool", pushed=1
+    ),
+    OpCode.SET_CARD_FACE: Signature(card=on("Card"), face=option("up", "down")),
+    OpCode.SET_PLACEMENT_LOCK: Signature(card=on("Card"), locked="bool"),
+    OpCode.WITH_BINDINGS: Internal("block", "names", "block"),
+    OpCode.MAP: Internal("block", "collection", "expression"),
+    OpCode.FLATTEN: Signature(collection="list[list[dynamic]]", out="list[dynamic]", pushed=1),
+    OpCode.FIRST: Signature(collection="list[dynamic]", out="dynamic", pushed=1),
+    OpCode.LOOKUP: Signature(
+        collection="list[dynamic]",
+        key="int",
+        default=Parameter("dynamic", nullable=True, default=None),
+        out="dynamic",
+        pushed=1,
+    ),
+    OpCode.OPPONENT: Signature(seat=on("Player"), out="Player", pushed=1),
+    OpCode.BOARD_SLOTS: Signature(out="list[DuelSlot]", pushed=1),
+    OpCode.ZONE_CARDS: Signature(
+        seat=on("Player"),
+        zone=_zone,
+        out="list[Card]",
+        pushed=1,
+        validate=_own_zone,
+    ),
+    OpCode.PLACE_IN_DUEL: Signature(card=on("Card"), slot="DuelSlot", out="bool"),
+    OpCode.SLOT_CARDS: Signature(slot=on("DuelSlot"), side=_side, out="list[Card]", pushed=1),
+    OpCode.REMAINING_CARDS: Signature(slot=on("DuelSlot"), side=_side, out="list[Card]", pushed=1),
+    OpCode.REAR_SLOT_CARDS: Signature(slot=on("DuelSlot"), side=_side, out="list[Card]", pushed=1),
+    OpCode.REAR_CAPACITY: Signature(slot=on("DuelSlot"), side=_side, out="int", pushed=1),
+    OpCode.SET_REAR_CAPACITY: Signature(slot=on("DuelSlot"), side=_side, amount=_count, out="int"),
+    OpCode.SLOT_AT_OFFSET: Signature(space=on("DuelSpace"), offset="int", out="DuelSlot", pushed=1),
+    OpCode.SKILL_RESTRICTED: Signature(holder=on("Character"), skill="Card", out="bool", pushed=1),
+    OpCode.CAN_JOIN_DUEL: Signature(slot=on("DuelSlot"), out="bool", pushed=1),
+    OpCode.NEXT_PLANNED_DIE: Signature(holder=on("Character"), out="Dice", pushed=1),
+    OpCode.DIE_VALUE: Signature(component=on("Dice"), out="number", pushed=1),
+    OpCode.SIZE: Signature(collection="list[dynamic]", out="int", pushed=1),
+    OpCode.FILTER: Internal("block", "collection", "predicate"),
+    OpCode.EACH: Internal("block", "collection", "block"),
+    OpCode.FIRST_IN_ORDER: Signature(
+        collection="list[dynamic]",
+        first="dynamic",
+        out="list[dynamic]",
+        pushed=1,
+    ),
+    OpCode.SKILL_USE_COUNT: Signature(actor=on("Character"), skill_id="str", out="int", pushed=1),
+    OpCode.CLASH_COUNT: Signature(
+        subject=on("Player|Character"),
+        outcome=_outcome,
+        position=Parameter("list[dynamic]", nullable=True, default=None),
+        out="int",
+        pushed=1,
+    ),
+    OpCode.DUEL_OFFSET: Signature(offset="int", out="list[dynamic]", pushed=1),
+    OpCode.ROUND_TRIGGER_COUNT: Signature(character=on("Character"), key="str", out="int", pushed=1),
+    OpCode.RECORD_ROUND_TRIGGER: Signature(character=on("Character"), key="str"),
+    OpCode.CAPTURE_SKILL_DIE: Signature(
+        card=on("Card"),
+        position=_positive,
+        out="SkillDieTemplate",
+        pushed=1,
+    ),
+    OpCode.PREPEND_PRINTED_DIE: Signature(
+        card=on("Card"),
+        printing=Parameter("PrintedDie|SkillDieTemplate", domain="printing"),
+        count=_positive,
+    ),
+    OpCode.NEXT_DIE_ON_CARD: Signature(holder=on("Card"), out="Dice", pushed=1),
+    OpCode.HEAL_LIGHTCORE: Signature(target=on("Character"), amount=_count, out="number"),
+    OpCode.GRANT_DIE_RESPONSE: Signature(
+        target=on("Character"),
+        template="SkillDieTemplate",
+        count=_positive,
+        trigger="str",
+        through_turn=Parameter("int", nullable=True),
+        spend_on=option("use", "attempt"),
+        spend_amount=_count,
+        out="bool",
+    ),
+    OpCode.ACTIVATE_STATUS: Signature(target=on("Character"), status=_effect, out="bool"),
+    OpCode.SET_DIE_STATE: Signature(
+        memory="Dice", die=on("Dice"), key=Parameter("str", domain="memory"), value=_value, out="dynamic"
+    ),
+    OpCode.SET_CHARACTER_STATE: Signature(
+        memory="Character",
+        target=on("Character"),
+        key=Parameter("str", domain="memory"),
+        value=_value,
+        out="dynamic",
+    ),
+    OpCode.SET_TURN_STATE: Signature(
+        memory="TurnMemory",
+        target=on("Character"),
+        key=Parameter("str", domain="memory"),
+        value=_value,
+        out="dynamic",
+    ),
+    OpCode.PROTECT_DAMAGE_AMOUNT: Signature(protections=implicit(_event_protection)),
+    OpCode.REROLL_DIE: Signature(die=on("Dice"), out="bool"),
+    OpCode.SET_MAX_HP: Signature(target=on("Character"), amount=_count, out="number"),
+    OpCode.SET_SUSTAINED_STACKS: Signature(
+        target=on("Character"),
+        status=_effect,
+        grant_source="str",
+        amount=_count,
+        out="number",
+    ),
+    OpCode.CHOOSE_CARD: Internal("continuation", "candidates", "specification"),
+    OpCode.CHOOSE_OPTION: Internal("continuation", "specification"),
+    OpCode.CHOOSE_CHARACTER: Internal("continuation", "candidates", "specification"),
+    OpCode.INSERT_SKILL: Signature(
+        use=on("Card|SkillCopy|SkillUse"),
+        anchor=option(
+            "respond_to_die",
+            "slot_tail",
+            "rear_duel",
+            "before_skill",
+            "after_skill",
+            "before_die",
+            "after_die",
+            "replace_position",
+        ),
+        out="bool",
+    ),
+    OpCode.QUEUE_HIT: Signature(die=on("Dice"), mode=_mode, origin=_optional_tag, out="bool"),
+    OpCode.SKIP_ROUND: Signature(die=on("Dice"), out="bool"),
+    OpCode.QUEUE_TARGET_HIT: Signature(
+        die=on("Dice"),
+        mode=_mode,
+        origin=Parameter("str", nullable=True),
+        target="Character",
+        out="bool",
+    ),
+    OpCode.DRAW_CLASH: Signature(die=on("Dice"), out="bool"),
+    OpCode.SET_UNOPPOSED_RESULT: Signature(die=on("Dice"), result_value=_outcome, out="bool"),
+    OpCode.SCHEDULE_EFFECT: Internal("continuation", "source", "target", "capture", "terms", "block"),
+    OpCode.SET_SKILL_FORM: Signature(card=on("Card"), form=Parameter("str", nullable=True, domain="form")),
+    OpCode.SPLIT_CLASH: Signature(die=on("Dice")),
+    OpCode.TRANSFER_REMAINING_DICE: Signature(target="Card", receiving_card=on("Card")),
+    OpCode.DEFER_REMAINING_DICE: Signature(card=on("Card"), slot="DuelSlot", out="bool"),
+    OpCode.RESOLVE_ROLL_VALUE: Internal("settlement", "die", "value"),
+    OpCode.SAMPLE_ROLL_VALUE: Internal("settlement", "die", "low", "high", "bonus"),
+    OpCode.SELECT_ROLL_VALUE: Internal("settlement", "die", "value"),
+    OpCode.RESOLVE_RAW_ROLL: Internal("settlement", "die", "value"),
+    OpCode.PAIR_SKILL_COPY: Signature(
+        card=on("Card"), sample=Parameter("Card|SkillCopy", domain="copy"), out="bool"
+    ),
+    OpCode.RESOLVE_DAMAGE_STATUS: Internal("settlement", "target", "status", "penetration", "factor"),
+    OpCode.TAKE_HAND_CARD: Signature(target="Character", receiver=on("Character"), out="Card"),
+    OpCode.CHOOSE_SLOT: Internal("continuation", "subject", "candidates", "continuation"),
+    OpCode.CHECK_DEATH: Signature(target=on("Character"), out="bool"),
+    OpCode.RANDOM_INT: Signature(low="int", high="int", out="int", pushed=1, validate=_range),
+    OpCode.RESOLVE_DAMAGE: Internal("settlement", "target", "amount"),
+    OpCode.FINALIZE_DAMAGE: Internal("settlement", "target", "amount"),
+    OpCode.MARK_DAMAGE_DEALT: Internal("settlement", "die"),
+    OpCode.RESOLVE_RANGE_DEFICIT: Internal("settlement", "card", "value"),
+    OpCode.LOSE_HP: Signature(target=on("Character"), amount="number", out="number"),
+    OpCode.TURN_DUELS_ADD: Signature(target=on("Character"), amount="int", out="int"),
+    OpCode.TURN_COST_ADD: Signature(pool=on("Player|Character"), amount="int", out="int"),
+    **dict.fromkeys(VALUE_RESOLVERS, Internal("settlement", "die", "value")),
+    OpCode.VALUE_FLOOR: Signature(value_ref=on("ValueBounds"), bound="number", validate=_bounds),
+    OpCode.VALUE_CEILING: Signature(value_ref=on("ValueBounds"), bound="number", validate=_bounds),
+    OpCode.DIVIDE: Signature(a="number", b="number", out="number", pushed=1, validate=_nonzero),
+    OpCode.FLOOR_DIV: Signature(a="number", b="number", out="number", pushed=1, validate=_nonzero),
+    OpCode.PAIR: Signature(a=_value, b=_value, out="list[dynamic]", pushed=1),
+    OpCode.IS: Signature(a=_value, b=_value, out="bool", pushed=1),
+    OpCode.EQ: Signature(a=_value, b=_value, out="bool", pushed=1, validate=_compare),
+    OpCode.COALESCE: Signature(a=_value, b=_value, out="dynamic", pushed=1, validate=_compare),
+    OpCode.ALL_IN: Signature(a="list[dynamic]", b="list[dynamic]", out="bool", pushed=1),
+    OpCode.LT: _comparison,
+    OpCode.LE: _comparison,
+    OpCode.GT: _comparison,
+    OpCode.GE: _comparison,
+    OpCode.AND: _logical,
+    OpCode.OR: _logical,
+    OpCode.MIN: _numeric,
+    OpCode.MAX: _numeric,
+    OpCode.ADD: _numeric,
+    OpCode.SUB: _numeric,
+    OpCode.MUL: _numeric,
+    OpCode.NOT: Signature(value="bool", out="bool", pushed=1),
+    OpCode.WHEN: Internal("block", "condition", "block"),
+    OpCode.IF_ELSE: Internal("block", "condition", "then_block", "else_block"),
+    OpCode.CLAMP: Signature(
+        value="number",
+        low="number",
+        high="number",
+        out="number",
+        pushed=1,
+        validate=_range,
+    ),
+    OpCode.DUP: Internal("stack", "value"),
+    OpCode.POP: Internal("stack", "value"),
+    OpCode.SWAP: Internal("stack", "a", "b"),
+    OpCode.EVAL: Internal("block", "block"),
+    OpCode.RESOLVE_TURN_DRAW_COUNT: Internal("settlement", "player", "amount"),
+    OpCode.DRAW: Signature(player=on("Player"), amount=_count, out="int", receipt="moved"),
+    OpCode.DISCARD: Signature(player=on("Player"), discarded_card="Card", out="Card"),
+    OpCode.RESET_COST: Signature(player=on("Player"), common=_count, personal=_count),
+    OpCode.PAY_COST: Signature(card=on("Card"), amount=_count, out="bool", validate=_payment),
+    OpCode.NEXT_TURN_COST: Signature(player=on("Player"), amount="int", out="int"),
+    OpCode.SKILL_FINAL_ADD: Signature(card=on("Card"), amount="int", out="number"),
+    OpCode.SKILL_LEVEL_ADD: Signature(card=on("Card"), amount="int", out="number"),
+    OpCode.DIE_FINAL_ADD: Signature(die=on("Dice"), amount="int", out="number"),
+    OpCode.DIE_LEVEL_ADD: Signature(die=on("Dice"), amount="int", out="number"),
+    OpCode.DIE_BASE_ADD: Signature(die=on("Dice"), amount="int", out="number"),
+    OpCode.REPEAT_DIE: Signature(die=on("Dice"), out="bool"),
+    OpCode.NEXT_TURN_DUELS: Signature(target=on("Character"), amount="int", out="int"),
+    OpCode.SET_SKILL_STATE: Signature(
+        memory="Card", card=on("Card"), key=Parameter("str", domain="memory"), value=_value, out="dynamic"
+    ),
+    OpCode.PLACE: Signature(side=_side, duel_index=_count, card=on("Card"), out="bool", validate=_placement),
+    OpCode.ROLL: Signature(low="int", high="int", bonus="int", die=on("Dice"), out="int", validate=_range),
+    OpCode.REPLACE_SKILL: Signature(card=on("Card"), target="Card", out="bool"),
+    OpCode.MOVE_CARD: Signature(card=on("Card"), zone=_zone, out="bool"),
+    OpCode.ROUTE_DIE_ATTACK: Signature(die=on("Dice"), target="Character", out="bool"),
+    OpCode.REDIRECT_ATTACK: Signature(
+        die=on("Dice"),
+        new_target=Parameter("Character", nullable=True),
+        out="bool",
+    ),
+    OpCode.SELECT_SKILL_TARGET: Signature(card=on("Card"), out="Character", pushed=1),
+    OpCode.FOR_EACH_TARGET: Internal("block", "targets", "block"),
+    OpCode.DAMAGE: Signature(
+        target=on("Character"),
+        amount="number",
+        penetration=_grade,
+        attack_type=Parameter(
+            "str", choices=("none", "slash", "pierce", "blunt"), nullable=True, default=None
+        ),
+        out="number",
+        receipt="hp_lost",
+        validate=_damage,
+    ),
+    OpCode.RESOLVE_DAMAGE_BASE: Internal("settlement", "amount", "penetration", "percentage_damage"),
+    OpCode.LIGHTCORE_DAMAGE: Signature(target=on("Character"), amount=_count, out="number"),
+    OpCode.REAL_DAMAGE: Signature(target=on("Character"), amount=_count, out="number"),
+    OpCode.CHANGE_LIGHTCORE_MAX: Signature(target=on("Character"), amount="int", out="number"),
+    OpCode.INSTANT_DEATH: Signature(target=on("Character"), out="bool"),
+    OpCode.SET_HP: Signature(target=on("Character"), amount=_count, out="number"),
+    OpCode.END_DUEL: Signature(duel=on("DuelSlot"), out="bool"),
+    OpCode.RESTORE_STATUS_STACKS: Signature(
+        target=on("Character"),
+        status=_effect,
+        amount=_count,
+        out="number",
+    ),
+    OpCode.BLANK_DIE: Signature(die=on("Dice")),
+    OpCode.SELECT_ENEMY_CHARACTER: Signature(player=on("Player"), out="Character", pushed=1),
+    OpCode.HEAL: Signature(target=on("Character"), amount="number", out="number"),
+    OpCode.RESOLVE_STATUS_AMOUNT: Internal("settlement", "target", "status", "amount"),
+    OpCode.STATUS: Signature(
+        target=on("Character"),
+        status=_effect,
+        amount="int",
+        out="number",
+        receipt="actual_delta",
+    ),
+    OpCode.SPEND_STATUS: Signature(
+        target=on("Character"),
+        status=_effect,
+        amount=Parameter("int|str", domain="spend"),
+        out="number",
+    ),
+    OpCode.ABILITY_EFFECT: Signature(target=on("Character"), ability=_ability, amount="int", out="int"),
+    OpCode.SPEND_ABILITY_EFFECT: Signature(
+        target=on("Character"),
+        ability=_ability,
+        amount=_positive,
+        out="int",
+    ),
+    OpCode.SHIELD: Signature(target=on("Character"), shield_kind=_shield, amount="number", out="number"),
+    OpCode.STAGGER: Signature(target=on("Character"), out="bool"),
+    OpCode.DESTROY: Signature(target=on("Card|Dice"), out="bool"),
+    OpCode.NEGATE_SKILL: Signature(target=on("Card"), out="bool"),
+    OpCode.CLASH: Internal("settlement", "clash_pair"),
+    OpCode.ATTEMPT_HIT: Signature(die=on("Dice"), target="Character", out="bool", validate=_current_die),
+    OpCode.RESOLVE_HIT: Internal("settlement", "die", "target"),
 }

@@ -4,9 +4,9 @@ import json
 import re
 
 from entry.interfaces import calculation
-from entry.pls.binding import ROOTS, BindError
-from entry.pls.native import literal, local, store
-from models.actions import actions, require_slot
+from entry.pls.binding import ROOTS, BindError, default_receiver, separate
+from entry.pls.native import literal, local
+from models.actions import MISSING, actions, require_slot
 from models.observations import compatible, describe, item_type, slot, variable_type
 
 VAR = r"(?:Val|Bool|Inst|List)(?:\d+|-[a-zA-Z][a-zA-Z0-9_]*)?"
@@ -19,6 +19,15 @@ OPS = [
     {"*": "MUL", "/": "DIVIDE"},
 ]
 NUMBER = r"-?\d+(?:\.\d+)?"
+
+
+def constant(code):
+    if len(code) != 1:
+        return MISSING
+    item = code[0]
+    if isinstance(item, dict):
+        return item.get("literal", MISSING)
+    return MISSING if isinstance(item, str) else item
 
 
 def split_items(t):
@@ -78,12 +87,14 @@ class Compiler:
         name = dest or slot(typ)
         if name:
             require_slot(name, typ)
-            if typ == "None":
+            if typ == "None" or (typ == "dynamic" and name.startswith("List")):
                 typ = variable_type(name if name not in ("Val", "Bool", "Inst", "List") else name + "1")
             self.types[name] = typ
         else:
+            # A dynamic result may replace any bare slot. Keep only what the
+            # slot itself guarantees until the VM sees the actual value.
             for candidate in ("Val", "Bool", "Inst", "List"):
-                self.types.setdefault(candidate, "dynamic")
+                self.types[candidate] = variable_type(candidate + "1")
         return rhs + [instruction("store", name or "", result=typ)]
 
     def expression(self, text, source=None):
@@ -144,19 +155,49 @@ class Compiler:
             result = f"list[{result}]"
         return who + [token for code, _ in args for token in code] + [read], result
 
-    def target(self, token, body, expected="Character"):
-        who, t = self.ref(token)
-        if not compatible(expected, item_type(t) or t):
-            raise BindError(f"{token} 是 {t}，需要 {expected}")
-        if item_type(t):
-            return who + [body(["$event.item"]), "EACH"], None
-        return body(who), "receipt"
-
-    def execute(self, name, target, *inputs, full=False):
-        action = actions()[name]
-        action.check(action.owner, [typ for _, typ in inputs])
+    def action(self, name, receiver, inputs, *, full=False):
+        spec = actions().get(name)
+        if spec is None:
+            raise BindError(f"未声明的操作 {name}")
+        if receiver is None and spec.owner:
+            receiver = default_receiver(spec.owner)
+            if not receiver:
+                raise BindError(f"{name} 需要用 -> 指定 {spec.owner}")
+        who, model = self.ref(receiver) if receiver else ([None], None)
+        element = item_type(model) if model else None
+        types = [t for _, t in inputs]
+        constants = [constant(code) for code, _ in inputs]
+        spec.check(element or model, types, constants, source=True)
         args = [token for code, _ in inputs for token in code]
-        return target + args + [instruction("execute", name, len(inputs), pack=self.vm.pack, full=full)]
+        code = (
+            who
+            + args
+            + [instruction("execute", name, len(inputs), pack=self.vm.pack, full=full, many=bool(element))]
+        )
+        return code, ("receipt", spec.result) if not element and spec.result else None
+
+    def operate(self, text):
+        head, *target = separate(text, r"\s+->\s+")
+        if len(target) > 1:
+            raise BindError("Operate 只能指定一个接收对象")
+        name, _, tail = head.partition(" ")
+        spec = actions().get(name)
+        if not spec:
+            raise BindError(f"未声明的操作 {name}")
+        fields = spec.inputs
+        args = separate(tail, r",") if tail.strip() else []
+        prepared = []
+        for i, raw in enumerate(args):
+            token = raw.strip()
+            p = fields[i][1] if i < len(fields) else None
+            if token.startswith("Effect."):
+                key = self.names.bind(token).key
+                prepared.append(([literal(key)], "Effect"))
+            elif p and token in p.accepted_values():
+                prepared.append(([literal(token)], "str"))
+            else:
+                prepared.append(self.expression(token))
+        return self.action(name, target[0].strip() if target else None, prepared)
 
     def condition(self, text):
         v, t = self.expression(text)
@@ -182,39 +223,23 @@ class Compiler:
                 amount = self.number(x[1:])
                 if x[0] == "-":
                     amount = math("SUB", ([0], "int"), amount)
-                changes.append((([literal(self.names.bind(k).key)], "str"), amount))
+                changes.append((([literal(self.names.bind(k).key)], "Effect"), amount))
 
-            def write(who):
-                return [token for change in changes for token in self.execute("Status", who, *change)]
-
-            code, kind = self.target(m[3], write)
-            return code, kind if len(changes) == 1 else None
+            steps = [self.action("Status", m[3], change) for change in changes]
+            return [token for code, _ in steps for token in code], steps[0][1] if len(steps) == 1 else None
         if m := re.fullmatch(r"(Spend(?::Full)?|Transfer) (\S+) (\S+) (.+?)(?: -> (\S+))?", text):
-            who, _ = self.ref(m[2], "Character")
-            symbol = self.names.bind(m[3])
+            effect = ([literal(self.names.bind(m[3]).key)], "Effect")
             if m[1] == "Transfer":
                 if not m[5]:
                     raise BindError("转移缺少接收者")
-                receiver, _ = self.ref(m[5], "Character")
-                amount, _ = self.query(m[2], m[3]) if m[4] == "All" else self.number(m[4])
-                code = who + [instruction("require", "Character")] + store("_from")
-                code += receiver + [instruction("require", "Character")] + store("_to")
-                code += self.vm.transfer([local("_from")], [local("_to")], symbol, amount) + store("_result")
-            else:
-                if m[5]:
-                    raise BindError("消耗没有接收者")
-                amount = ([literal("all")], "str") if m[4] == "All" else self.number(m[4])
-                code = self.execute(
-                    "SpendStatus", who, ([literal(symbol.key)], "str"), amount, full=m[1] == "Spend:Full"
-                )
-            return code, "receipt"
-        if m := re.fullmatch(r"Operate (\w+) (.+?)(?: -> (\S+))?", text):
-            spec = actions().get(m[1])
-            if not spec or len(spec.arguments) != 1:
-                raise BindError(f"未开放的单参数操作 {m[1]}")
-            default = "@S-P" if spec.owner == "Player" else "@S"
-            amount = self.number(m[2])
-            return self.target(m[3] or default, lambda who: self.execute(m[1], who, amount), spec.owner)
+                amount = self.query(m[2], m[3]) if m[4] == "All" else self.number(m[4])
+                return self.action("TransferStatus", m[5], [self.ref(m[2]), effect, amount])
+            if m[5]:
+                raise BindError("消耗没有接收者")
+            amount = ([literal("all")], "str") if m[4] == "All" else self.number(m[4])
+            return self.action("SpendStatus", m[2], [effect, amount], full=m[1] == "Spend:Full")
+        if text.startswith("Operate "):
+            return self.operate(text[8:].strip())
         if m := re.fullmatch(r"Set Status\.(\S+) = (.+) -> (\S+)", text):
             key = m[1]
             variable_type(key)
@@ -229,13 +254,13 @@ class Compiler:
         if sep and not re.fullmatch(VAR, dest):
             raise BindError("接收变量名无效")
         if base == "Log" or base.startswith("Log "):
-            if previous != "receipt":
+            if not isinstance(previous, tuple) or previous[0] != "receipt":
                 raise BindError("Log 需要紧跟可读取单个结果的动作")
             if base != "Log":
                 if dest:
                     raise BindError("Log 只能有一个接收变量")
                 dest = base[4:].strip()
-            rhs, t = [local("_result")], "number"
+            rhs, t = [local("_result")], previous[1]
         elif m := re.fullmatch(r"Find (\S+) in (\S+)", base):
             rhs, t = self.query(m[2], m[1])
         elif m := re.fullmatch(r"Get (\S+) (.+)", base):
@@ -280,7 +305,7 @@ class Compiler:
             raise BindError("公共段嵌套过深。")
         # Unknown categories or members fail even inside branches that will not run.
         tuple(self.names.scan(source))
-        parts = re.split(r"(?<!\|)\|(?!\|)", source.strip().removesuffix("|"))
+        parts = separate(source.strip().removesuffix("|"), r"(?<!\|)\|(?!\|)")
         index = 0
 
         def block(depth=0):
@@ -328,7 +353,11 @@ class Compiler:
                     out += items + [bind + loop, "EACH"]
                     previous = None
                     continue
-                text, sep, guard = raw.partition(" If ")
+                text, *guards = separate(raw, r" If ")
+                if len(guards) > 1:
+                    raise BindError("一节只能附加一个 If 条件")
+                sep = bool(guards)
+                guard = guards[0] if guards else ""
                 condition = self.condition(guard) if sep else None
                 if text.startswith("Run "):
                     name = text[4:].strip()

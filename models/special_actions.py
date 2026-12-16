@@ -32,16 +32,18 @@ class SpecialAction:
     option_id: str | None = None
 
 
+@observable
 @dataclass(frozen=True)
 class SkillCopy:
     """A printed skill to instantiate only when an insertion is attempted."""
     owner: Character
-    data: dict
+    data: dict = field(metadata={"internal": True})
 
     def instantiate(self):
         return Card(self.owner.player, self.data, self.owner, temporary=True)
 
 
+@observable
 @dataclass(frozen=True)
 class SkillUse:
     card: Card | SkillCopy
@@ -807,9 +809,9 @@ class SpecialActions:
             hand.content[hand.content.index(card)] = old
         card.state = old.state
         if isinstance(slot, PreRevealDuel):
-            for field in ("attack_card", "intercept_card", "pulled_card"):
-                if getattr(slot, field) is old:
-                    setattr(slot, field, card)
+            for attribute in ("attack_card", "intercept_card", "pulled_card"):
+                if getattr(slot, attribute) is old:
+                    setattr(slot, attribute, card)
         self.game.used_cards[:] = [used for used in self.game.used_cards if used is not old]
         if old.temporary:
             old.dissolve()

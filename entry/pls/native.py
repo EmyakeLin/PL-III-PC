@@ -6,10 +6,8 @@ from collections import ChainMap
 from types import SimpleNamespace
 
 from entry import builtin_operations  # noqa: F401 - registers native expansions
-from entry.commands import builtins
 from entry.compiler import compile_program
 from entry.pls.binding import BindError, Scope
-from models.opcode import OpCode
 
 
 def literal(v):
@@ -21,31 +19,11 @@ def local(key):
     return {"local": key}
 
 
-def store(key):
-    return [literal(key), "STORE"]
-
-
-def json_native(token):
-    if isinstance(token, OpCode):
-        return token.name
-    if isinstance(token, list):
-        return [json_native(t) for t in token]
-    return token
-
-
 class Native:
     def __init__(self, game, *, pack=None):
         self.game = game
         self.pack = pack
         self.scope = Scope(game, pack=pack)
-
-    def transfer(self, giver, receiver, symbol, amount):
-        # Use the engine's own TRANSFER_STATUS implementation including refunds.
-        signature, expand = builtins.definitions["TRANSFER_STATUS"]
-        if len(giver) != 1 or len(receiver) != 1:
-            raise BindError("转移需要两个实例。")
-        args = signature.bind(giver[0], receiver[0], literal(symbol.key), local("_quantity"))
-        return amount + store("_quantity") + json_native(expand(*args.args))
 
     def entry(self, raw, *, runs=None, owner="dynamic"):
         """Compile once before registering any hooks."""

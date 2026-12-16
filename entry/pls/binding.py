@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 from loader import is_effect_id
 from models.observations import ContractError as BindError
-from models.observations import members
+from models.observations import members, slot, spelling
 
 # Target grammar. Object member names never appear here.
 ROOTS = {
@@ -22,6 +22,28 @@ ROOTS = {
     "@T-D": ("$event.opponent_die", "Dice"),
     "@T-C": ("$event.opponent_card", "Card"),
 }
+
+
+def separate(text, separator):
+    """Only separators outside quoted values can divide a pipe or its arguments."""
+    start = 0
+    parts = []
+    for match in re.finditer(r'"(?:[^"\\]|\\.)*"|' + separator, text):
+        if not match[0].startswith('"'):
+            parts.append(text[start : match.start()])
+            start = match.end()
+    parts.append(text[start:])
+    return parts
+
+
+def default_receiver(kind):
+    return next((key for key, (_, model) in ROOTS.items() if model == kind), None)
+
+
+@dataclass(frozen=True)
+class Usage:
+    source: str
+    variables: dict[str, str]
 
 
 @dataclass(frozen=True)
@@ -82,15 +104,57 @@ class Scope:
             return describe(model, member)
         return self.category(root).resolve(member)
 
+    def usage(self, name):
+        """Render a typed example for editors using the same action as the compiler."""
+        from models.actions import actions
+
+        spec = actions().get(name)
+        if not spec:
+            raise BindError(f"未声明的操作 {name}")
+        variables = {}
+        args = []
+        target = ""
+        if spec.owner:
+            model = spec.owner.split("|")[0]
+            symbol = default_receiver(model) or "Inst"
+            if symbol == "Inst":
+                variables[symbol] = model
+            target = " -> " + symbol
+        for key, parameter in spec.inputs:
+            kind = parameter.kind.split("|")[0]
+            if choices := parameter.accepted_values():
+                token = choices[0]
+            elif parameter.domain == "effect":
+                token = next(self.effects.complete(""), "Effect.")
+            elif parameter.domain == "memory":
+                token = '"Val-Record"'
+            elif kind == "str":
+                token = '"Example"'
+            else:
+                token = (slot(kind) or "Val") + "-" + spelling(key)
+                variables[token] = kind if kind != "dynamic" else "int"
+            args.append(token)
+        line = "Operate " + name + (" " + ", ".join(args) if args else "") + target
+        if spec.result:
+            dest = slot(spec.result)
+            line += " | Log" + (" -> " + dest + "-Result" if dest else "")
+        return Usage(line, variables)
+
     def complete(self, before_cursor, *, owner="dynamic", types=None, view=None, instances=None):
         from models.actions import actions
 
         if operation := re.search(r"(?:^|\|)\s*Operate\s+(\w*)$", before_cursor):
-            return sorted(
-                name
-                for name, spec in actions().items()
-                if len(spec.arguments) == 1 and name.startswith(operation[1])
-            )
+            return sorted(name for name in actions() if name.startswith(operation[1]))
+        if match := re.search(r"(?:^|\|)\s*Operate\s+(\w+)\s+([^|]*)$", before_cursor):
+            spec = actions().get(match[1])
+            parts = separate(match[2], ",")
+            if spec and len(parts) <= len(spec.inputs):
+                param = spec.inputs[len(parts) - 1][1]
+                prefix = parts[-1].strip()
+                if param.domain == "effect":
+                    return sorted(v for v in self.effects.complete("") if v.startswith(prefix))
+                if param.accepted_values():
+                    return [v for v in param.accepted_values() if v.startswith(prefix)]
         match = re.search(r"(?<![\w.])([^\W\d]\w*)\.(\w*)$", before_cursor)
         if not match:
             return []
@@ -104,7 +168,7 @@ class Scope:
             model = owner if key == "@O" else ROOTS.get(key, (None, (types or {}).get(key)))[1]
             if key in ("@S-A", "@T-A", "@G-A"):
                 model = "Character"
-            if not model or model in ("dynamic", "object", "str"):
+            if not model or model in ("dynamic", "object", "str") or " | " in model:
                 return []
             return sorted("Status." + k for k in members(model) if k.startswith(match[2]))
         return sorted(self.category(match[1]).complete(match[2]))

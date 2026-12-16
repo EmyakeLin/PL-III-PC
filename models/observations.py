@@ -8,7 +8,8 @@ from decimal import Decimal
 from enum import Enum
 from functools import cache
 from inspect import signature
-from types import MappingProxyType
+from types import MappingProxyType, UnionType
+from typing import get_args
 
 
 class ContractError(ValueError):
@@ -21,6 +22,8 @@ def spelling(name):
 
 
 def typename(t):
+    if isinstance(t, UnionType):
+        return " | ".join(typename(part) for part in get_args(t) if part is not type(None))
     text = t.strip("'\"") if isinstance(t, str) else getattr(t, "__name__", str(t))
     if isinstance(t, type) and issubclass(t, Enum):
         return "str"
@@ -46,6 +49,10 @@ def slot(t):
 def compatible(expected, actual):
     if actual in ("dynamic", "None") or expected == "dynamic":
         return True
+    if " | " in actual:
+        return any(compatible(expected, t) for t in actual.split(" | "))
+    if " | " in expected:
+        return any(compatible(t, actual) for t in expected.split(" | "))
     if expected == actual or expected == "object":
         return True
     if actual == "object" and expected in _models:
@@ -157,6 +164,8 @@ def _members(cls):
         for name, t in vars(parent).get("__annotations__", {}).items():
             if not name.startswith("_"):
                 field = vars(parent).get("__dataclass_fields__", {}).get(name)
+                if field and field.metadata.get("internal"):
+                    continue
                 private = bool(field and field.metadata.get("own_only"))
                 definitions[name] = Member(name, typename(t), private=private)
         for name, attr in vars(parent).items():
@@ -266,7 +275,7 @@ def balances(mapping):
 def describe(model, key):
     if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", key):
         raise ContractError(f"非法成员 {key!r}")
-    if model in ("Event", "dynamic", "object"):
+    if model in ("Event", "dynamic", "object") or " | " in model:
         return None
     if model in ("Character", "Card", "Dice", "SpeedDie", "TurnMemory") and _MEMORY.fullmatch(key):
         return Member(key, variable_type(key))

@@ -1,9 +1,13 @@
 """Status commands composed from the entry vocabulary."""
 from entry.commands import builtins
+from models.actions import Parameter, on
 
 
 @builtins.define("TRANSFER_STATUS")
-def transfer_status(donor, recipient, status, amount):
+def transfer_status(
+    donor: Parameter("Character"), recipient: on("Character"),
+    status: Parameter("str", domain="effect"), amount: Parameter("int", minimum=0),
+) -> int:
     """Move at most amount ordinary stacks and return how many the recipient accepted."""
     giver, receiver, mark, limit = ("$event.bindings." + key for key in ("giver", "receiver", "mark", "limit"))
     debit, accepted = "$event.bindings.debit", "$event.bindings.accepted"
@@ -29,7 +33,9 @@ def transfer_status(donor, recipient, status, amount):
 
 
 @builtins.define("CAP_STATUS")
-def cap_status(holder, status, limit):
+def cap_status(
+    holder: on("Character"), status: Parameter("str", domain="effect"), limit: Parameter("int", minimum=0),
+) -> None:
     """Remove the excess over the given limit, with one ordinary STATUS action."""
     return [
         holder, status, limit, {"literal": ["holder", "status", "limit"]},

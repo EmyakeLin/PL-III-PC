@@ -8,11 +8,16 @@ class CommandSet:
     def __init__(self):
         self.definitions = {}
 
-    def define(self, name):
+    def define(self, name, *, outputs=1, consumes=()):
         def register(expand):
             if name in self.definitions:
                 raise ValueError(f"重复定义词条指令 {name}")
+            expand.outputs = outputs
+            expand.consumes = consumes
             self.definitions[name] = signature(expand), expand
+            from models.actions import actions
+
+            actions.cache_clear()
             return expand
         return register
 
@@ -64,7 +69,7 @@ builtins = CommandSet()
 def expand_command(line):
     # Builtins use model types. Load their declarations after the VM modules
     # have finished initialising, before resolving the first command line.
-    from entry import builtin_operations
+    from entry import builtin_operations  # noqa: F401 - register VM commands
 
     expansion = builtins.expand(line)
     if expansion is not None:
