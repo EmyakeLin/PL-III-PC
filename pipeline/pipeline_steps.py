@@ -3,12 +3,12 @@
 from .pipeline_base import PipelineNode, PipelineTriggerNode
 
 
-before_turn_start = PipelineTriggerNode("before_turn_start")
+before_turn_start = PipelineTriggerNode("before_turn_start", continuation=True)
 logic_draw_cards = PipelineNode("logic_draw_cards", lambda node: node.game.draw_phase())
 logic_resolve_speed = PipelineNode("logic_resolve_speed", lambda node: node.game.determine_first_player())
 logic_turn_start = PipelineNode("logic_turn_start", lambda node: node.game.start_turn())
-on_turn_start = PipelineTriggerNode("on_turn_start")
-after_turn_start = PipelineTriggerNode("after_turn_start")
+on_turn_start = PipelineTriggerNode("on_turn_start", community=True)
+after_turn_start = PipelineTriggerNode("after_turn_start", continuation=True)
 logic_start_placement = PipelineNode("logic_start_placement", lambda node: node.game.run_placement())
 
 turn_start_steps = [
@@ -31,15 +31,15 @@ reveal_phase = [
     PipelineTriggerNode("after_before_reveal_phase_end"),
     PipelineTriggerNode("near_before_reveal"),
     PipelineNode("logic_reveal", lambda node: node.game.reveal_cards()),
-    PipelineTriggerNode("on_reveal"),
+    PipelineTriggerNode("on_reveal", community=True),
     PipelineTriggerNode("after_reveal"),
 ]
 
 logic_start_duel_combat = PipelineNode("logic_start_duel_combat", lambda node: node.game.pipeline.start_duel_combat())
 logic_turn_end = PipelineNode("logic_turn_end", lambda node: node.game.finish_turn())
 turn_end_steps = [
-    PipelineTriggerNode("before_turn_end"), logic_turn_end,
-    PipelineTriggerNode("on_turn_end"), PipelineTriggerNode("after_turn_end"),
+    PipelineTriggerNode("before_turn_end", community=True), logic_turn_end,
+    PipelineTriggerNode("on_turn_end", community=True), PipelineTriggerNode("after_turn_end", continuation=True),
 ]
 
 step_list = turn_start_steps + placement_phase + reveal_phase + [logic_start_duel_combat] + turn_end_steps

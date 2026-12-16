@@ -265,14 +265,14 @@
             {
               "trigger": "on_skill_use",
               "operation": {
-                "plscript": "Get @G Status.DuelOffset 0 | Operate Lookup List, 1 | Log -> Val-Index | Get @S-P Status.LostClashInPreviousDuel | Check Val-Index > 0 && Bool == False | True: | Operate SkillLevelAdd 1 -> @C | Set Status.Bool-Advance = True -> @C | Check-End"
+                "plscript": "Get @G Status.DuelOffset 0 | Operate Lookup List, 1 | Log -> Val-Index | Get @S-P Status.LostClashInPreviousDuel | Check Val-Index > 0 && Bool == False | True: | Operate SkillLevelAdd 1 -> @C | Set Status.Val-Advance = 1 -> @C | Check-End"
               },
               "description": "【使用时】若不是第一交锋且上一交锋己方无人拼点失败，本技能骰子等级+1。"
             },
             {
               "trigger": "after_skill_use",
               "operation": {
-                "plscript": "Get @C Status.Bool-Advance ?? False | Check Bool | True: | Set Status.Bool-Advance = False -> @C | Apply Effect.Charge +1 -> @S | Check-End"
+                "plscript": "Get @C Status.Val-Advance ?? 0 | Check Val == 1 | True: | Set Status.Val-Advance = 0 -> @C | Apply Effect.Charge +1 -> @S | Check-End"
               },
               "description": "【使用后】满足推进输出的技能使用后获得1层充能。"
             }
@@ -357,7 +357,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "operation": {
-                    "plscript": "Apply Effect.Charge +2 -> @S | Apply Effect.Bind +1 -> @T After Turn +1 | Apply Effect.Weakness +1 -> @T After Turn +1"
+                    "plscript": "Apply Effect.Charge +2 -> @S | Apply [Effect.Bind, Effect.Weakness] [+1, +1] -> @T After Turn +1"
                   },
                   "description": "【命中时】获得2层充能，目标下回合获得1层束缚及1层虚弱。"
                 }

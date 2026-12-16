@@ -3,6 +3,15 @@ from models.opcode import OpCode
 from models.observations import ContractError, checked
 
 
+def pending_before(vm, expected=None):
+    """A choice can preserve an observation after the corresponding stack frame is gone."""
+    event = vm.event
+    op = vm.current_op
+    return (op is not None and (expected is None or op == expected)
+            and event.get("timing") == "BEFORE" and event.get("opcode") == op.name
+            and event.get("opcode_frame") == len(vm.op_stack) - 1)
+
+
 def windows():
     from models.opcodes import OPERANDS
 
@@ -29,8 +38,7 @@ def adjust(vm, view, key, sign, amount):
         )
         return delta
     op = vm.current_op
-    if (event.get("timing") != "BEFORE" or op not in windows().get(key, ())
-            or event.get("opcode") != op.name or event.get("opcode_frame") != len(vm.op_stack) - 1
+    if (not pending_before(vm) or op not in windows().get(key, ())
             or not vm.executions or vm.executions[-1].entry.trigger != op
             or len(vm.stack) < len(OPERANDS[op])):
         raise ContractError(f"Adjust {key} 需要匹配的原生 BEFORE 结算窗口")

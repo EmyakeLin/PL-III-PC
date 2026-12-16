@@ -273,19 +273,37 @@ class DisplayerTests(unittest.TestCase):
                     self.assertIsInstance(form["cost"], int)
                     for entry in form["entries"]:
                         assert_well_formed_brackets(entry, f"{char['id']}.{form['id']}")
-                    for die in form["dice"]:
+                    override = raw_skill.get("forms", {}).get(form.get("form_key"), {})
+                    raw_dice = override.get("dice", raw_skill.get("dice", ()))
+                    for raw_die, die in zip(raw_dice, form["dice"], strict=True):
                         self.assertNotIn("printed_line", die)
                         self.assertIn("damage_parts", die)
+                        # A printed name such as 光破 carries more information
+                        # than the common lightcore grade. Require the source
+                        # name on exactly those parts which declare it.
+                        names = []
+                        for entry in raw_die.get("entries", ()):
+                            if not isinstance(entry, dict) or entry.get("hidden"):
+                                continue
+                            source = entry.get("damage_part")
+                            if isinstance(source, dict) and source.get("text"):
+                                names.append((source["amount"], source.get("grade", "normal"),
+                                              bool(source.get("aoe")), source["text"]))
                         ranks = []
                         for part in die["damage_parts"]:
                             self.assertIn(part["grade"], ("normal", "pierce", "concept", "lightcore", "real"))
                             self.assertIsInstance(part["amount"], (int, str))
                             expected = format_damage_part(part["amount"], part["grade"], aoe=part.get("aoe", False))
-                            self.assertEqual(part["text"], expected)
+                            key = (part["amount"], part["grade"], bool(part.get("aoe")), part["text"])
+                            if key in names:
+                                names.remove(key)
+                            else:
+                                self.assertEqual(part["text"], expected)
                             self.assertNotIn("label", part)
                             ranks.append(0 if part["grade"] == "normal" and not part.get("aoe")
                                          else 1 if part["grade"] == "normal" else 2)
                         self.assertEqual(ranks, sorted(ranks), die["damage_parts"])
+                        self.assertEqual(names, [], "missing explicitly printed damage text")
                         for entry in die["entries"]:
                             assert_well_formed_brackets(entry, f"{char['id']}.{form['id']} die")
 

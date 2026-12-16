@@ -26,6 +26,35 @@ def independent_damage_part(text):
         return int(match[1]), opcode
 
 
+def printed_damage(text):
+    """Read the die's own damage line. Program metadata is handled separately."""
+    if not isinstance(text, str):
+        return None
+    text = text.strip()
+    area = text.startswith("群体")
+    part = damage_part(text.removeprefix("群体"))
+    if part:
+        return (*part, area)
+    if not area and (independent := independent_damage_part(text)):
+        amount, opcode = independent
+        return amount, "lightcore" if opcode is OpCode.LIGHTCORE_DAMAGE else "real", False
+
+
+def printed_attack(amount, grade, area):
+    """One damage entry per printed segment, including an entire area attack."""
+    if not area:
+        return {"op": "damage", "amount": amount, "grade": grade, "damage_part": True}
+    return {
+        "op": "program",
+        "damage_part": True,
+        "code": [
+            "$player", "OPPONENT", {"field": "characters"}, ["$event.item.is_alive"], "FILTER",
+            "$event.target", "FIRST_IN_ORDER",
+            ["$event.target", amount, grade, "$event.die.type", "DAMAGE"], "FOR_EACH_TARGET",
+        ],
+    }
+
+
 def select_entity(ctx, selector, owner):
     if not isinstance(selector, str):
         return selector
@@ -67,7 +96,8 @@ def run_effect(ctx, entry, operation):
     if name == "program":
         from entry.program import run_program
         if "damage_part" in data:
-            with ctx.binding(damage_part=data["damage_part"]):
+            owner = ctx.executions[-1] if ctx.executions else None
+            with ctx.binding(_program_damage_part=(owner, data["damage_part"])):
                 return run_program(ctx, entry, data["code"])
         return run_program(ctx, entry, data["code"])
     if name == "cancel":

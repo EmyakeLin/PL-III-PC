@@ -1,6 +1,6 @@
 from typing import TYPE_CHECKING
 
-from models.observations import observable
+from models.observations import fact, observable
 
 if TYPE_CHECKING:
     from numbers import Number as number
@@ -17,7 +17,8 @@ class ValueBounds:
         self.minimum = float("-inf")
         self.maximum = float("inf")
 
-    def apply(self, value):
+    @fact
+    def apply(self, value: "number") -> "number":
         return min(self.maximum, max(self.minimum, value))
 
     def set_floor(self, value):

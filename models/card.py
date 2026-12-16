@@ -25,6 +25,7 @@ from entry.predicates import (
 from models.conditions import matches_value, skill_state_allows
 from models.observations import fact, observable
 from models.opcode import OpCode
+from pipeline import timings
 
 if TYPE_CHECKING:
     from models.character import Character
@@ -475,7 +476,8 @@ class Card:
         self.player = character.player
         self.refresh_status_form()
 
-    def belongs_to(self, character):
+    @fact
+    def belongs_to(self, character: "Character") -> bool:
         """A card leaves with its current controller or the owner of its home deck."""
         return self.character is character or self.deck_owner is character
 
@@ -530,7 +532,7 @@ class Card:
             with ctx.binding(opponent_card=opponent, target=opponent.character, authority=NORMAL, _authority_owner=opponent):
                 ctx.eval_block([self, deficit, OpCode.RESOLVE_RANGE_DEFICIT])
             if self.range_deficit >= 3 and not was_blank:
-                ctx.dispatch_pipeline("on_skill_disabled", source=self.character, card=self,
+                ctx.dispatch_pipeline(timings.ON_SKILL_DISABLED, source=self.character, card=self,
                                       target=opponent.character, opponent_card=opponent, reason="range")
 
     @property
@@ -553,7 +555,8 @@ class Card:
             self.negation_actions = actions
         return True
 
-    def has_surviving_effect(self):
+    @fact
+    def has_surviving_effect(self) -> bool:
         """Check the remaining face without registering dice, paying costs or firing listeners."""
         ctx = self.player.game.context
         if any(entry.owner is self and not self.explicitly_disables(entry.authority, protected=entry.protection)
@@ -698,15 +701,11 @@ def describe_entry(entry):
         if entry.get("description"):
             return entry["description"]
         return f"{entry.get('trigger', '命中')} {entry.get('operation', '')}".strip()
-    from entry.effects import GRADE_NAMES, damage_part, independent_damage_part
-    part = damage_part(entry)
+    from entry.effects import GRADE_NAMES, printed_damage
+    part = printed_damage(entry)
     if part:
-        amount, grade = part
-        return f"{amount} 点{GRADE_NAMES[grade]}伤害"
-    independent = independent_damage_part(entry)
-    if independent:
-        amount, opcode = independent
-        label = "光点" if opcode is OpCode.LIGHTCORE_DAMAGE else "真实"
-        return f"{amount} 点{label}伤害"
+        amount, grade, area = part
+        label = GRADE_NAMES.get(grade, "光点" if grade == "lightcore" else "真实")
+        return f"{'群体 ' if area else ''}{amount} 点{label}伤害"
     text = str(entry).strip()
     return f"【命中时】{text}。" if text and not text.startswith("【") else text

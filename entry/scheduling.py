@@ -107,6 +107,12 @@ def deliver_scheduled(ctx, event_type, event, fields, valid=None):
             if effect.remaining == 0:
                 ctx.scheduled_effects.remove(effect)
         previous_event, previous_stack, previous_executions = ctx.event, ctx.stack, ctx.executions
+        if event_type == "event" and "source" not in observed:
+            # Publish has no required payload. Keep the publisher distinct from the
+            # scheduled actor without inheriting an unrelated outer target or frame.
+            publisher = previous_event.get("source")
+            observed["source"] = publisher
+            observed.setdefault("side", getattr(getattr(publisher, "player", None), "side", None))
         ctx.stack, ctx.executions = [], []
         ctx.event = {**delivery, "observed": observed, "source": effect.source, "target": effect.target,
                      "side": getattr(getattr(effect.source, "player", None), "side", None), "authority": effect.authority,
@@ -145,25 +151,22 @@ class DelayedApplication:
     entry: object
 
     def __call__(self, ctx):
-        from entry.entry import EntryExecution
-
         scheduled = ctx.event["scheduled"]
-        if self.entry:
-            ctx.executions.append(EntryExecution(self.entry))
-        try:
-            self.action.execute(ctx, self.view, scheduled.target, scheduled.capture["args"], **self.options)
-        finally:
-            if self.entry:
-                ctx.executions.pop()
+        # Delivery has its own source and authority. Reopening the old entry
+        # would also reapply the die's former range and issuer-only rules.
+        # Expiration is checked once per reservation, before either change.
+        for args in scheduled.capture["batches"]:
+            self.action.execute(ctx, self.view, scheduled.target, args, recipe_entry=self.entry, **self.options)
 
 
-def after_turn(ctx, action, view, receiver, args, turns, many, duel=False, **options):
+def after_turn(ctx, action, view, receiver, batches, turns, many, duel=False, **options):
     from models.observations import checked, value_type
 
     targets = checked(receiver, "list[dynamic]") if many else (receiver,)
     for target in targets or ():
-        action.bind(ctx, view, target, args)
-    entry = ctx.executions[-1].entry if ctx.executions else None
+        for args in batches:
+            action.bind(ctx, view, target, args)
+    entry = ctx.executions[-1].entry if action.recipe and ctx.executions else None
     for target in targets or ():
         if ctx.executions and ctx.executions[-1].cancelled:
             break
@@ -173,6 +176,6 @@ def after_turn(ctx, action, view, receiver, args, turns, many, duel=False, **opt
             terms = ScheduleTerms("on_duel_start", "pipeline", 0, None, 1, False, live, (offset,))
         else:
             terms = ScheduleTerms("on_turn_prepared", "pipeline", turns, turns, 1, False, live, ())
-        ctx.stack.extend((ctx.event.get("source"), target, {"args": args}, terms,
+        ctx.stack.extend((ctx.event.get("source"), target, {"batches": batches}, terms,
                           [DelayedApplication(action, view, options, entry)]))
         ctx.execute_op(OpCode.SCHEDULE_EFFECT)

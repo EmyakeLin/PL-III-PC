@@ -2,7 +2,7 @@ from copy import copy, deepcopy
 from dataclasses import dataclass, field
 
 from models.card import Card
-from models.observations import observable
+from models.observations import fact, observable
 
 
 def _copy_use_state(state):
@@ -73,7 +73,8 @@ class DieResponse:
         if type(self.spend_amount) is not int or self.spend_amount < 0:
             raise ValueError("迎击扣减量须为非负整数")
 
-    def available(self, trigger, turn_number):
+    @fact
+    def available(self, trigger: str, turn_number: int) -> bool:
         return (not self.pending and self.trigger == trigger and self.remaining > 0 and self.remaining >= self.spend_amount
                 and (self.through_turn is None or turn_number <= self.through_turn))
 

@@ -3,7 +3,7 @@ from contextlib import contextmanager
 from copy import copy
 import random
 
-from entry.effects import GRADES, damage_part, independent_damage_part, run_effect
+from entry.effects import GRADES, printed_attack, printed_damage, run_effect
 from entry.authority import Action, NORMAL, action_by, player_of
 from entry.entry import Entry, EntryExecution, TriggerType, character_of, kind_of
 from entry.scheduling import deliver_scheduled
@@ -11,6 +11,7 @@ from loader import require_status_id
 from models.opcode import OpCode
 from models.opcodes import DISPATCH_TABLE, OPERANDS, VALUE_RESOLVERS, reduction_blocked
 from models.values import ValueBounds
+from pipeline import timings
 from pipeline.pipeline_errors import PipelineSystemError, StackUnderflowError
 
 
@@ -262,6 +263,9 @@ class Context:
     @contextmanager
     def binding(self, **fields):
         previous = self.event
+        if fields.get("value_ref") is not None:
+            # Nested hooks can observe an inherited bound but cannot edit it.
+            fields.setdefault("_value_frame", (len(self.op_stack), fields.get("node_id") == timings.BEFORE_SPEED_ROLL))
         if "authority" in fields and "_authority_owner" not in fields:
             # Operation hooks may rebind source to their subject (e.g. the resource holder).
             fields["_authority_owner"] = (self.executions[-1].entry.owner if self.executions
@@ -468,7 +472,7 @@ class Context:
         elif opcode == OpCode.PAY_COST:
             card = fields["card"]
             fields.update(source=card.character, player=card.player, side=card.player.side,
-                          personal_spent=0, common_spent=0, resource_paid=None, failure_reason=None)
+                          paid=False, personal_spent=0, common_spent=0, resource_paid=None, failure_reason=None)
         elif opcode in (OpCode.RESET_COST, OpCode.NEXT_TURN_COST):
             fields.update(source=None, side=fields["player"].side)
         elif opcode == OpCode.TURN_COST_ADD:
@@ -514,7 +518,11 @@ class Context:
             if opcode == OpCode.DAMAGE:
                 fields.setdefault("damage_precomputed", False)
                 fields.setdefault("keep_fraction", False)
-                fields["modifiers"] = list(self.event.get("hit_modifiers", ())) if self.event.get("damage_part") else []
+                # Listeners read the observed segment's flag. A new DAMAGE
+                # inherits it only inside the invocation that marked it.
+                marker_owner, marked = self.event.get("_program_damage_part", (None, self.event.get("damage_part", False)))
+                fields.setdefault("damage_part", marker_owner is originating_entry and marked)
+                fields["modifiers"] = list(self.event.get("hit_modifiers", ())) if fields["damage_part"] else []
                 fields["incoming_modifiers"] = []
                 fields["reduction_protections"] = []
             elif opcode in (OpCode.RESOLVE_DAMAGE, OpCode.FINALIZE_DAMAGE):
@@ -571,14 +579,14 @@ class Context:
             self.dispatch_opcode(executed_op, "AFTER")
             return event if result_field is None else event.get(result_field)
 
-    def register_entries(self, owner, specs):
+    def register_entries(self, owner, specs, *, shared_rule=False):
         """Instantiate a character's passives, a card's entries or a die's entries."""
         if kind_of(owner) == "die" and getattr(owner, "_type", None) == "blank":
             return []
         registered = []
         for spec in specs or ():
             if isinstance(spec, dict) and "entries" in spec and "trigger" not in spec:
-                group = self.register_entries(owner, spec["entries"])
+                group = self.register_entries(owner, spec["entries"], shared_rule=shared_rule)
                 for member in group:
                     member.group_name = spec.get("name")
                 registered.extend(group)
@@ -588,13 +596,13 @@ class Context:
                     from entry.pls.native import Native
                     from models.observations import value_type
                     spec = Native(self.game).entry(spec, owner=value_type(owner))
-                entry = Entry.from_spec(owner, spec)
+                entry = Entry.from_spec(owner, spec, shared_rule=shared_rule)
                 self.entries.append(entry)
                 registered.append(entry)
             elif isinstance(spec, Entry):
                 self.entries.append(spec)
                 registered.append(spec)
-            elif damage_part(spec) is None:
+            elif printed_damage(spec) is None:
                 # Unqualified die text is an operation on hit, just like a printed damage part.
                 if kind_of(owner) != "die":
                     raise ValueError(f"词条需要指定触发器: {spec!r}")
@@ -603,7 +611,7 @@ class Context:
     def register_status_programs(self, rules):
         for name, rule in rules.items():
             if rule.get("global_entries") and name not in self.shared_entry_groups:
-                self.register_entries(None, rule["global_entries"])
+                self.register_entries(None, rule["global_entries"], shared_rule=not rule.get("studio_pack"))
                 self.shared_entry_groups.add(name)
 
     def publish(self, name, fields):
@@ -842,6 +850,12 @@ class Context:
         with self.binding(opcode=opcode.name, timing=timing, opcode_frame=len(self.op_stack) - 1):
             self._dispatch(TriggerType.OPCODE, opcode, timing)
 
+    def listens_to_pipeline(self, node_id):
+        """Lazy broadcasts must also run when a continuation is the only listener."""
+        return (any(e.trigger_type == TriggerType.PIPELINE and e.trigger == node_id for e in self.entries)
+                or any(effect.terms.event_type == "pipeline" and effect.terms.event == node_id
+                       and not effect.expired(self.game.turn_number) for effect in self.scheduled_effects))
+
     def dispatch_pipeline(self, node_id, *, valid=None, **fields):
         side, card, die = fields.get("side"), fields.get("card"), fields.get("die")
         fields["hit_die"] = die if node_id in ("on_dice_hit", "after_dice_hit") else None
@@ -850,9 +864,16 @@ class Context:
         dice_map = self.rear_active_dice if lane == "rear" else self.active_dice
         if node_id == "before_turn_end":
             self.game.turn_ending = True
-            self.dispatch_pipeline("on_turn_closing", **fields)
+            self.dispatch_pipeline(timings.ON_TURN_CLOSING, **fields)
         if node_id == "before_turn_start":
             self.game.open_turn()
+        if fields.get("value_ref") is not None:
+            fields["_value_frame"] = (len(self.op_stack), node_id == timings.BEFORE_SPEED_ROLL)
+        if node_id == "before_dice_hit":
+            # Waiting continuations and ordinary listeners adjust the same hit.
+            if die not in self.hit_modifiers or fields.get("hit_modifiers") is not self.hit_modifiers[die]:
+                self.hit_modifiers[die] = []
+            fields["hit_modifiers"] = self.hit_modifiers[die]
         if self.scheduled_effects:
             deliver_scheduled(self, "pipeline", node_id, fields, valid)
         if valid is not None and not valid():
@@ -861,8 +882,6 @@ class Context:
             cards_map[side] = card
         if node_id == "before_dice_use":
             dice_map[side] = die
-        if node_id == "before_dice_hit":
-            self.hit_modifiers[die] = []
         if die in self.hit_modifiers:
             fields["hit_modifiers"] = self.hit_modifiers[die]
         for e in self.entries:
@@ -986,7 +1005,7 @@ class Context:
                           damage_cause=damage_cause, authority=None, _authority_owner=None):
             self.stack.extend((target, amount, GRADES[penetration], attack_type))
             result = self.execute_op(OpCode.DAMAGE, result_field=result_field, damage_precomputed=modified,
-                                     damage_cause=damage_cause, **fields)
+                                     damage_cause=damage_cause, damage_part=damage_part, **fields)
             return no_result if result is None else result
 
     def attempt_hit(self, die, target, **fields):
@@ -1022,12 +1041,12 @@ class Context:
                 break
             if isinstance(text, dict):
                 continue
-            part = damage_part(text)
-            if mode == "effects_only" and (part or independent_damage_part(text)):
+            part = printed_damage(text)
+            if mode == "effects_only" and part:
                 continue
-            if part:
-                bit = {"op": "damage", "amount": part[0], "grade": part[1], "damage_part": True}
+            if part and part[1] in GRADES:
+                bit = printed_attack(*part)
                 self._invoke(Entry(die, TriggerType.PIPELINE, "damage_part", bit))
-            elif mode != "damage_only" or independent_damage_part(text):
+            elif mode != "damage_only" or part:
                 self._invoke(Entry(die, TriggerType.PIPELINE, "on_dice_hit", text))
         return True

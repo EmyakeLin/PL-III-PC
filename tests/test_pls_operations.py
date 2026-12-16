@@ -150,6 +150,7 @@ def exercise(name, act):
     code = compile_program(json.loads(json.dumps(wire)))
     ctx.stack[:] = [901]
     ctx.hit_modifiers[d] = []
+    pending = OpCode.RESOLVE_FINAL_SCORE if act.owner == "ValueBounds" else OpCode.DAMAGE
     with ctx.binding(
         source=a,
         target=b,
@@ -162,7 +163,8 @@ def exercise(name, act):
         value_ref=bounds,
         hit_modifiers=ctx.hit_modifiers[d],
         timing="BEFORE",
-        opcode="DAMAGE",
+        opcode=pending.name,
+        opcode_frame=len(ctx.op_stack),
         reduction_protections=[],
         _shield_settlement={
             "target": a,
@@ -173,7 +175,7 @@ def exercise(name, act):
             "borrowed_absorbed": [],
             "borrowed_eroded": [],
         },
-    ):
+    ), ctx._pending(pending):
         run_program(ctx, spec, code, local_scope=variables)
     assert ctx.stack == [901]
     assert "_result" in variables, f"{name} did not execute"
@@ -276,6 +278,28 @@ class NativeOperations(unittest.TestCase):
         self.assertTrue(d.repeat_requested)
         self.assertEqual(a.reserved_dice[0].template.position, 2)
 
+    def test_zero_response_count_returns_false_without_a_reservation(self):
+        script = ('Operate CaptureSkillDie 2 -> @C | Log Inst | '
+                  'Operate GrantDieResponse Inst, {}, "test", None, use, 1 -> @S | Log Bool | '
+                  'Apply Effect.Burn +1 -> @S If Bool == False')
+        a, *_ = run(script.format(0))
+        self.assertFalse(a.reserved_dice)
+        self.assertEqual(a.statuses["Burn"], 1)
+        with self.assertRaises(ContractError):
+            run(script.format(-1))
+
+    def test_dotted_local_respects_native_field_guards(self):
+        self.assertEqual(compile_program([{"local": "chosen.character"}]),
+                         compile_program(["$local.chosen.character"]))
+        for bad in ("chosen.__dict__", "chosen._private", "chosen.foo()", "chosen..name"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                compile_program([{"local": bad}])
+        g, a, _, card, *_ = battle()
+        g.context.register_entries(a, [dict(trigger="on_turn_start", operation=dict(
+            op="program", code=["$event.card", "chosen", "STORE", {"local": "chosen.get_current_die"}]))])
+        with self.assertRaisesRegex(ValueError, "只能读取数据字段"):
+            g.context.dispatch_pipeline("on_turn_start", source=a, card=card)
+
     def test_group_and_dynamic_results(self):
         a, b, c, d, g = run(
             "Get @G Status.Players | Operate RandomItem List | Log -> Inst-Player | "
@@ -369,6 +393,32 @@ class NativeOperations(unittest.TestCase):
         with self.assertRaises(ContractError):
             g.context.dispatch_pipeline("on_turn_start", source=a, target=b, side=1, hidden=card)
         self.assertFalse(card.destroyed)
+
+    def test_nullable_receiver_is_not_an_authorization_fallback(self):
+        for operation, opcode in (("MoveCard draw", "MOVE_CARD"), ("Destroy", "DESTROY")):
+            for delay in ("", " After Turn +1"):
+                for indirect in (False, True):
+                    with self.subTest(operation=operation, delayed=bool(delay), indirect=indirect):
+                        g, a, b, *_ = battle()
+                        ctx = g.context
+                        hidden = b.player.cardspace.hand.content[0]
+                        prefix = "Get @G Status.Event | Get Inst Status.OpponentCard -> Inst-X | " if indirect else ""
+                        line = prefix + f"Operate {operation} -> " + ("Inst-X" if indirect else "@T-C") + delay
+                        ctx.register_entries(a, [pls(line)])
+                        attempts = []
+                        def record(vm):
+                            attempts.append(vm.event["opcode"])
+                        ctx.register_entries(None, [dict(trigger="BEFORE "+opcode, operation=record)])
+                        with self.assertRaisesRegex(ContractError, "隐藏对象"):
+                            ctx.dispatch_pipeline("on_turn_start", source=a, target=b, side=1, opponent_card=hidden)
+                        self.assertFalse(attempts or ctx.scheduled_effects or hidden.destroyed)
+                        self.assertIn(hidden, b.player.cardspace.hand.content)
+                        ctx.dispatch_pipeline("on_turn_start", source=a, target=b, side=1, opponent_card=None)
+                        if delay:
+                            self.assertFalse(attempts)
+                            g.turn_number += 1
+                            ctx.dispatch_pipeline("on_turn_prepared")
+                        self.assertEqual(attempts, [opcode])
 
     def test_effect_visibility_is_rechecked_after_compilation(self):
         g, a, b, c, d, e, od, s = battle()

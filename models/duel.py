@@ -1,7 +1,7 @@
 from typing import TYPE_CHECKING
 
 from models.card import CardState
-from models.observations import fact, observable
+from models.observations import ContractError, fact, observable
 from models.opcode import OpCode
 
 if TYPE_CHECKING:
@@ -43,11 +43,15 @@ class DuelSpace:
         duel_slot_instance.settled = True
         self.space.append(duel_slot_instance)
 
-    def is_empty_duel(self, target_side, target_duel_index):
+    @fact
+    def is_empty_duel(self, target_side: int, target_duel_index: int) -> bool:
+        if target_duel_index < 0:
+            raise ContractError("交锋序号不能为负数")
         return (target_duel_index >= len(self.space)
                 or not self.space[target_duel_index].content.get(target_side))
 
-    def locate_nearest_empty_duel(self, target_side):
+    @fact
+    def locate_nearest_empty_duel(self, target_side: int) -> int:
         return next((i for i in range(len(self.space)) if self.is_empty_duel(target_side, i)),
                     len(self.space))
 
@@ -149,12 +153,14 @@ class DuelSlot:
         sides = list(dict.fromkeys([*self.content.keys(), *self.rear_content.keys()]))
         return [card for side in sides for card in self.all_side_cards(side)]
 
-    def play_mode(self, card):
+    @fact
+    def play_mode(self, card: "Card") -> str:
         if card is not None and card.player is not None and card in self.get_rear_content(card.player.side):
             return "rear"
         return None
 
-    def has_valid_front_anchor(self, side):
+    @fact
+    def has_valid_front_anchor(self, side: int) -> bool:
         front_cursor = self.current_card_index.get(side, 0)
         used = set(self.game.used_cards) if self.game is not None else None
         for idx, card in enumerate(self.get_content(side)):
@@ -164,7 +170,8 @@ class DuelSlot:
                 return True
         return any(card.player.side == side and self.tail_is_live(card) for card in self.dice_tails)
 
-    def has_started_front(self, side):
+    @fact
+    def has_started_front(self, side: int) -> bool:
         if not self.has_valid_front_anchor(side):
             return False
         used = set(self.game.used_cards) if self.game is not None else set()
@@ -175,7 +182,8 @@ class DuelSlot:
                 return True
         return any(card.player.side == side and self.tail_is_live(card) for card in self.dice_tails)
 
-    def can_accept_rear(self, side):
+    @fact
+    def can_accept_rear(self, side: int) -> bool:
         return self.has_valid_front_anchor(side) and len(self.get_rear_content(side)) < self.get_rear_capacity(side)
 
     def sync_rear_validity(self, side, ctx=None):
@@ -195,17 +203,20 @@ class DuelSlot:
                 context.record("rear_card_invalidated", side=side, card=rc.name, card_id=rc.id)
                 publish_disabled_skill(context, rc, "rear_anchor_lost")
 
-    def get_current_card(self, side):
+    @fact
+    def get_current_card(self, side: int) -> "Card":
         cards = self.get_content(side)
         index = self.current_card_index.get(side, 0)
         return cards[index] if index < len(cards) else None
 
-    def get_current_rear_card(self, side):
+    @fact
+    def get_current_rear_card(self, side: int) -> "Card":
         cards = self.get_rear_content(side)
         index = self.rear_card_index.get(side, 0)
         return cards[index] if index < len(cards) else None
 
-    def has_next_card(self, side):
+    @fact
+    def has_next_card(self, side: int) -> bool:
         return self.get_current_card(side) is not None
 
     def playable_cards(self, side):
@@ -239,7 +250,8 @@ class DuelSlot:
             self.advance_rear_card(side)
         return None
 
-    def tail_is_live(self, card):
+    @fact
+    def tail_is_live(self, card: "Card") -> bool:
         if card not in self.dice_tails:
             return False
         origin, instances = self.dice_tails[card]

@@ -21,10 +21,11 @@ class Access:
     optional: bool = False
     default: object = None
 
-    def execute(self, vm):
+    def execute(self, vm, *, shared_rule=False):
         from entry.references import read_path
         entity = vm.pop()
-        value = read_path(entity, self.path, missing=self.default) if self.optional else read_path(entity, self.path)
+        value = (read_path(entity, self.path, missing=self.default, shared_rule=shared_rule)
+                 if self.optional else read_path(entity, self.path, shared_rule=shared_rule))
         vm.push(self.default if value is None and self.optional else value)
 
 
@@ -93,7 +94,12 @@ def compile_program(tokens, *, expand=expand_command):
                 elif "field" in token:
                     yield Access(tuple(token["field"].split(".")), "default" in token, token.get("default"))
                 elif "local" in token:
-                    yield Local(token["local"])
+                    name = token["local"]
+                    if isinstance(name, str) and "." in name:
+                        # A dotted local uses the same field checks as $local.name.path.
+                        yield from compile_items(("$local." + name,), path)
+                    else:
+                        yield Local(name)
                 else:
                     yield Effect(prepare_effect(token))
                 continue
@@ -171,6 +177,11 @@ def compile_adjustments(*declarations):
     return {stage: Program(tuple(code)) for stage, code in stages.items()}
 
 
+def validate_damage_marker(operation):
+    if "damage_part" in operation and type(operation["damage_part"]) is not bool:
+        raise ValueError("操作的 damage_part 必须是布尔值")
+
+
 def prepare_effect(operation):
     if isinstance(operation, dict) and "schedule" in operation:
         return compile_program([operation])
@@ -190,6 +201,7 @@ def prepare_effect(operation):
             return Program((Field("event.target"), amount, opcode))
         return operation
     if isinstance(operation, dict):
+        validate_damage_marker(operation)
         if "keyword" in operation:
             if not isinstance(operation["keyword"], str) or set(operation) - {"keyword", "target", "credit", "adjustments"}:
                 raise ValueError("关键词可声明目标、归属和结算修正")

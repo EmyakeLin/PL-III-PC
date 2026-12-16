@@ -21,7 +21,10 @@
           "type": "slash", "level": 2,
           "entries": [{
             "trigger": "on_dice_hit",
-            "operation": {"plscript": "Get @C Status.Bool-Charged | Apply Effect.Burn +2 -> @T If Bool | Get @O Status.Value | Operate Damage Val -> @T", "damage_part": true}
+            "operation": {"plscript": "Get @C Status.Bool-Charged | Apply Effect.Burn +2 -> @T If Bool"}
+          }, {
+            "trigger": "on_dice_hit",
+            "operation": {"plscript": "Get @O Status.Value | Operate Damage Val -> @T", "damage_part": true}
           }]
         }]
       },
@@ -31,9 +34,7 @@
           "trigger": "on_skill_use",
           "operation": {"plscript": "Get @S [Status.MaxHP - Status.HP] | Min 2 | Operate Heal Val -> @S"}
         }],
-        "dice": [{"type": "slash", "level": 1, "entries": [{
-          "trigger": "on_dice_hit", "operation": {"plscript": "Operate Damage 1 -> @T", "damage_part": true}
-        }]}]
+        "dice": [{"type": "slash", "level": 1, "entries": ["1"]}]
       },
       {
         "id": "Kindle", "name": "Kindle", "cost": 0,

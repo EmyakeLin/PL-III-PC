@@ -15,7 +15,7 @@ from entry.authority import (
     trait_rank,
     validate_trait_authority,
 )
-from entry.effects import damage_part, independent_damage_part
+from entry.effects import printed_damage
 from models.card import describe_entry, describe_range_traits, range_trait, validate_range_trait
 from models.observations import fact, observable
 from models.opcode import OpCode
@@ -114,6 +114,9 @@ class Dice:
     hit_origin: str
     calc_formula: str
     clash_result: str
+
+    def visible_to(self, viewer):
+        return self.card is None or self.card.visible_to(viewer)
 
     @fact
     def pending_hits(self) -> "list[QueuedHit]":
@@ -325,7 +328,7 @@ class Dice:
     @property
     @fact
     def has_damage_part(self) -> "bool":
-        return any(damage_part(entry) is not None or independent_damage_part(entry) is not None or (
+        return any(printed_damage(entry) is not None or (
             isinstance(entry, dict) and isinstance(entry.get("operation"), dict)
             and entry["operation"].get("damage_part")) for entry in self.entries)
 

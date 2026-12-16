@@ -10,7 +10,9 @@ from models.opcode import OpCode
 from models.pack_types import PackType
 
 from . import combat_steps as steps
+from . import timings
 from .pipeline_errors import PipelineFinished
+from .timings import BEFORE_ATTACK_TARGET, BEFORE_ONE_SIDED_ATTACK
 
 if TYPE_CHECKING:
     from game import Game
@@ -19,10 +21,6 @@ if TYPE_CHECKING:
     from models.dice import Dice
     from pipeline.combat_steps import CombatStep
     from player.player import Player
-
-
-BEFORE_ATTACK_TARGET = "before_attack_target"
-BEFORE_ONE_SIDED_ATTACK = "before_one_sided_attack"
 
 
 class DuelEnded(Exception):
@@ -395,7 +393,8 @@ class Pipeline:
         self.game.context.rear_active_dice = frame.rear_active_dice
         frame.runner = self._duels()
 
-    def can_join(self, slot):
+    @fact
+    def can_join(self, slot: "DuelSlot") -> bool:
         return slot not in self._closed_slots
 
     def defer_remaining_dice(self, card, destination):
@@ -564,7 +563,8 @@ class Pipeline:
                     return frame, suspended
         return None
 
-    def can_replace(self, slot, card):
+    @fact
+    def can_replace(self, slot: "DuelSlot", card: "Card") -> bool:
         side = card.player.side
         if not self.can_join(slot) or not card.character.is_alive or card.destroyed or card.state == CardState.NEGATED:
             return False
@@ -578,7 +578,8 @@ class Pipeline:
             return pipe.paid is not False and pipe.current_node.id not in ("after_skill_use", steps.NEXT_CARD)
         return True
 
-    def before_use(self, slot, card):
+    @fact
+    def before_use(self, slot: "DuelSlot", card: "Card") -> bool:
         if not self._frames or slot is not self._get_current_duel():
             return False
         side = card.player.side
@@ -586,7 +587,8 @@ class Pipeline:
             return True
         return (side, "rear") in self._frame.before_use_lanes and slot.get_current_rear_card(side) is card
 
-    def in_use(self, slot, card):
+    @fact
+    def in_use(self, slot: "DuelSlot", card: "Card") -> bool:
         return self._bound_use(slot, card) is not None
 
     def withdraw_skill(self, slot, card):
@@ -742,13 +744,13 @@ class Pipeline:
                 attack = None
                 defender = None
                 if (len(entering) == 1 and entering[0].lane == "front"
-                        and any(e.trigger == "before_unopposed_ranged_skill" for e in self.game.context.entries)):
+                        and self.game.context.listens_to_pipeline(timings.BEFORE_UNOPPOSED_RANGED_SKILL)):
                     attack = next(slot.playable_cards(entering[0].side), None)
                     if attack and attack.effective_range:
                         defender = self.side_pipelines[self.game.pre_reveal.opponent(attack.player).side]
                 if defender and not slot.next_combat_card(defender.side, advance=False):
                     declared_target = slot.resolve_target_character(attack.player.side)
-                    self.game.context.dispatch_pipeline("before_unopposed_ranged_skill", source=attack.character,
+                    self.game.context.dispatch_pipeline(timings.BEFORE_UNOPPOSED_RANGED_SKILL, source=attack.character,
                                                         card=attack, target=declared_target, duel=slot, side=attack.player.side)
                     if slot.next_combat_card(defender.side, advance=False):
                         if defender not in pipes:
@@ -881,14 +883,14 @@ class Pipeline:
         for p in current:
             by_side.setdefault(p.side, []).append(p)
         both_sides = len(by_side) == 2
-        if any(effect.terms.event == "before_skill_start" for effect in self.game.context.scheduled_effects):
+        if self.game.context.listens_to_pipeline(timings.BEFORE_SKILL_START):
             for pipe in entrants:
-                self.game.context.dispatch_pipeline("before_skill_start", **self._event(pipe))
-        if both_sides and len(current) == 2 and any(e.trigger == "before_skill_pair" for e in self.game.context.entries):
+                self.game.context.dispatch_pipeline(timings.BEFORE_SKILL_START, **self._event(pipe))
+        if both_sides and len(current) == 2 and self.game.context.listens_to_pipeline(timings.BEFORE_SKILL_PAIR):
             for pipe, other in (current, tuple(reversed(current))):
                 if self._card_live(pipe) and self._card_live(other):
                     event = dict(self._event(pipe), opponent_card=other.card, target=other.card.character)
-                    self.game.context.dispatch_pipeline("before_skill_pair", **event)
+                    self.game.context.dispatch_pipeline(timings.BEFORE_SKILL_PAIR, **event)
             withdrawn = [p for p in current if not self._card_live(p)]
             if withdrawn:
                 slot = self._get_current_duel()
@@ -908,12 +910,12 @@ class Pipeline:
                 else:
                     yield from self._run_to(entrants, steps.NEXT_DIE)
                 return
-        elif both_sides and any(e.trigger == "before_skill_pair" for e in self.game.context.entries):
+        elif both_sides and self.game.context.listens_to_pipeline(timings.BEFORE_SKILL_PAIR):
             for pipe in entrants:
                 other = self._opposing_pipe_in(current, pipe.side)
                 if other and self._card_live(pipe) and self._card_live(other):
                     event = dict(self._event(pipe), opponent_card=other.card, target=other.card.character)
-                    self.game.context.dispatch_pipeline("before_skill_pair", **event)
+                    self.game.context.dispatch_pipeline(timings.BEFORE_SKILL_PAIR, **event)
         for pipe in entrants:
             pipe.card.use_effects_resolved = False
         for pipe in current:
@@ -1116,7 +1118,7 @@ class Pipeline:
         for pipe in ready:
             if pipe.die.is_attack and (len(sides_present) == 2 or one_sided) and self._die_live(pipe):
                 with self._die_range(pipe.die, response):
-                    self.game.context.dispatch_pipeline("before_dice_pair", **self._event(pipe))
+                    self.game.context.dispatch_pipeline(timings.BEFORE_DICE_PAIR, **self._event(pipe))
         routed = any(p.die.attack_redirected for p in ready)
         if routed:
             for pipe in ready:
@@ -1185,7 +1187,7 @@ class Pipeline:
             target = None
         ctx = self.game.context
         if (not attacker.die.use_state.get("attack_target_resolved")
-                and any(e.trigger == BEFORE_ATTACK_TARGET for e in ctx.entries)):
+                and ctx.listens_to_pipeline(BEFORE_ATTACK_TARGET)):
             attacker.die.use_state["attack_target_resolved"] = True
             ctx.dispatch_pipeline(BEFORE_ATTACK_TARGET, **dict(self._event(attacker), target=target))
             if self.game.special.decision_owner:
@@ -1209,7 +1211,7 @@ class Pipeline:
     def _response_target(self, attacker):
         if not attacker.die.can_attack_alone:
             return None
-        if not any(e.trigger == BEFORE_ONE_SIDED_ATTACK for e in self.game.context.entries):
+        if not self.game.context.listens_to_pipeline(BEFORE_ONE_SIDED_ATTACK):
             return self._reserved_target(attacker)
         target = attacker.die.attack_target if attacker.die.attack_redirected else self.resolve_skill_target(attacker.card)
         return target if target and target.is_alive else None
@@ -1256,7 +1258,7 @@ class Pipeline:
     def _contest_solo(self, attacker, target, *, start_attacker=False, attempted=None):
         ctx = self.game.context
         if (not attacker.die.use_state.get("offered_skill_response")
-                and any(e.trigger == BEFORE_ONE_SIDED_ATTACK for e in ctx.entries)):
+                and ctx.listens_to_pipeline(BEFORE_ONE_SIDED_ATTACK)):
             attacker.die.use_state["offered_skill_response"] = True
             ctx.dispatch_pipeline(BEFORE_ONE_SIDED_ATTACK, **dict(self._event(attacker), target=target))
             if self.game.special.decision_owner:
@@ -1361,8 +1363,8 @@ class Pipeline:
             with self.game.context.binding(**event):
                 score = self._roll(pipe)
                 pipe.die.resolve_value(OpCode.RESOLVE_FINAL_SCORE, score)
-            if any(entry.trigger == "on_solo_score_ready" for entry in self.game.context.entries):
-                self.game.context.dispatch_pipeline("on_solo_score_ready", solo_score_ready=True, **event)
+            if self.game.context.listens_to_pipeline(timings.ON_SOLO_SCORE_READY):
+                self.game.context.dispatch_pipeline(timings.ON_SOLO_SCORE_READY, solo_score_ready=True, **event)
                 while self.game.special.decision_owner is not None and not self.game.is_over:
                     yield tuple("solo_score_ready" for _ in self.game.players)
             yield from self._hit(pipe)
@@ -1390,14 +1392,14 @@ class Pipeline:
                                            participants=actors):
                 side_results = self.game.context.eval_block([pair, OpCode.CLASH])
             lane_results = dict(pair.lane_results) if side_results else None
-            if lane_results and any(e.trigger == "on_clash_scores_ready" for e in self.game.context.entries):
+            if lane_results and self.game.context.listens_to_pipeline(timings.ON_CLASH_SCORES_READY):
                 while not self.game.is_over:
                     revision = pair.rerolls
                     for pipe in live:
                         if not all(self._die_live(p) for p in live):
                             break
                         enemy_score, _ = pair.opposing_threshold(pipe.side, pipe.lane)
-                        self.game.context.dispatch_pipeline("on_clash_scores_ready", **self._event(pipe),
+                        self.game.context.dispatch_pipeline(timings.ON_CLASH_SCORES_READY, **self._event(pipe),
                                                             clash_pair=pair, opposing_score=enemy_score)
                         while self.game.special.decision_owner is not None:
                             yield tuple("clash_scores_ready" for _ in self.game.players)
@@ -1422,7 +1424,7 @@ class Pipeline:
                         continue
                     enemy_score, _ = pair.opposing_threshold(p.side, p.lane)
                     difference = abs(p.die.clash_score - enemy_score)
-                    self.game.context.dispatch_pipeline("before_clash_result", **self._event(p),
+                    self.game.context.dispatch_pipeline(timings.BEFORE_CLASH_RESULT, **self._event(p),
                                                         prospective_result=lane_results[p.key],
                                                         clash_difference=difference)
                 if pair.drawn:
@@ -1503,11 +1505,11 @@ class Pipeline:
         # The verdict survives range suppression. Publish it once all lanes have
         # recorded their final results, before either side runs its result effects.
         ctx = self.game.context
-        if any(e.trigger == "on_clash_result_recorded" for e in ctx.entries):
+        if ctx.listens_to_pipeline(timings.ON_CLASH_RESULT_RECORDED):
             for p in live:
                 if not self._die_live(p) or self.game.is_over:
                     continue
-                ctx.dispatch_pipeline("on_clash_result_recorded", **self._event(p))
+                ctx.dispatch_pipeline(timings.ON_CLASH_RESULT_RECORDED, **self._event(p))
                 while self.game.special.decision_owner is not None and not self.game.is_over:
                     yield tuple("clash_result_recorded" for _ in self.game.players)
         if result_pipes:

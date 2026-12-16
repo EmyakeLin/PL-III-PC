@@ -5,9 +5,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from loader import is_effect_id
 from models.observations import ContractError as BindError
-from models.observations import members, slot, spelling
+from models.observations import activation_keywords, effect_rule, members, slot, spelling
 
 # Target grammar. Object member names never appear here.
 ROOTS = {
@@ -22,16 +21,29 @@ ROOTS = {
     "@T-D": ("$event.opponent_die", "Dice"),
     "@T-C": ("$event.opponent_card", "Card"),
 }
+GROUP_ROOTS = {"@G-A": "@G", "@S-A": "@S-P", "@T-A": "@T-P"}
+SELECT_SOURCE = "@C"
+TARGET_SELECTION = "Target:Select"
+
+
+def separators(text, separator):
+    """Quoted values and list elements belong to the enclosing operand."""
+    depth = 0
+    for match in re.finditer(r'"(?:[^"\\]|\\.)*"|\[|\]|' + separator, text):
+        if match[0] == "[":
+            depth += 1
+        elif match[0] == "]":
+            depth -= 1
+        elif not depth and not match[0].startswith('"'):
+            yield match
 
 
 def separate(text, separator):
-    """Only separators outside quoted values can divide a pipe or its arguments."""
     start = 0
     parts = []
-    for match in re.finditer(r'"(?:[^"\\]|\\.)*"|' + separator, text):
-        if not match[0].startswith('"'):
-            parts.append(text[start : match.start()])
-            start = match.end()
+    for match in separators(text, separator):
+        parts.append(text[start : match.start()])
+        start = match.end()
     parts.append(text[start:])
     return parts
 
@@ -64,17 +76,17 @@ class Effects:
         self.pack = pack
 
     def visible(self, key):
-        if not is_effect_id(key):
-            return False
-        rule = self.engine.status_rules.get(key)
-        return rule is not None and rule.get("studio_pack") in (None, self.pack)
+        return effect_rule(self.engine.status_rules, key, self.pack) is not None
 
     def keywords(self):
+        keys = {}
         for key, rule in self.engine.status_rules.items():
             if self.visible(key):
-                for word in rule.get("activation", {}).get("keywords", ()):
-                    if word.isascii():
-                        yield word[:1].upper() + word[1:], key
+                for name, _ in activation_keywords(rule):
+                    keys.setdefault(name, set()).add(key)
+        for name, matches in keys.items():
+            if len(matches) == 1:
+                yield name, next(iter(matches))
 
     def activation(self, name):
         keys = {key for word, key in self.keywords() if word == name}
@@ -97,8 +109,9 @@ class Effects:
 
 
 class Scope:
-    def __init__(self, engine, *, pack=None):
+    def __init__(self, engine, *, pack=None, community=False):
         self.effects = Effects(engine, pack=pack)
+        self.community = community
 
     def category(self, root):
         if root == self.effects.category:
@@ -117,23 +130,30 @@ class Scope:
             return describe(model, member)
         return self.category(root).resolve(member)
 
-    def usage(self, name):
-        """Render a typed example for editors using the same action as the compiler."""
-        from models.actions import actions
+    def signature(self, name):
+        """Return the underlying operation and the caller-supplied inputs."""
+        from models.actions import actions, activation_action
 
         spec = actions().get(name)
-        if not spec:
-            raise BindError(f"未声明的操作 {name}")
+        if spec:
+            return spec, spec.inputs
+        self.effects.activation(name)
+        spec = actions()[activation_action()]
+        return spec, tuple((k, p) for k, p in spec.inputs if p.domain != "effect")
+
+    def usage(self, name):
+        """Render a typed example for editors using the same action as the compiler."""
+        spec, inputs = self.signature(name)
         variables = {}
         args = []
         target = ""
         if spec.owner:
             model = spec.owner.split("|")[0]
-            symbol = default_receiver(model) or "Inst"
+            symbol = "@T" if inputs != spec.inputs else default_receiver(model) or "Inst"
             if symbol == "Inst":
                 variables[symbol] = model
             target = " -> " + symbol
-        for key, parameter in spec.inputs:
+        for key, parameter in inputs:
             kind = parameter.kind.split("|")[0]
             if choices := parameter.accepted_values():
                 token = choices[0]
@@ -156,23 +176,32 @@ class Scope:
     def complete(self, before_cursor, *, owner="dynamic", types=None, view=None, instances=None):
         from models.actions import actions
 
+        selection = re.search(r"(?:^|\|)\s*Get (\S+) ([\w:]*)$", before_cursor)
+        if selection and selection[1] == SELECT_SOURCE and TARGET_SELECTION.startswith(selection[2]):
+            return [TARGET_SELECTION]
+        if header := re.search(r"(?:^|\|)\s*((?:On|Before|After) [\w.]*)$", before_cursor):
+            from pipeline.timings import wait_headers
+            return sorted(h + ":" for h in wait_headers(community=self.community) if h.startswith(header[1]))
         if operation := re.search(r"(?:^|\|)\s*Operate\s+(\w*)$", before_cursor):
             names = set(actions()) | {name for name, _ in self.effects.keywords()}
             return sorted(name for name in names if name.startswith(operation[1]))
         if match := re.search(r"(?:^|\|)\s*Operate\s+(\w+)\s+([^|]*)$", before_cursor):
-            spec = actions().get(match[1])
+            try:
+                _, inputs = self.signature(match[1])
+            except BindError:
+                return []
             parts = separate(match[2], ",")
-            if spec and len(parts) <= len(spec.inputs):
-                param = spec.inputs[len(parts) - 1][1]
+            if len(parts) <= len(inputs):
+                param = inputs[len(parts) - 1][1]
                 prefix = parts[-1].strip()
                 if param.domain == "effect":
                     return sorted(v for v in self.effects.complete("") if v.startswith(prefix))
                 if param.accepted_values():
                     return [v for v in param.accepted_values() if v.startswith(prefix)]
-        match = re.search(r"(?<![\w.])([^\W\d]\w*)\.(\w*)$", before_cursor)
+        match = re.search(r"(?<![\w.])([^\W\d]\w*)\.([\w-]*)$", before_cursor)
         if not match:
             return []
-        if match[1] == "Char" and re.search(r"\bGet @[GST]-A Char\.\w*$", before_cursor):
+        if match[1] == "Char" and (group := re.search(r"\bGet (\S+) Char\.\w*$", before_cursor)) and group[1] in GROUP_ROOTS:
             return [key for key in ("Char.List", "Char.List:ID") if key.startswith(match[0])]
         if match[1] == "Status":
             source = re.search(r"\bGet\s+(\S+)\s+[^|]*$", before_cursor)
@@ -182,7 +211,7 @@ class Scope:
             if view is not None and instances and key in instances:
                 return sorted("Status." + k for k in view.discover(instances[key]) if k.startswith(match[2]))
             model = owner if key == "@O" else ROOTS.get(key, (None, (types or {}).get(key)))[1]
-            if key in ("@S-A", "@T-A", "@G-A"):
+            if key in GROUP_ROOTS:
                 model = "Character"
             if not model or model in ("dynamic", "object", "str") or " | " in model:
                 return []

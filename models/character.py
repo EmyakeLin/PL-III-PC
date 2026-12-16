@@ -11,6 +11,7 @@ from models.dice import Dice, DiceLevel, dice_value_range
 from models.observations import balances, fact, observable, own_only
 from models.opcode import OpCode
 from models.values import ValueBounds
+from pipeline import timings
 
 if TYPE_CHECKING:
     from numbers import Number as number
@@ -303,7 +304,7 @@ class Character:
         die = SpeedDie(self, high)
         ctx = self.game.context
         minimum = ValueBounds()
-        ctx.dispatch_pipeline("before_speed_roll", source=self, side=self.player.side, die=die,
+        ctx.dispatch_pipeline(timings.BEFORE_SPEED_ROLL, source=self, side=self.player.side, die=die,
                               value_ref=minimum, printed_min=low, roll_kind="speed")
         high = die.roll_max
         low = min(high, max(1, minimum.apply(low)))
@@ -407,7 +408,7 @@ class Character:
         for name in tuple(self.ability_effects):
             if name in self.ability_effects and self.ability_rules[name].get("turn_end"):
                 count = self.ability_effects.pop(name)
-                self._effect_context.dispatch_pipeline("on_ability_expired", source=self, target=self,
+                self._effect_context.dispatch_pipeline(timings.ON_ABILITY_EXPIRED, source=self, target=self,
                                                        side=self.player.side, ability=name, status=None, amount=count)
 
     def action_specs(self):
@@ -504,7 +505,8 @@ class Character:
             balances[name] = value
             definitions = self.game.status_entries if self.game else self._standalone_status_entries
             if name not in self._status_listeners and name in definitions:
-                listeners = self._effect_context.register_entries(self, definitions[name])
+                listeners = self._effect_context.register_entries(
+                    self, definitions[name], shared_rule=not self.status_rules[name].get("studio_pack"))
                 for listener in listeners:
                     listener.origin, listener.status_name = "status", name
                 self._status_listeners[name] = listeners
@@ -558,7 +560,7 @@ class Character:
             if duel is not None and current < previous:
                 key = self.player.side, name
                 duel.status_lost[key] = duel.status_lost.get(key, 0) + previous - current
-            self._status_event("on_status_changed", status=name, previous_stacks=previous,
+            self._status_event(timings.ON_STATUS_CHANGED, status=name, previous_stacks=previous,
                                current_stacks=current, actual_delta=current - previous)
 
     def clear_status(self, name):
@@ -576,10 +578,10 @@ class Character:
                                                    damage_part=False, hit_modifiers=(), **fields)
 
     def on_duel_start(self):
-        self._status_event("on_character_duel_start")
+        self._status_event(timings.ON_CHARACTER_DUEL_START)
 
     def after_damage_part(self):
-        self._status_event("after_damage_part")
+        self._status_event(timings.AFTER_DAMAGE_PART)
 
     def _roll_status_check(self, event):
         """A status pack defines the die and the consequences of checking its stacks."""
@@ -613,7 +615,7 @@ class Character:
         die.critical = self._roll_status_check("critical")
         if die.critical and self.game:
             self.game.context.record("critical", actor=self.name)
-            self.game.context.dispatch_pipeline("on_critical", source=self, target=target,
+            self.game.context.dispatch_pipeline(timings.ON_CRITICAL, source=self, target=target,
                                                 side=self.player.side, card=die.card, die=die)
             self.record("critical_resolved", target_id=getattr(target, "id", None), balances=dict(self.statuses))
         return die.critical
@@ -625,7 +627,7 @@ class Character:
         return passed
 
     def on_turn_end(self):
-        self._status_event("on_character_turn_end")
+        self._status_event(timings.ON_CHARACTER_TURN_END)
 
     def heal(self, amount):
         if not self.is_alive or amount <= 0:
@@ -742,7 +744,7 @@ class Character:
             borrowed_eroded=settlement["borrowed_eroded"],
         )
         lost = self._deduct_hp(remaining)
-        self._status_event("on_direct_damage_applied",
+        self._status_event(timings.ON_DIRECT_DAMAGE_APPLIED,
                            suppressed_damage_statuses=ctx.event.get("suppressed_damage_statuses", ()))
         self.check_death()
         extra = {}

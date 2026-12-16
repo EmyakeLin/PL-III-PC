@@ -4,11 +4,12 @@ import re
 from dataclasses import dataclass
 
 from entry.entry import EntryExecution, character_of
-from entry.pls.binding import BindError, separate
+from entry.pls.binding import SELECT_SOURCE, TARGET_SELECTION, BindError, separate
 from entry.scheduling import DuelOffset, ScheduleTerms
 from models.actions import actions
 from models.observations import View, item_type, slot
 from models.opcode import OpCode
+from pipeline.timings import pipeline_triggers, resolve_wait as event_name
 
 
 def lower(c, source):
@@ -18,7 +19,7 @@ def lower(c, source):
     return [{"flow": nodes, "pack": c.vm.pack}]
 
 
-def parse(c, source, parents=(), loops=0):
+def parse(c, source, parents=(), loops=()):
     from entry.pls.pipes import VAR
 
     if not isinstance(source, str) or not source.strip() or len(source) > 8192 or len(source.splitlines(True)) != 1 or "\n" in source or "\r" in source:
@@ -51,14 +52,24 @@ def parse(c, source, parents=(), loops=0):
                 raise BindError("展开后管道过长")
             if raw.startswith("Check "):
                 node = dict(test=tag(c.condition(raw[6:]), pos))
+                incoming = c.bindings
+                test = c.known(node["test"][:-1])
+                exits = []
                 while index < len(parts) and parts[index] in ("True:", "False:"):
                     branch = "yes" if parts[index] == "True:" else "no"
                     if branch in node:
                         raise BindError("分支重复")
                     index += 1
+                    c.bindings = incoming.copy()
+                    if type(test) is bool and test != (branch == "yes"):
+                        c.bindings.reachable = False
                     node[branch] = block(depth + 1, loops)
+                    exits.append(c.bindings)
                 if len(node) == 1 or index == len(parts) or parts[index] != "Check-End":
                     raise BindError("Check 缺少分支或 Check-End")
+                if ("yes" not in node and test is not False) or ("no" not in node and test is not True):
+                    exits.append(incoming)
+                c.join(exits)
                 index += 1
                 out.append(node)
                 previous = None
@@ -68,8 +79,19 @@ def parse(c, source, parents=(), loops=0):
                 element = item_type(kind)
                 if not element and slot(kind) != "Val":
                     raise BindError("Loop 需要次数或列表")
+                count = c.known(code)
+                if isinstance(code[-1], dict) and code[-1].get("interface") == "list":
+                    count = code[-1]["arity"]
+                guaranteed = type(count) in (int, float) and count > 0
+                exits = [] if guaranteed else [c.bindings]
+                c.bindings = c.bindings.copy()
+                # A later iteration can see values changed during the first.
+                c.bindings.constants.clear()
+                if count == 0:
+                    c.bindings.reachable = False
                 bind = c.assign([{"local": "_item"}], element or "int", m[2]) if m[2] else []
-                body = block(depth + 1, loops + 1)
+                body = block(depth + 1, (*loops, exits))
+                c.join([*exits, c.bindings])
                 if index == len(parts) or parts[index] != "Loop-End":
                     raise BindError("缺少 Loop-End")
                 index += 1
@@ -80,6 +102,12 @@ def parse(c, source, parents=(), loops=0):
             if len(guards) > 1:
                 raise BindError("一节只能附加一个 If 条件")
             guard = tag(c.condition(guards[0]), pos) if guards else None
+            if guard:
+                skipped = c.bindings
+                test = c.known(guard[:-1])
+                c.bindings = skipped.copy()
+                if test is False:
+                    c.bindings.reachable = False
             kind = None
             if m := re.fullmatch(r"(Run|Choose) ([\w.-]+)", text):
                 name = m[2]
@@ -94,16 +122,21 @@ def parse(c, source, parents=(), loops=0):
             elif text in ("Cancel", "Break", "Continue"):
                 if text != "Cancel" and not loops:
                     raise BindError(f"{text} 只能在循环内使用")
+                if text != "Cancel":
+                    loops[-1].append(c.bindings.copy())
+                c.bindings.reachable = False
                 nodes = [dict(control=text)]
-            elif m := re.fullmatch(r"(On|Before|After) ([a-zA-Z]\w*(?:\.[a-zA-Z]\w*)*):?", text):
-                nodes = [dict(wait=event_name(m[1], m[2], c.vm.pack))]
-            elif m := re.fullmatch(r"Get @C Target:Select(?: -> (" + VAR + "))?", text):
+            elif m := re.fullmatch(r"(On|Before|After) ([a-zA-Z]\w*(?:\.[a-zA-Z]\w*)*):?", text, re.ASCII):
+                nodes = [dict(wait=event_name(m[1], m[2], c.vm.pack, community=c.vm.community))]
+            elif m := re.fullmatch(f"Get {SELECT_SOURCE} {TARGET_SELECTION}(?: -> ({VAR}))?", text):
                 c.assign([], "Character", m[1])
                 nodes = [dict(select=m[1] or "Inst")]
             else:
                 code, kind = c.pipe(text, previous)
                 nodes = [dict(code=tag(code, pos))]
             if guard:
+                if test is not True:
+                    c.join([skipped, c.bindings])
                 out.append(dict(test=guard, yes=nodes))
                 previous = None
             else:
@@ -125,6 +158,7 @@ def menu(c, name, parents, loops):
     if not isinstance(items, list) or not 1 <= len(items) <= 16 or type(spec.get("optional", False)) is not bool:
         raise BindError("选单需要 1 至 16 项")
     options, seen = [], set()
+    incoming, exits = c.bindings, []
     for opt in items:
         if not isinstance(opt, dict) or set(opt) - {"id", "label", "description", "then"}:
             raise BindError("只接受固定选项")
@@ -139,23 +173,16 @@ def menu(c, name, parents, loops):
             raise BindError("选项需要固定文本")
         old = c.runs
         c.runs = {**old, **arm.get("runs", {})}
+        c.bindings = incoming.copy()
         try:
             body = parse(c, arm.get("plscript"), parents, loops)
+            exits.append(c.bindings)
         finally:
             c.runs = old
         options.append({**opt, "then": body})
+    # Declining an optional menu does not execute the continuation.
+    c.join(exits)
     return {**spec, "options": options}
-
-
-def event_name(head, name, pack):
-    if name in ("Duel", "Turn"):
-        name += ".End" if head == "After" else ".Start"
-    if name == "Hit":
-        name = "Dice.Hit"
-    if "." not in name and head == "On":
-        return ["event", f"{pack}.{name}" if pack else name]
-    suffix = re.sub(r"(?<=[a-z])(?=[A-Z])", "_", name.replace(".", "_")).lower()
-    return ["pipeline", head.lower() + "_" + suffix]
 
 
 @dataclass(frozen=True)
@@ -182,8 +209,8 @@ class Flow:
 
         return cls(build(spec["flow"]), spec.get("pack"))
 
-    def start(self, ctx, entry, scope):
-        Cursor(entry, scope, self.pack, list(reversed(self.nodes))).run(ctx)
+    def start(self, ctx, entry, scope, observation):
+        Cursor(entry, scope, self.pack, list(reversed(self.nodes)), observation).run(ctx)
 
 
 @dataclass
@@ -208,6 +235,7 @@ class Cursor:
     scope: dict
     pack: str
     todo: list
+    observation: object
     remaining: int = 16384
     selected: object = None
 
@@ -217,7 +245,7 @@ class Cursor:
         actor = character_of(self.entry.owner)
 
         def execute(program):
-            run_program(ctx, self.entry, program, local_scope=self.scope)
+            run_program(ctx, self.entry, program, local_scope=self.scope, observation=self.observation)
 
         while self.todo:
             self.remaining -= 1
@@ -277,14 +305,18 @@ class Cursor:
                 elif "wait" in n:
                     mode, event = n["wait"]
                     tests = ()
-                    if mode == "pipeline" and "_duel_" in event:
+                    field = pipeline_triggers()[event] if mode == "pipeline" else None
+                    if field == "duel":
                         tests = (DuelOffset(1, ctx.event.get("duel") if event.endswith("_start") else None),)
-                    elif mode == "pipeline" and "_turn_" not in event:
-                        field = "card" if "_skill_" in event else "die"
+                    elif field == "player":
+                        tests = (Match(field, actor.player),)
+                    elif field:
                         if ctx.event.get(field) is None:
-                            field = "card" if ctx.event.get("card") is not None else "source"
+                            field = "card" if field == "die" and ctx.event.get("card") is not None else "source"
                         tests = (Match(field, actor if field == "source" else ctx.event[field]),)
                     terms = ScheduleTerms(event, mode, 0, None, 1, True, False, tests)
+                    # A subsequent delivery starts a new event. Do not retain its predecessor.
+                    self.observation = None
                     ctx.stack.extend((actor, ctx.event.get("target"), {}, terms, [Resume(self, waiting=True)]))
                     ctx.execute_op(OpCode.SCHEDULE_EFFECT)
                     return
@@ -299,6 +331,8 @@ class Resume:
     used: bool = False
 
     def __call__(self, ctx):
+        from entry.interfaces import Timing
+
         if self.used:
             return
         self.used = True
@@ -307,7 +341,12 @@ class Resume:
             cur.selected = cur.scope[self.dest] = ctx.event["chosen_character"]
         cur.todo.extend(reversed(self.body))
         if not self.waiting:
-            return cur.run(ctx)
+            key = "chosen_character" if self.dest else "chosen_option"
+            cur.observation = Timing(cur.observation.player, {**cur.observation.fields, key: ctx.event[key]})
+            # Choices keep their original observations, not the right to edit
+            # already-consumed numeric bounds or shield settlements.
+            with ctx.binding(value_ref=None, _shield_settlement=None):
+                return cur.run(ctx)
         cur.selected = None
         execution = EntryExecution(cur.entry)
         execution.variables.update(cur.scope)
@@ -315,6 +354,7 @@ class Resume:
         ctx.executions.append(execution)
         try:
             fields = ctx.event["observed"]
+            cur.observation = Timing(character_of(cur.entry.owner).player, fields)
             with ctx.binding(execution=execution, target=fields.get("target", ctx.event.get("target"))):
                 cur.run(ctx)
         finally:

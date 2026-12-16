@@ -28,7 +28,7 @@
             {
               "trigger": "on_turn_start",
               "operation": {
-                "plscript": "Get @S Status.SkillCards -> List-Skills | Get @S-P Status.Hand -> List-Hand | Set Val-Count = 0 | Loop [List-Skills] -> Inst-Skill | Get Inst-Skill Status.OutOfCombat | Operate Contains List-Hand, Inst-Skill | Log -> Bool-Held | Set Val-Count = Val-Count + 1 If Bool == False && Bool-Held | Loop-End | Check Val-Count >= 5 | True: | Operate TurnDuelsAdd 1 -> @S | Operate TurnCostAdd 1 -> @S-P | Check-End"
+                "plscript": "Get @S Status.SkillCards -> List-Skills | Get @S-P Status.Hand -> List-Hand | Set Val-Count = 0 | Loop [List-Skills] -> Inst-Skill | Check Inst-Skill in List-Hand | True: | Get Inst-Skill Status.OutOfCombat | Set Val-Count = Val-Count + 1 If Bool == False | Check-End | Loop-End | Check Val-Count >= 5 | True: | Operate TurnDuelsAdd 1 -> @S | Operate TurnCostAdd 1 -> @S-P | Check-End"
               },
               "description": "【回合开始】额外抽牌后，若自己的五张常规技能集满，获得1交锋并提升1通用费。"
             }
@@ -51,7 +51,7 @@
                 }
               ],
               "operation": {
-                "plscript": "Apply Effect.FullPower +1 -> @S | Operate TurnCostAdd 2 -> @S-P | Operate TurnDuelsAdd 1 -> @S | Get @S Status.Bool-Unlocked ?? False | Check Bool == False | True: | Set Status.Bool-Unlocked = True -> @S | Get @S Status.OutOfCombat | Set Bool-Taken = False | Loop [List] -> Inst-Card | Get Inst-Card Status.ID | Get Inst-Card Status.Destroyed | Check Inst == \"heck_decisive_thrust\" && Bool == False && Bool-Taken == False | True: | Set Bool-Taken = True | Operate MoveCard hand -> Inst-Card | Check-End | Loop-End | Get @S Status.OutOfCombat | Set Bool-Taken = False | Loop [List] -> Inst-Card | Get Inst-Card Status.ID | Get Inst-Card Status.Destroyed | Check Inst == \"heck_gunblade_salvo\" && Bool == False && Bool-Taken == False | True: | Set Bool-Taken = True | Operate MoveCard hand -> Inst-Card | Check-End | Loop-End | Check-End"
+                "plscript": "Apply Effect.FullPower +1 -> @S | Operate TurnCostAdd 2 -> @S-P | Operate TurnDuelsAdd 1 -> @S | Get @S Status.Bool-Unlocked ?? False | Check Bool == False | True: | Set Status.Bool-Unlocked = True -> @S | Get @S Status.OutOfCombat | Set Inst-Found = None | Loop [List] -> Inst-Card | Get Inst-Card Status.ID | Get Inst-Card Status.Destroyed | Set Inst-Found = Inst-Card If Inst == \"heck_decisive_thrust\" && Bool == False && Inst-Found == None | Loop-End | Operate MoveCard hand -> Inst-Found | Get @S Status.OutOfCombat | Set Inst-Found = None | Loop [List] -> Inst-Card | Get Inst-Card Status.ID | Get Inst-Card Status.Destroyed | Set Inst-Found = Inst-Card If Inst == \"heck_gunblade_salvo\" && Bool == False && Inst-Found == None | Loop-End | Operate MoveCard hand -> Inst-Found | Check-End"
               },
               "description": "【回合开始】能源至少12则本回合全开：决战技可用，在全开时使用决战形态；通用费+2、交锋+1、持续提供2强壮。首次全开时两张决战技直接入手。"
             }
@@ -732,7 +732,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "operation": {
-                    "plscript": "Operate Draw 1 | Operate DieValue -> @D | Log Val | Round-Down Val / 4 | Apply Effect.Burn + Val -> @T If Val > 0 | Operate Destroy -> @T-C If @T-C != None"
+                    "plscript": "Operate Draw 1 | Operate DieValue -> @D | Log Val | Round-Down Val / 4 | Apply Effect.Burn + Val -> @T If Val > 0 | Operate Destroy -> @T-C"
                   },
                   "description": "【命中时】抽1卡，每4最终点数施加1烧伤，摧毁对方技能。"
                 }
@@ -928,7 +928,7 @@
               "trigger": "on_turn_start",
               "description": "【回合开始】若自己的三张技能集满，本回合额外获得1交锋和1通用费。",
               "operation": {
-                "plscript": "Get @S Status.SkillCards -> List-Skills | Get @S-P Status.Hand -> List-Hand | Set Val-Count = 0 | Loop [List-Skills] -> Inst-Skill | Get Inst-Skill Status.OutOfCombat | Operate Contains List-Hand, Inst-Skill | Log -> Bool-Held | Set Val-Count = Val-Count + 1 If Bool == False && Bool-Held | Loop-End | Check Val-Count >= 3 | True: | Operate TurnDuelsAdd 1 -> @S | Operate TurnCostAdd 1 -> @S-P | Check-End"
+                "plscript": "Get @S Status.SkillCards -> List-Skills | Get @S-P Status.Hand -> List-Hand | Set Val-Count = 0 | Loop [List-Skills] -> Inst-Skill | Check Inst-Skill in List-Hand | True: | Get Inst-Skill Status.OutOfCombat | Set Val-Count = Val-Count + 1 If Bool == False | Check-End | Loop-End | Check Val-Count >= 3 | True: | Operate TurnDuelsAdd 1 -> @S | Operate TurnCostAdd 1 -> @S-P | Check-End"
               }
             }
           ]
@@ -1421,7 +1421,7 @@
                   ],
                   "description": "本骰引燃每实际移除2烧伤，全体友方各获得1能源。",
                   "operation": {
-                    "plscript": "Get @G Status.Event -> Inst-Event | Get Inst-Event Status.ActualDelta -> Val-Delta | Get Inst-Event Status.ActivationOwner -> Inst-Source | Round-Down 0 - Val-Delta / 2 | Apply Effect.Energy + Val -> @S-A If Inst-Source == @O && Val > 0"
+                    "plscript": "Get @G Status.Event -> Inst-Event | Get Inst-Event Status.ActualDelta -> Val-Delta | Get Inst-Event Status.ActivationOwner -> Inst-Source | Round-Down 0 - Val-Delta / 2 -> Val-Gain | Check Inst-Source == @O && Val-Gain > 0 | True: | Get @S-P Status.Characters | Loop [List] -> Inst-Ally | Get Inst-Ally Status.IsAlive | Apply Effect.Energy + Val-Gain -> Inst-Ally If Bool | Loop-End | Check-End"
                   }
                 }
               ]
@@ -1536,7 +1536,7 @@
             {
               "trigger": "on_turn_start",
               "operation": {
-                "plscript": "Get @S Status.SkillCards -> List-Skills | Get @S-P Status.Hand -> List-Hand | Set Val-Count = 0 | Loop [List-Skills] -> Inst-Skill | Get Inst-Skill Status.OutOfCombat | Operate Contains List-Hand, Inst-Skill | Log -> Bool-Held | Set Val-Count = Val-Count + 1 If Bool == False && Bool-Held | Loop-End | Check Val-Count >= 3 | True: | Operate TurnDuelsAdd 1 -> @S | Operate TurnCostAdd 1 -> @S-P | Check-End"
+                "plscript": "Get @S Status.SkillCards -> List-Skills | Get @S-P Status.Hand -> List-Hand | Set Val-Count = 0 | Loop [List-Skills] -> Inst-Skill | Check Inst-Skill in List-Hand | True: | Get Inst-Skill Status.OutOfCombat | Set Val-Count = Val-Count + 1 If Bool == False | Check-End | Loop-End | Check Val-Count >= 3 | True: | Operate TurnDuelsAdd 1 -> @S | Operate TurnCostAdd 1 -> @S-P | Check-End"
               },
               "description": "【回合开始】若自己的三张技能都在手中，本回合自身交锋数+1，己方获得1通用费。"
             }
@@ -2136,7 +2136,7 @@
             {
               "trigger": "on_turn_start",
               "operation": {
-                "plscript": "Get @S Status.SkillCards -> List-Skills | Get @S-P Status.Hand -> List-Hand | Set Val-Count = 0 | Loop [List-Skills] -> Inst-Skill | Get Inst-Skill Status.OutOfCombat | Operate Contains List-Hand, Inst-Skill | Log -> Bool-Held | Set Val-Count = Val-Count + 1 If Bool == False && Bool-Held | Loop-End | Check Val-Count >= 5 | True: | Operate TurnDuelsAdd 1 -> @S | Operate TurnCostAdd 1 -> @S-P | Check-End"
+                "plscript": "Get @S Status.SkillCards -> List-Skills | Get @S-P Status.Hand -> List-Hand | Set Val-Count = 0 | Loop [List-Skills] -> Inst-Skill | Check Inst-Skill in List-Hand | True: | Get Inst-Skill Status.OutOfCombat | Set Val-Count = Val-Count + 1 If Bool == False | Check-End | Loop-End | Check Val-Count >= 5 | True: | Operate TurnDuelsAdd 1 -> @S | Operate TurnCostAdd 1 -> @S-P | Check-End"
               },
               "description": "【回合开始】在A级条目的额外抽牌后，若自己的5张技能均在手中，本回合自身交锋数+1，己方获得1通用费。"
             }
@@ -2242,7 +2242,7 @@
             {
               "trigger": "after_skill_use",
               "operation": {
-                "plscript": "Get @C Status.Bool-Return ?? False | Operate MoveCard hand -> @C If Bool"
+                "plscript": "Get @C Status.Val-Return ?? 0 | Operate MoveCard hand -> @C If Val == 1"
               },
               "description": "【使用后】若首骰命中，本技能使用结束后回到手中。"
             }
@@ -2263,7 +2263,7 @@
                     }
                   ],
                   "operation": {
-                    "plscript": "Set Status.Bool-Return = True -> @C"
+                    "plscript": "Set Status.Val-Return = 1 -> @C"
                   },
                   "description": "【命中时】使本技能在使用结束后回手。"
                 }
@@ -2397,7 +2397,7 @@
             {
               "trigger": "on_skill_use",
               "operation": {
-                "plscript": "Set Status.Bool-Gain = True -> @C"
+                "plscript": "Set Status.Val-Gain = 1 -> @C"
               },
               "description": "【使用时】本交锋内自身受到伤害时获得1层涡流。"
             },
@@ -2413,7 +2413,7 @@
                 }
               ],
               "operation": {
-                "plscript": "Get @O Status.Bool-Gain ?? False | Apply Effect.Vortex +1 -> @S If Bool"
+                "plscript": "Get @O Status.Val-Gain ?? 0 | Apply Effect.Vortex +1 -> @S If Val == 1"
               },
               "description": "本技能发动后，每次在本交锋受到伤害时获得1层涡流。"
             }

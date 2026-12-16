@@ -146,11 +146,37 @@ class PlanBTests(unittest.TestCase):
         self.compare("annolin", "annolin_drifting_wind")
 
     def test_heck_regular_and_alternate_faces(self):
+        self.compare("heck", "heck_burning_slash", charge=0)
         for skill in ("heck_burning_slash", "heck_flame_lunge", "heck_load"):
             with self.subTest(skill=skill):
                 self.compare("heck", skill, energy=6, charge=2, oppose=True)
         self.compare("heck", "heck_load", energy=12, ammo=2, full=True)
         self.compare("heck", "heck_gunblade_salvo", energy=12, charge=3, burn=12, ammo=1, full=True)
+
+    def test_heck_full_power_missing_card_preserves_the_failed_move_receipt(self):
+        ids = ["heck_decisive_thrust", "heck_gunblade_salvo"]
+        for suffix in ("", "_plscript"):
+            for missing in (None, 0, 1):
+                with self.subTest(suffix=suffix, missing=missing), redirect_stdout(io.StringIO()):
+                    p, q = Player(1, "A"), Player(2, "B")
+                    g = Game([p, q], rng=random.Random(31))
+                    g.first_player = p
+                    g.deploy_rosters([[self.pool["plan_b_heck"+suffix]],
+                                      [dict(id="foe", name="foe", rank="NORMAL", max_hp=100, skills=[])]])
+                    g.start_turn()
+                    ctx, hero = g.context, p.characters[0]
+                    if missing == 0:
+                        ctx.eval_block([hero.skills[5], "hand", OpCode.MOVE_CARD])
+                    if missing == 1:
+                        ctx.eval_block([hero.skills[6], OpCode.DESTROY])
+                    hero.add_status("Energy", 12)
+                    moves = []
+                    def record(vm):
+                        moves.append((getattr(vm.event["card"], "id", None), vm.event["result"]))
+                    ctx.register_entries(None, [dict(trigger="AFTER MOVE_CARD", operation=record)])
+                    ctx.dispatch_pipeline("on_turn_start")
+                    self.assertEqual(moves, [(None, False) if i == missing else (key, True)
+                                             for i, key in enumerate(ids)])
 
     def test_partial_spend_and_delayed_haste(self):
         hammer = self.compare("heris", "heris_heavy_hammer", energy=1)

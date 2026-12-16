@@ -49,7 +49,7 @@ class Entry:
     def __init__(self, owner, trigger_type, trigger, operation, timing="AFTER", *,
                  scope="global", subject="any", target=None, authority=0, protection=False, when=None,
                  period=None, origin=None, turn_limit=None, damage_cause=None, status_name=None,
-                 choice_prompt=None, adjustments=None, call_adjustments=None, reentrant=False):
+                 choice_prompt=None, adjustments=None, call_adjustments=None, reentrant=False, shared_rule=False):
         self.owner = owner
         self.group_name = None
         self.trigger_type = trigger_type
@@ -66,7 +66,8 @@ class Entry:
         self.protection = protection
         from entry.predicates import compile_when
         self.when = [] if when is None else when
-        self.conditions = compile_when(self.when, trigger, timing)
+        self.shared_rule = shared_rule
+        self.conditions = compile_when(self.when, trigger, timing, shared_rule=shared_rule)
         self.period = period
         self.origin = origin or kind_of(owner)
         self.damage_cause = damage_cause
@@ -83,7 +84,7 @@ class Entry:
         self.choice_prompt = choice_prompt
 
     @classmethod
-    def from_spec(cls, owner, spec):
+    def from_spec(cls, owner, spec, *, shared_rule=False):
         trigger = spec["trigger"]
         kind = kind_of(owner)
         timing = str(spec.get("timing", "AFTER")).upper()
@@ -104,6 +105,7 @@ class Entry:
                    period=spec.get("period"), origin=spec.get("origin", kind), turn_limit=spec.get("turn_limit"),
                    damage_cause=spec.get("damage_cause"), status_name=spec.get("status_name"),
                    choice_prompt=spec.get("choice_prompt", spec.get("description")), adjustments=spec.get("adjustments"),
+                   shared_rule=shared_rule,
                    reentrant=spec.get("reentrant", False))
 
 

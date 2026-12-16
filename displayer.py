@@ -1,12 +1,11 @@
 """Read-only, JSON-ready views of a live match. Read between engine steps."""
 
-from entry.effects import GRADE_NAMES, damage_part, independent_damage_part
+from entry.effects import GRADE_NAMES, printed_damage
 from entry.predicates import compile_value, read_value
 from game import Game
 from models.card import COMPARISON_SIGNS, CardState, allows_interception, describe_entry, describe_range_traits
 from models.dice import Dice
 from models.conditions import skill_state_allows
-from models.opcode import OpCode
 from pipeline import pipeline_steps
 
 
@@ -71,28 +70,15 @@ def _split_die_entries(entries):
             if desc and desc not in (formatted, f"【命中时】{formatted}"):
                 rule_entries.append(desc)
             continue
-        if isinstance(entry, str):
-            part = damage_part(entry)
-            if part is not None:
-                amount, grade = part
-                damage_parts.append({
-                    "amount": amount,
-                    "grade": grade,
-                    "aoe": False,
-                    "text": format_damage_part(amount, grade),
-                })
-                continue
-            independent = independent_damage_part(entry)
-            if independent is not None:
-                amount, opcode = independent
-                grade = "lightcore" if opcode is OpCode.LIGHTCORE_DAMAGE else "real"
-                damage_parts.append({
-                    "amount": amount,
-                    "grade": grade,
-                    "aoe": False,
-                    "text": format_damage_part(amount, grade),
-                })
-                continue
+        if part := printed_damage(entry):
+            amount, grade, aoe = part
+            damage_parts.append({
+                "amount": amount,
+                "grade": grade,
+                "aoe": aoe,
+                "text": format_damage_part(amount, grade, aoe=aoe),
+            })
+            continue
         text = describe_entry(entry)
         if text:
             rule_entries.append(text)

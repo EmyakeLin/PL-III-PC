@@ -6,7 +6,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from functools import cached_property
 from math import ceil, floor
 
-from models.actions import actions, require_slot, store_memory
+from models.actions import Roster, actions, require_slot
 from models.observations import (
     ContractError,
     Event,
@@ -138,6 +138,7 @@ class Interface:
     credit: str = ""
     sign: str = ""
     position: int = None
+    batch_size: int = 1
 
     def __post_init__(self):
         if type(self.delay) is not int or not 0 <= self.delay <= 8192:
@@ -148,10 +149,14 @@ class Interface:
             raise ContractError("延迟结算没有当前骰")
         if type(self.arity) is not int or not 0 <= self.arity <= 64:
             raise ContractError("实参数量无效")
+        if type(self.batch_size) is not int or not 1 <= self.batch_size <= 8192:
+            raise ContractError("预约操作数量无效")
+        if self.batch_size > 1 and (not self.delay or not self.arity):
+            raise ContractError("批量捕获需要有参数的预约操作")
 
     def execute(self, vm, scope, timing):
         kind, key = self.interface, self.key
-        args = tuple(reversed([vm.pop() for _ in range(self.arity)]))
+        args = tuple(reversed([vm.pop() for _ in range(self.arity * self.batch_size)]))
         if kind == "math":
             vm.push(calculate(key, args))
             return
@@ -211,14 +216,14 @@ class Interface:
             vm.push(checked(receiver, key))
             return
         if kind == "memory":
-            if not timing.view(self.pack).visible(receiver):
-                raise ContractError("不能写入隐藏对象")
-            store_memory(vm, timing.view(self.pack), receiver, key, args[0])
+            timing.view(self.pack).write(vm, receiver, key, args[0])
             return
         view = timing.view(self.pack, event=kind == "read" and key == "Event")
         if kind == "group":
             players = view.read(receiver, "Players") if key == "@G-A" else (receiver,)
-            vm.push(tuple(c for p in players for c in view.read(p, "AliveCharacters") or ()))
+            # Only the target's team enters the current attack's target frame.
+            group = tuple if key == "@T-A" else Roster
+            vm.push(group(c for p in players for c in view.read(p, "AliveCharacters") or ()))
         elif kind in ("effect", "read"):
             if self.many:
                 value = read_many(
@@ -236,7 +241,8 @@ class Interface:
             options = dict(credit=self.credit, percent=self.percent, keyword=self.keyword)
             if self.delay:
                 from entry.scheduling import after_turn
-                return after_turn(vm, action, view, receiver, args, self.delay, self.many, self.duel, **options)
+                batches = tuple(args[i * self.arity:(i + 1) * self.arity] for i in range(self.batch_size))
+                return after_turn(vm, action, view, receiver, batches, self.delay, self.many, self.duel, **options)
             scope["_result"] = action.execute(vm, view, receiver, args, full=self.full, many=self.many, **options)
         else:
             raise ContractError(f"未知原生接口 {kind}")

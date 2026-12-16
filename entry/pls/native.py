@@ -6,7 +6,7 @@ from collections import ChainMap
 from types import SimpleNamespace
 
 from entry import builtin_operations  # noqa: F401 - registers native expansions
-from entry.compiler import compile_program
+from entry.compiler import compile_program, validate_damage_marker
 from entry.pls.binding import BindError, Scope
 
 
@@ -20,10 +20,11 @@ def local(key):
 
 
 class Native:
-    def __init__(self, game, *, pack=None):
+    def __init__(self, game, *, pack=None, community=False):
         self.game = game
         self.pack = pack
-        self.scope = Scope(game, pack=pack)
+        self.community = community
+        self.scope = Scope(game, pack=pack, community=community)
 
     def entry(self, raw, *, runs=None, owner="dynamic"):
         """Compile once before registering any hooks."""
@@ -32,7 +33,15 @@ class Native:
             return raw
         if set(op) - {"plscript", "runs", "choices", "damage_part"}:
             raise BindError("原生编译器尚不支持这些操作字段。")
+        validate_damage_marker(op)
         from entry.pls.pipes import Compiler
+        from pipeline.timings import check_trigger
+
+        check_trigger(raw, community=self.community)
+        if self.community and raw.get("trigger_type") == "event":
+            if not self.pack:
+                raise BindError("社区命名事件必须属于卡包")
+            raw = {**raw, "trigger": f"{self.pack}.{raw['trigger']}"}
 
         if not isinstance(op.get("runs", {}), dict) or any(
             not isinstance(x, str) for x in op.get("runs", {}).values()
@@ -69,8 +78,8 @@ class Native:
 
         def translate(actor):
             pack = self.pack if pack_for is None else pack_for(actor)
-            compiler = Native(self.game, pack=pack)
-            compiler.scope = Scope(projection, pack=pack)
+            compiler = Native(self.game, pack=pack, community=self.community)
+            compiler.scope = Scope(projection, pack=pack, community=self.community)
 
             def walk(value, owner="Character"):
                 if isinstance(value, (list, tuple)):

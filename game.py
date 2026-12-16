@@ -15,6 +15,7 @@ from models.pre_reveal import PreRevealPhase
 from models.special_actions import SpecialActions
 from models.turn_history import TurnHistory
 from pipeline.pipeline import Pipeline
+from pipeline import timings
 from pipeline.pipeline_steps import step_list
 from player.draw_choice import InvalidBottomSelection
 
@@ -123,7 +124,7 @@ class Game:
     def start_battle(self):
         if not self._battle_started:
             self._battle_started = True
-            self.context.dispatch_pipeline("on_battle_start", source=None, target=None, side=None)
+            self.context.dispatch_pipeline(timings.ON_BATTLE_START, source=None, target=None, side=None)
 
     def next_step(self):
         if self.pending_draw is not None and not self.is_over:
@@ -194,7 +195,7 @@ class Game:
             self.context.record("turn_opened", number=number)
             self.context.turn_entry_uses.clear()
             self.turn_history.clear()
-            self.context.dispatch_pipeline("on_turn_limits_reset", source=None, target=None, side=None)
+            self.context.dispatch_pipeline(timings.ON_TURN_LIMITS_RESET, source=None, target=None, side=None)
 
     def prepare_turn(self):
         self.open_turn()
@@ -205,7 +206,7 @@ class Game:
             player.turn_common_cost_bonus, player.next_turn_common_cost = player.next_turn_common_cost, 0
             for char in player.characters:
                 char.turn_duel_bonus, char.next_turn_duels = char.next_turn_duels, 0
-        self.context.dispatch_pipeline("on_turn_prepared", turn_number=self.turn_number)
+        self.context.dispatch_pipeline(timings.ON_TURN_PREPARED, turn_number=self.turn_number)
 
     def record_clash_result(self, character, result):
         self.turn_history.record_clash(self.duel_position(), character, result)
@@ -366,7 +367,7 @@ class Game:
         zones = player.cardspace
         old_zone = next((zone for zone in zones.piles() if content in zone.content), None)
         event = dict(side=side, source=owner, card=content, lane="rear" if rear else "front")
-        self.context.dispatch_pipeline("before_place", **event)
+        self.context.dispatch_pipeline(timings.BEFORE_PLACE, **event)
         if not owner.is_alive or content.state == CardState.NEGATED:
             return False
         if old_zone is not None and content not in old_zone.content:
@@ -389,8 +390,8 @@ class Game:
         if content not in target_list:
             return False
         event["duel"] = slot
-        self.context.dispatch_pipeline("on_place", **event)
-        self.context.dispatch_pipeline("after_place", **event)
+        self.context.dispatch_pipeline(timings.ON_PLACE, **event)
+        self.context.dispatch_pipeline(timings.AFTER_PLACE, **event)
         return True
 
     def reveal_cards(self):
@@ -414,12 +415,12 @@ class Game:
             for player in sorted(self.players, key=lambda p: p is not self.first_player):
                 for card in tuple(slot.get_content(player.side)):
                     if card.character.is_alive and not card.destroyed and card.state != CardState.NEGATED:
-                        self.context.dispatch_pipeline("on_card_reveal", source=card.character, side=player.side,
+                        self.context.dispatch_pipeline(timings.ON_CARD_REVEAL, source=card.character, side=player.side,
                                                        card=card, duel=slot, lane="front")
                 self.sync_rear_duels(slot, player.side)
                 for card in tuple(slot.get_rear_content(player.side)):
                     if card.character.is_alive and not card.destroyed and card.state != CardState.NEGATED:
-                        self.context.dispatch_pipeline("on_card_reveal", source=card.character, side=player.side,
+                        self.context.dispatch_pipeline(timings.ON_CARD_REVEAL, source=card.character, side=player.side,
                                                        card=card, duel=slot, lane="rear")
         for number, slot in enumerate(self.duelspace.space, 1):
             sides = tuple((p.name, tuple(card.name for card in slot.all_side_cards(p.side))) for p in self.players)

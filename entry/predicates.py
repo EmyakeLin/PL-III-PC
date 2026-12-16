@@ -15,10 +15,11 @@ class Reference:
     key: object = None
     default: object = None
     size: bool = False
+    shared_rule: bool = False
 
     def read(self, owner, event):
         root, *fields = self.path
-        value = read_path(owner if root == "self" else event, fields, missing=None)
+        value = read_path(owner if root == "self" else event, fields, missing=None, shared_rule=self.shared_rule)
         if self.key is not None:
             value = value.get(self.key, self.default) if isinstance(value, Mapping) else self.default
         if value is None:
@@ -110,27 +111,28 @@ class Comparison:
             return False
 
 
-def compile_value(value, operands=()):
+def compile_value(value, operands=(), *, shared_rule=False):
     options = value if isinstance(value, dict) else {}
     if "if" in options:
         if set(options) != {"if", "then", "else"}:
             raise ValueError("条件取值需要 if、then 和 else")
-        return Conditional(*(compile_value(options[key]) for key in ("if", "then", "else")))
+        return Conditional(*(compile_value(options[key], shared_rule=shared_rule) for key in ("if", "then", "else")))
     if "op" in options:
         if set(options) != {"op", "left", "right"} or options["op"] not in _VALUE_OPERATIONS:
             raise ValueError(f"无效的只读取值表达式 {options!r}")
-        return Calculation(_VALUE_OPERATIONS[options["op"]], compile_value(options["left"]), compile_value(options["right"]))
+        return Calculation(_VALUE_OPERATIONS[options["op"]], compile_value(options["left"], shared_rule=shared_rule),
+                           compile_value(options["right"], shared_rule=shared_rule))
     if "rank_of" in options:
         descending = options.get("descending", False)
-        fields = [compile_value(options[key]) for key in ("rank_of", "in", "by")]
+        fields = [compile_value(options[key], shared_rule=shared_rule) for key in ("rank_of", "in", "by")]
         if type(descending) is not bool or not all(isinstance(ref, Reference) for ref in fields):
             raise ValueError("排名需要对象、集合、排序字段和布尔方向")
-        return Rank(*fields, compile_when(options.get("where", []), None, None), descending)
+        return Rank(*fields, compile_when(options.get("where", []), None, None, shared_rule=shared_rule), descending)
     if "count_in" in options:
-        collection = compile_value(options["count_in"])
+        collection = compile_value(options["count_in"], shared_rule=shared_rule)
         if set(options) - {"count_in", "where"} or not isinstance(collection, Reference):
             raise ValueError("计数需要集合引用和可选的筛选条件")
-        return Count(collection, compile_when(options.get("where", []), None, None))
+        return Count(collection, compile_when(options.get("where", []), None, None, shared_rule=shared_rule))
     if "literal" in options:
         return options["literal"]
     field = options.get("field", value)
@@ -141,10 +143,10 @@ def compile_value(value, operands=()):
         return Operand(len(operands) - operands.index(parts[0]) - 1)
     if root not in ("self", "event") or any(not key.isidentifier() or key.startswith("_") for key in parts):
         raise ValueError(f"无效的条件字段 {field!r}")
-    return Reference((root, *parts), options.get("key"), options.get("default"), options.get("size", False))
+    return Reference((root, *parts), options.get("key"), options.get("default"), options.get("size", False), shared_rule)
 
 
-def compile_when(when, trigger, timing):
+def compile_when(when, trigger, timing, *, shared_rule=False):
     from models.opcodes import OPERANDS
 
     operands = OPERANDS.get(trigger, ()) if timing == "BEFORE" else ()
@@ -155,6 +157,6 @@ def compile_when(when, trigger, timing):
     for clause in when:
         if not isinstance(clause, dict) or set(clause) != {"left", "op", "right"} or clause["op"] not in COMPARISONS:
             raise ValueError(f"无效的词条条件 {clause!r}")
-        result.append(Comparison(compile_value(clause["left"], operands), clause["op"],
-                                 compile_value(clause["right"], operands)))
+        result.append(Comparison(compile_value(clause["left"], operands, shared_rule=shared_rule), clause["op"],
+                                 compile_value(clause["right"], operands, shared_rule=shared_rule)))
     return tuple(result)

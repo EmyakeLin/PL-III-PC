@@ -7,16 +7,18 @@ from entry.interfaces import Interface, Timing
 from entry.references import read_path
 from entry.scheduling import ScheduledProgram
 from entry.entry import character_of
+from models.observations import ContractError
 
 
-def run_program(ctx, entry, tokens, *, local_scope=None):
+def run_program(ctx, entry, tokens, *, local_scope=None, observation=None, delivery=False):
     from entry.effects import run_effect, select_entity
 
-    actor = character_of(entry.owner)
-    if actor is not None and not actor.is_alive:
+    actor = ctx.event["scheduled"].source if delivery else character_of(entry.owner)
+    if not delivery and actor is not None and not actor.is_alive:
         return
     player = getattr(actor, "player", None)
-    timing = Timing(player, ctx.event)
+    # The action issuer below may differ from the source of the observed event.
+    timing = observation if observation is not None else Timing(player, ctx.event)
     invocation = ctx.executions[-1] if ctx.executions else None
     variables = invocation.variables if invocation is not None and invocation.entry is entry else {}
 
@@ -41,11 +43,16 @@ def run_program(ctx, entry, tokens, *, local_scope=None):
             value = event
         else:
             raise ValueError(f"当前事件没有词条字段 ${root}")
-        return read_path(value, path)
+        return read_path(value, path, shared_rule=entry.shared_rule)
 
     def store_local(vm, scope):
         name = vm.pop()
         scope[name] = vm.pop()
+
+    def load_local(vm, scope, name):
+        if name not in scope:
+            raise ContractError(f"当前执行路径未赋值 {name}")
+        vm.push(scope[name])
 
     def bind(program, scope):
         block = []
@@ -58,15 +65,17 @@ def run_program(ctx, entry, tokens, *, local_scope=None):
                     vm.push([lambda current: execute_program_block(current, bind(body, {}))])
                 block.append(push_scheduled)
             elif isinstance(instruction, Flow):
-                block.append(lambda vm, op=instruction: op.start(vm, entry, scope))
+                block.append(lambda vm, op=instruction: op.start(vm, entry, scope, timing))
             elif isinstance(instruction, Interface):
                 block.append(lambda vm, op=instruction: op.execute(vm, scope, timing))
-            elif isinstance(instruction, (Access, Invocation)):
+            elif isinstance(instruction, Access):
+                block.append(lambda vm, op=instruction: op.execute(vm, shared_rule=entry.shared_rule))
+            elif isinstance(instruction, Invocation):
                 block.append(instruction.execute)
             elif isinstance(instruction, Field):
                 block.append(lambda vm, name=instruction.name: vm.push(read(name)))
             elif isinstance(instruction, Local):
-                block.append(lambda vm, name=instruction.name: vm.push(scope[name]))
+                block.append(lambda vm, name=instruction.name: load_local(vm, scope, name))
             elif isinstance(instruction, Effect):
                 block.append(lambda vm, op=instruction.operation: run_effect(vm, entry, op))
             elif isinstance(instruction, Word):
@@ -79,6 +88,9 @@ def run_program(ctx, entry, tokens, *, local_scope=None):
         return block
 
     program = tokens if isinstance(tokens, Program) else compile_program(tokens)
+    if delivery:
+        # Scheduled recipes use their captured operands in the delivery frame.
+        return execute_program_block(ctx, bind(program, variables))
     with ctx.binding(source=actor or ctx.event.get("source"), authority=entry.authority):
         return execute_program_block(ctx, bind(program, variables))
 

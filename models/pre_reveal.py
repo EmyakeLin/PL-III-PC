@@ -5,7 +5,8 @@ from typing import TYPE_CHECKING
 from entry.play_conditions import record_card_play
 from models.card import CardState, allows_interception
 from models.duel import DuelSlot, DuelSpace
-from models.observations import observable
+from models.observations import fact, observable
+from pipeline import timings
 
 if TYPE_CHECKING:
     from game import Game
@@ -51,7 +52,8 @@ class PreRevealDuel(DuelSlot):
         self.preserve_target = pre_reveal and attack_card.data.get("preserve_pre_reveal_target", False)
         self.ready = not self.interceptable or self.preserve_target and duel_index is not None
 
-    def play_mode(self, card):
+    @fact
+    def play_mode(self, card: "Card") -> str:
         if card is not None:
             if card is self.attack_card:
                 return "active"
@@ -130,14 +132,16 @@ class PreRevealPhase:
         self.phase = "attack"
         self._refresh()
 
-    def pending_for(self, player):
+    @fact
+    def pending_for(self, player: "Player") -> "list[int]":
         """Public, stable (one-based) numbers awaiting this player's answer."""
         if player not in self.game.players:
             return []
         return [number for number, slot in enumerate(self.space.space, 1)
                 if not slot.ready and slot.attacking_side != player.side]
 
-    def can_attack(self, player):
+    @fact
+    def can_attack(self, player: "Player") -> bool:
         return (player is not None and player is self.attacker and not self.game.is_over
                 and self.phase in ("attack", "intercept"))
 
@@ -171,7 +175,8 @@ class PreRevealPhase:
         return [card for card in self.playable_hand(player)
                 if any(not slot.preserve_target or slot.target_character is card.character for slot in slots)]
 
-    def eligible_players(self):
+    @fact
+    def eligible_players(self) -> "list[Player]":
         if self.game.is_over:
             return []
         return [p for p in self.game.players if self.can_attack(p) or self.pending_for(p)]
@@ -291,7 +296,7 @@ class PreRevealPhase:
         if not card.temporary:
             origin.remove_card(origin.content.index(card))
         self.game.context.dispatch_pipeline(
-            "on_pre_reveal_play", side=card.player.side, source=card.character, card=card,
+            timings.ON_PRE_REVEAL_PLAY, side=card.player.side, source=card.character, card=card,
             target=target, target_duel_index=slot.target_duel_index, duel=slot,
             play_mode=slot.play_mode(card))
 

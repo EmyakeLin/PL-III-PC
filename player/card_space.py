@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from models.card import Card
+from pipeline import timings
 
 from .player import Player
 
@@ -91,7 +92,7 @@ class Hand(CardList):
     def _on_size_changed(self, before, after):
         if before != after and self.player.game:
             self.player.game.context.dispatch_pipeline(
-                "on_hand_changed", player=self.player, side=self.player.side,
+                timings.ON_HAND_CHANGED, player=self.player, side=self.player.side,
                 source=None, target=None, card=None, die=None,
                 participants=tuple(c for c in self.player.characters if c.is_alive),
                 previous_count=before, hand_count=after)

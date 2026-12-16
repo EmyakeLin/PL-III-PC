@@ -845,7 +845,7 @@
                     "aoe": true
                   },
                   "operation": {
-                    "plscript": "Get @T-P Status.AliveCharacters | Operate FirstInOrder List, @T | Log List-Targets | Operate Damage 2, normal, blunt -> List-Targets.extract",
+                    "plscript": "Get @S-P Status.Opponent | Get Inst Status.AliveCharacters | Operate FirstInOrder List, @T | Log List-Targets | Operate Damage 2, normal, blunt -> List-Targets.extract",
                     "damage_part": true
                   },
                   "description": "【命中时】对全体存活敌方造成2点普通伤害。"
@@ -853,7 +853,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "operation": {
-                    "plscript": "Get @T-P Status.AliveCharacters | Operate FirstInOrder List, @T | Log List-Targets | Apply Effect.Breakdown +2 -> List-Targets.extract"
+                    "plscript": "Get @S-P Status.Opponent | Get Inst Status.AliveCharacters | Operate FirstInOrder List, @T | Log List-Targets | Apply Effect.Breakdown +2 -> List-Targets.extract"
                   },
                   "description": "【命中时】对全体存活敌方施加2层崩析。"
                 }
@@ -866,7 +866,7 @@
                 {
                   "trigger": "on_clash_win",
                   "operation": {
-                    "plscript": "Apply Effect.Breakdown +1 -> @T | Get @G Status.ActiveDuelspace | Operate SlotAtOffset 1 -> Inst | Log -> Inst-Next | Check Inst-Next != None | True: | Operate Opponent -> @S-P | Log Inst | Get Inst-Next Status.RemainingCards Inst | Loop [List] -> Inst-Card | Get Inst-Card Status.Character -> Inst-Owner | Get Inst-Owner Status.IsAlive -> Bool-Alive | Get Inst-Card Status.Destroyed -> Bool-Gone | Get Inst-Card Status.State | Operate Destroy -> Inst-Card If Bool-Alive && Bool-Gone == False && Inst != \"NEGATED\" | Loop-End | Check-End"
+                    "plscript": "Apply Effect.Breakdown +1 -> @T | Get @G Status.ActiveDuelspace | Operate SlotAtOffset 1 -> Inst | Log -> Inst-Next | Check Inst-Next != None | True: | Get @S-P Status.Opponent | Get Inst-Next Status.RemainingCards Inst -> List-Cards | Operate Destroy -> List-Cards.extract | Check-End"
                   },
                   "description": "【拼点胜利】施加1层崩析，摧毁敌方下一交锋内的技能。"
                 },

@@ -2,9 +2,13 @@
 import json
 from contextlib import ExitStack
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from entry.pls.native import Native
+from entry.references import read_path
+from models.card import Card
+from models.observations import View
 from models.opcode import OpCode
 from tests import test_cang_feng as original
 from tests.test_pls_interfaces import actor, game
@@ -98,6 +102,81 @@ class CangFengScriptTests(original.CangFengTests):
             ctx.dispatch_pipeline("on_turn_start", side=1)
             self.assertEqual(p.turn_cost_adjustment, 2)
             self.assertEqual([c.shield for c in p.characters], [5, 4, 4])
+
+    def test_furnace_discount_only_consumed_on_success_including_zero_price(self):
+        for roster in (self.originals, self.printings):
+            for discount in (0, 3):
+                with self.subTest(printing=roster[1]["id"], discount=discount):
+                    ctx, p, enemy = self.deploy([roster[1]])
+                    hero = p.characters[0]
+                    hero.shield = 10
+                    with ctx.binding(source=enemy, side=2):
+                        for _ in range(3):
+                            ctx.eval_block([hero, 1, "normal", "slash", OpCode.DAMAGE])
+                    card, = p.cardspace.hand.content
+                    observed = []
+                    def receive(vm):
+                        observed.append((vm.event["paid"], vm.event["result"]))
+                    ctx.register_entries(None, [dict(trigger="AFTER PAY_COST", operation=receive)])
+                    with ctx.binding(source=hero, card=card, side=1, paid=True):
+                        p.max_cost = 1
+                        failed = ctx.pay_skill_cost(card)
+                        self.assertFalse(failed["paid"])
+                        p.max_cost = 15
+                        first = ctx.pay_skill_cost(card, discount=discount)
+                        self.assertEqual((first["paid"], first["cost"]), (True, 3-discount))
+                        self.assertEqual(ctx.pay_skill_cost(card)["cost"], 4)
+                    self.assertEqual(observed, [(False, False), (True, True), (True, True)])
+
+    def test_printing_id_is_distinct_from_the_shared_native_character_identity(self):
+        ctx, p, enemy = self.deploy([self.printings[0]])
+        member = p.characters[0]
+        view = View(p)
+        self.assertNotEqual(member.id, member.rules_id)
+        self.assertEqual(read_path(member, ["id"]), view.read(member, "ID"))
+        self.assertEqual(read_path(member, ["rules_id"]), view.read(member, "RulesID"))
+        other = SimpleNamespace(id="instance", rules_id="generic")
+        self.assertEqual(read_path(other, ["id"], shared_rule=True), "instance")
+        # An authored flag, origin or event field cannot impersonate a native
+        # shared rule, even when the real shared effect runs in the same match.
+        ctx.register_entries(member, [dict(
+            trigger="on_identity", origin="status", shared_rule=True,
+            when=[dict(left="$self.id", op="eq", right=member.id)],
+            operation=dict(op="program", code=[
+                "$self", "registration", "$self.id", "SET_CHARACTER_STATE",
+                "$self", "indirect", "$event.source", {"field": "id"}, "SET_CHARACTER_STATE",
+                "$self", "rules", "$self.rules_id", "SET_CHARACTER_STATE",
+            ]))])
+        ctx.dispatch_pipeline("on_identity", source=member, shared_rule=True)
+        self.assertEqual([member.rule_state[k] for k in ("registration", "indirect", "rules")],
+                         [member.id, member.id, member.rules_id])
+        with ctx.binding(source=member, side=1):
+            ctx.eval_block([enemy, "ScabbardSuppression", 1, OpCode.STATUS])
+        self.assertEqual(member.statuses.get("ExternalScabbard"), 1)
+
+    def test_mixed_native_counter_options_and_replacement_after_representative_death(self):
+        for first, rest in ((self.originals, self.printings), (self.printings, self.originals)):
+            with self.subTest(first=first[0]["id"]):
+                ctx, p, enemy = self.deploy([first[0], *rest[1:]])
+                leader, second, third = p.characters
+                self.assertIs(p.faction_representatives[leader.faction], leader)
+                leader.statuses["DeflectionField"] = 1
+                second.shield = 2
+                attack = Card(enemy.player, dict(id="attack", name="attack", cost=1,
+                              dice=[dict(type="slash", level=1)]), enemy)
+                die = attack.get_current_die(ctx.game)
+                die.landed_hits = 1
+                ctx.dispatch_pipeline("after_dice_use", source=enemy, side=2, target=leader, card=attack, die=die)
+                choice = ctx.game.special.option_decision
+                self.assertEqual([o.id for o in choice.options],
+                                 ["he_lian_counter", "ji_lan_counter", "ji_xia_counter"])
+                self.assertTrue(ctx.game.special.apply(p, original.SpecialAction("decline_option")))
+                ctx.eval_block([leader, OpCode.INSTANT_DEATH])
+                self.assertIs(p.faction_representatives[leader.faction], second)
+                second.statuses["DeflectionField"] = third.statuses["DeflectionField"] = 1
+                ctx.dispatch_pipeline("on_turn_start", side=1)
+                self.assertEqual(p.turn_cost_adjustment, 2)
+                self.assertEqual([second.shield, third.shield], [6, 4])
 
     def test_shift_barrier_weakness_survives_source_death_once(self):
         for roster in (self.originals, self.printings):

@@ -7,9 +7,10 @@ from types import MappingProxyType
 
 from models.observations import (
     ContractError,
-    TurnMemory,
+    activation_keywords,
     checked,
     compatible,
+    item_type,
     memory_key,
     slot,
     spelling,
@@ -20,6 +21,10 @@ from models.observations import (
 from models.opcode import OpCode
 
 MISSING = object()
+
+
+class Roster(tuple):
+    """Live roster at selection time. Its members are recipients, not attack targets."""
 
 
 @dataclass(frozen=True)
@@ -89,21 +94,32 @@ def parameter(declaration):
 class Internal(tuple):
     """Native stack signature whose operands require an engine-owned frame."""
 
-    def __new__(cls, reason, *names, adjustment=None):
+    def __new__(cls, reason, *names, adjustment=None, listeners=()):
         obj = super().__new__(cls, names)
         obj.reason = reason
         obj.adjustment = adjustment
+        obj.listeners = listeners
         return obj
 
 
 class Signature(tuple):
     """Tuple of native operand names with their declarations in exactly VM stack order."""
 
-    def __new__(cls, *, out=None, receipt="result", pushed=0, validate=None, memory=None, adjustment=None, **fields):
+    def __new__(cls, *, out=None, receipt="result", pushed=0, validate=None,
+                memory=None, memory_state=None, adjustment=None, listeners=(),
+                percentage=None, credit=False, activation=False, full=False, **fields):
         obj = super().__new__(cls, fields)
         obj.params = tuple(parameter(t) for t in fields.values())
+        # The VM binds this operand to event.target. Other receivers (e.g.
+        # player, slot, pool) are collections to map, never combat targets.
+        obj.target_receiver = "target" in fields and obj.params[obj.index("target")].receiver
         obj.memory = memory
+        obj.memory_state = memory_state
+        if bool(memory) != bool(memory_state):
+            raise ContractError("记录签名须同时声明所属类型和读取位置")
         obj.adjustment = adjustment
+        obj.listeners = listeners
+        obj.percentage, obj.credit, obj.activation, obj.full = percentage, credit, activation, full
         obj.result, obj.receipt, obj.pushed, obj.validate = out, receipt, pushed, validate
         if sum(p.receiver for p in obj.params) > 1:
             raise ContractError("一个操作只能指定一个接收对象")
@@ -173,11 +189,28 @@ class Action:
     def result(self):
         return self.signature.result
 
+    def percentage_index(self):
+        for i, (field, param) in enumerate(self.inputs):
+            if field == self.signature.percentage and param.kind == "number":
+                return i
+        raise ContractError("此操作不接受生命百分比")
+
+    def check_modifiers(self, *, full=False, credit="", keyword="", percent=False):
+        if full and not self.signature.full:
+            raise ContractError("当前操作不支持足额支付")
+        if percent:
+            self.percentage_index()
+        if keyword and not self.signature.activation:
+            raise ContractError("需要激活操作")
+        if credit and not self.signature.credit and not (keyword and credit == "@D"):
+            raise ContractError("该操作不支持此归属")
+
     def check(self, receiver, arguments, literals=(), *, source=False):
-        if self.owner is None:
+        recipient = next((p for p in self.signature.params if p.receiver), None)
+        if recipient is None:
             if receiver is not None:
                 raise ContractError("此操作没有接收对象")
-        elif receiver is None or not on(self.owner).accepts(receiver):
+        elif receiver is None or not recipient.accepts(receiver):
             raise ContractError(f"操作需要 {self.owner}，收到 {receiver}")
         fields = self.inputs
         required = sum(p.default is MISSING for _, p in fields)
@@ -189,11 +222,11 @@ class Action:
                 raise ContractError(f"{key} 的类别与原生效果参数不匹配")
             p.validate(key, "str" if actual == "Effect" else actual, literal)
             if p.domain == "memory" and literal is not MISSING:
-                require_slot(literal, arguments[-1])
+                require_record(literal, arguments[-1])
 
     def bind(self, vm, view, receiver, values):
         self.check(
-            value_type(receiver) if receiver is not None else None, tuple(map(value_type, values)), values
+            value_type(receiver) if receiver is not None or self.owner else None, tuple(map(value_type, values)), values
         )
         for v in (receiver, *values):
             check_entity(vm, view, v)
@@ -248,13 +281,14 @@ class Action:
         return tuple(bound.values())
 
     def execute(self, vm, view, receiver, values, *, full=False, many=False,
-                credit="", percent=False, keyword=""):
-        if full and self.opcode is not OpCode.SPEND_STATUS:
-            raise ContractError("当前操作不支持足额支付")
+                credit="", percent=False, keyword="", recipe_entry=None):
+        self.check_modifiers(full=full, credit=credit, percent=percent, keyword=keyword)
         if many:
             if not self.owner or not isinstance(receiver, (list, tuple)):
                 raise ContractError("群体操作需要对象列表")
             targets = tuple(receiver)
+            if any(target is None for target in targets):
+                raise ContractError("群体操作需要具体对象")
         else:
             targets = (receiver,)
         # Validate the entire group before the first write. A later member can
@@ -262,10 +296,11 @@ class Action:
         def prepare(target):
             args = values
             if percent:
-                if self.opcode not in (OpCode.HEAL, OpCode.DAMAGE):
-                    raise ContractError("此操作不接受生命百分比")
-                amount = checked(values[0], "number") * view.read(target, "MaxHP") / 100
-                args = (amount, *values[1:])
+                index = self.percentage_index()
+                if index >= len(values) or values[index] is None:
+                    raise ContractError("生命百分比需要数值")
+                amount = checked(values[index], "number") * view.read(target, "MaxHP") / 100
+                args = (*values[:index], amount, *values[index + 1:])
                 if self.opcode == OpCode.DAMAGE and len(args) < 3:
                     args = (*args, "none")
             operands = self.bind(vm, view, target, args)
@@ -275,6 +310,8 @@ class Action:
 
         batches = [prepare(target) for target in targets]
         options = {}
+        if self.recipe:
+            options["recipe_entry"] = recipe_entry
         if percent and self.opcode == OpCode.DAMAGE:
             options.update(percentage_damage=True, keep_fraction=True)
         if keyword or credit:
@@ -286,17 +323,26 @@ class Action:
                     raise ContractError("只能归属给本次己方来源骰")
                 owner = die
             if keyword:
-                if self.opcode != OpCode.ACTIVATE_STATUS:
-                    raise ContractError("需要激活操作")
                 for target in targets:
-                    words = target.status_rules[values[0]].get("activation", {}).get("keywords", ())
-                    if not any(w[:1].upper() + w[1:] == keyword for w in words):
+                    words = activation_keywords(target.status_rules[values[0]])
+                    word = next((word for name, word in words if name == keyword), None)
+                    if not word:
                         raise ContractError("状态没有登记此关键词")
-                    options.update(activation_owner=owner, activation_kind=words[0])
-            elif self.opcode == OpCode.DAMAGE:
+                    options.update(activation_owner=owner, activation_kind=word)
+            elif self.signature.credit:
                 options.update({"damage_die": owner} if credit == "@D" else {"damage_cause": credit})
-            else:
-                raise ContractError("该操作不支持归属")
+        if many and self.opcode and self.signature.target_receiver and not isinstance(receiver, Roster):
+            # Enter the native target frame once for the entire ordered list.
+            # BEFORE hooks may alter even the first recipient after preflight.
+            def visit(ctx):
+                target = ctx.event["target"]
+                operands = prepare(target)
+                if not (keyword and credit and ctx.range_blocks_target(target, die=owner)):
+                    self.invoke(ctx, operands, full, **options)
+
+            if targets:
+                vm.eval_block([targets, [visit], OpCode.FOR_EACH_TARGET])
+            return None
         result = None
         for i, operands in enumerate(batches):
             if vm.executions and vm.executions[-1].cancelled:
@@ -308,9 +354,9 @@ class Action:
             result = self.invoke(vm, operands, full, **options)
         return None if many else result
 
-    def invoke(self, vm, operands, full, **options):
+    def invoke(self, vm, operands, full, *, recipe_entry=None, **options):
         if self.recipe:
-            result = self.run_recipe(vm, operands)
+            result = self.run_recipe(vm, operands, recipe_entry)
         else:
             # The VM owns target protection, action authority, range checks,
             # cancellation, replacements and the receipt after AFTER listeners.
@@ -338,14 +384,15 @@ class Action:
                 del vm.stack[mark:]
         return checked(result, self.result, self.native_name) if self.result else None
 
-    def run_recipe(self, vm, operands):
+    def run_recipe(self, vm, operands, recipe_entry=None):
         from entry.program import run_program
 
-        if not vm.executions:
+        if recipe_entry is None and not vm.executions:
             raise ContractError("内建命令需要有效的词条调用")
         scope = dict(zip(self.signature, operands))
         code = _recipe_program(self.recipe, tuple(self.signature), self.signature.pushed)
-        run_program(vm, vm.executions[-1].entry, code, local_scope=scope)
+        entry = recipe_entry if recipe_entry is not None else vm.executions[-1].entry
+        run_program(vm, entry, code, local_scope=scope, delivery=recipe_entry is not None)
         outputs = tuple(scope.get(f"_return{i}") for i in range(self.signature.pushed))
         return outputs[0] if len(outputs) == 1 else outputs
 
@@ -412,10 +459,25 @@ def actions():
     return MappingProxyType(result)
 
 
+def activation_action():
+    candidates = [name for name, op in actions().items() if op.signature.activation]
+    if len(candidates) != 1:
+        raise ContractError("激活操作未声明或冲突")
+    return candidates[0]
+
+
 def require_slot(name, actual):
     expected = name.split("-")[0].rstrip("0123456789")
     if slot(actual) and actual != "None" and expected != slot(actual):
         raise ContractError(f"{name} 无法接收 {actual}")
+
+
+def require_record(name, actual):
+    require_slot(name, actual)
+    while item_type(actual):
+        actual = item_type(actual)
+    if actual in ("Event", "TurnMemory", "ValueBounds"):
+        raise ContractError("临时读取上下文不能跨词条保存")
 
 
 def transient(value):
@@ -433,9 +495,4 @@ def validate_memory(key, value):
 
 
 def store_memory(vm, view, receiver, key, value):
-    for spec in actions().values():
-        model = spec.signature.memory
-        if model is not None and compatible(model, value_type(receiver)) and receiver is not None:
-            actor = receiver._holder if isinstance(receiver, TurnMemory) else receiver
-            return spec.execute(vm, view, actor, (key, value))
-    raise ContractError("此对象不能保存记录")
+    return view.write(vm, receiver, key, value)

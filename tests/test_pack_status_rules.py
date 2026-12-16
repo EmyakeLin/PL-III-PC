@@ -4,26 +4,31 @@ from contextlib import redirect_stdout
 
 from displayer import Displayer
 from game import Game
+from loader import load_characters_from_packs
 from models.character import Character
 from models.opcode import OpCode
 from player.player import Player
 
 
 class PackStatusRules(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        carrier = next(c for c in load_characters_from_packs() if c["id"] == "nova_lin_qiu")
+        cls.star_knot = carrier["status_rules"]["StarKnot"]
+
     def setUp(self):
         self.enterContext(redirect_stdout(io.StringIO()))
         left, right = Player(1, "甲方"), Player(2, "乙方")
         self.game = Game([left, right])
         self.rules = {
             "Resource": {},
-            "TestMark": {"display_name": "刻印", "cap": 12, "overflow_batch": {"threshold": 6, "event": "on_mark_lock", "reduce_to": 6}},
+            "StarKnot": self.star_knot,
             "BonusSource": {"requires_status": "Resource", "sustain": {"Strength": 2}},
-            "Limited": {"restrict_highest_hand_cost": True},
         }
         skills = [dict(id=name, name=name, cost=price, dice=[])
                   for name, price in (("甲", 4), ("乙", 4), ("丙", 3))]
         self.owner = Character(dict(id="a", name="甲", rank="NORMAL", max_hp=6, skills=skills,
-                                    status_rules=self.rules, turn_end_statuses=["Limited"]), left)
+                                    status_rules=self.rules), left)
         self.other = Character(dict(id="b", name="乙", rank="NORMAL", max_hp=6, skills=skills), right)
         left.characters.append(self.owner)
         right.characters.append(self.other)
@@ -34,38 +39,42 @@ class PackStatusRules(unittest.TestCase):
     def test_batch_freezes_targets_before_dispatch_and_reduces_after_all_passives(self):
         observed = []
         def listen(ctx):
-            observed.append(tuple((c, c.statuses["TestMark"]) for c in ctx.event["targets"]))
+            observed.append(tuple((c, c.statuses["StarKnot"]) for c in ctx.event["targets"]))
             for c in ctx.event["targets"]:
-                c.add_status("TestMark", 2)
+                c.add_status("StarKnot", 2)
         for actor in (self.owner, self.other):
-            self.game.context.register_entries(actor, [{"trigger": "on_mark_lock", "operation": listen}])
-        self.other.add_status("TestMark", 11)
-        self.other.add_status("TestMark", 4)
-        self.assertEqual(self.other.status_overflow, {"TestMark": 3})
+            self.game.context.register_entries(actor, [{"trigger_type": "event", "trigger": "on_star_lock",
+                                                      "subject": "any", "operation": listen}])
+        self.game.start_turn()
+        self.other.add_status("StarKnot", 11)
+        self.other.add_status("StarKnot", 4)
+        self.assertEqual(self.other.status_overflow, {"StarKnot": 3})
         self.game.finish_turn()
         self.assertEqual(observed, [])
-        self.other.add_status("TestMark", 3)
-        self.owner.add_status("TestMark", 30)
+        self.game.start_turn()  # The global entry may publish only once in a turn.
+        self.other.add_status("StarKnot", 3)
+        self.owner.add_status("StarKnot", 30)
         self.game.context.dispatch_pipeline("before_turn_end")
         self.game.finish_turn()
         self.assertEqual(observed, [((self.owner, 12), (self.other, 12))] * 2)
         for actor in (self.owner, self.other):
-            self.assertEqual((actor.statuses["TestMark"], actor.status_overflow), (6, {}))
+            self.assertEqual((actor.statuses["StarKnot"], actor.status_overflow), (6, {}))
 
     def test_no_overflow_until_effective_delta_passes_cap(self):
         receipts = []
         ctx = self.game.context
+        mark = {"left": "$event.status", "op": "eq", "right": "StarKnot"}
         ctx.register_entries(self.other, [
-            {"trigger": "BEFORE STATUS", "when": {"status": "TestMark", "amount_at_least": 1},
+            {"trigger": "BEFORE STATUS", "when": [mark, {"left": "$event.amount", "op": "ge", "right": 1}],
              "operation": {"op": "program", "code": [1, "SUB"]}},
-            {"trigger": "AFTER STATUS", "when": {"status": "TestMark"},
+            {"trigger": "AFTER STATUS", "when": [mark],
              "operation": lambda vm: receipts.append((vm.event["previous_stacks"], vm.event["actual_delta"],
                                                       vm.event["status_overflow"]))},
         ])
-        self.other.add_status("TestMark", 12)
-        self.other.add_status("TestMark", 4)
+        self.other.add_status("StarKnot", 12)
+        self.other.add_status("StarKnot", 4)
         self.assertEqual(receipts, [(0, 11, 0), (11, 1, 2)])
-        self.assertEqual(self.other.status_overflow, {"TestMark": 2})
+        self.assertEqual(self.other.status_overflow, {"StarKnot": 2})
 
     def test_sustained_and_ordinary_stacks_have_independent_lifetimes(self):
         self.owner.add_status("BonusSource", 1)
@@ -90,7 +99,7 @@ class PackStatusRules(unittest.TestCase):
         for card in (second, first, cheap):
             hand.add_card(card)
         self.game.start_turn()
-        self.owner.add_status("Limited", 1)
+        self.owner.add_status("Restriction", 1)
         self.assertTrue(self.owner.skill_restricted(second))
         self.assertFalse(self.owner.skill_restricted(first))
         self.assertTrue(self.game.place_in_duel(self.owner.player.side, second, 0))
@@ -98,7 +107,7 @@ class PackStatusRules(unittest.TestCase):
         self.assertFalse(self.owner.player.pay_skill_cost(second))
         self.assertEqual((self.owner.used_independent_cost, self.owner.player.used_cost), (0, 0))
         self.assertTrue(self.owner.skill_restricted(first))
-        self.owner.clear_status("Limited")
+        self.owner.clear_status("Restriction")
         self.assertTrue(self.owner.player.pay_skill_cost(second))
 
     def test_next_turn_cost_reductions_floor_replenishment_at_zero(self):
@@ -110,12 +119,12 @@ class PackStatusRules(unittest.TestCase):
     def test_public_overflow_and_private_hand_restrictions(self):
         for card in self.owner.skills:
             self.owner.player.cardspace.hand.add_card(card)
-        self.owner.add_status("Limited", 1)
-        self.owner.add_status("TestMark", 17)
-        self.assertIn("刻印溢出 5/6", self.owner.combat_summary())
+        self.owner.add_status("Restriction", 1)
+        self.owner.add_status("StarKnot", 17)
+        self.assertIn("星结溢出 5/6", self.owner.combat_summary())
         for viewer in (None, 1, 2):
             frame = Displayer(self.game, viewer_side=viewer).snapshot()["players"][0]
-            self.assertEqual(frame["characters"][0]["status_overflow"], {"TestMark": {"amount": 5, "threshold": 6}})
+            self.assertEqual(frame["characters"][0]["status_overflow"], {"StarKnot": {"amount": 5, "threshold": 6}})
             if viewer == 1:
                 self.assertEqual([card["use_restricted"] for card in frame["hand"]], [True, False, False])
             else:

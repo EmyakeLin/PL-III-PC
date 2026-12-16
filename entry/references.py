@@ -6,17 +6,22 @@ from collections.abc import Mapping
 _STRICT = object()
 
 
-def read_path(value, fields, *, missing=_STRICT):
+def read_path(value, fields, *, missing=_STRICT, shared_rule=False):
+    """Ordinary id reads identify the registered printing, including in scripts.
+
+    Shared native effects identify the character across printings. Only their
+    registration path sets this flag, never an entry field or event payload.
+    """
     for field in fields:
         if not field.isidentifier() or field.startswith("_"):
             raise ValueError(f"无效的词条字段 {field!r}")
         if value is None:
             return None
-        # A second printing has its own roster ID. Original authored rules
-        # still identify the character, even when both printings share a team.
-        if field == "id" and hasattr(value, "rules_id"):
-            value = value.rules_id
-        elif isinstance(value, Mapping):
+        if shared_rule and field == "id":
+            from models.character import Character
+            if isinstance(value, Character):
+                field = "rules_id"
+        if isinstance(value, Mapping):
             value = value.get(field)
         else:
             try:

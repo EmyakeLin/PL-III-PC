@@ -13,6 +13,7 @@ from models.costs import placement_authorized
 from models.observations import fact, observable
 from models.opcode import OpCode
 from models.pre_reveal import PreRevealDuel
+from pipeline import timings
 
 if TYPE_CHECKING:
     from game import Game
@@ -210,7 +211,7 @@ class SpecialActions:
                 continue
             when_specs = raw.get("when", ())
             if when_specs:
-                tests = compile_when(when_specs, None, None)
+                tests = compile_when(when_specs, None, None, shared_rule=invocation.entry.shared_rule)
                 if not all(test.evaluate(actor, event) for test in tests):
                     continue
             options.append(PromptOption(
@@ -459,10 +460,12 @@ class SpecialActions:
             self._commit_pending_ability(choice.invocation)
         return succeeded
 
-    def is_locked(self, card):
+    @fact
+    def is_locked(self, card: "Card") -> bool:
         return self.window_open("placement") and card in self.locked_cards
 
-    def window_open(self, window):
+    @fact
+    def window_open(self, window: str) -> bool:
         game = self.game
         if game.is_over or game.turn_number <= game.turn_count:
             return False
@@ -551,7 +554,8 @@ class SpecialActions:
         self._character_choices.clear()
         self._pending_ability_commits.clear()
 
-    def first_open_slot(self, side):
+    @fact
+    def first_open_slot(self, side: int) -> int:
         space = self.game.duelspace
         for index in range(space.current_duel_index, len(space.space)):
             slot = space.space[index]
@@ -559,11 +563,13 @@ class SpecialActions:
                 return index
         return len(space.space)
 
-    def may_place(self, card):
+    @fact
+    def may_place(self, card: "Card") -> bool:
         owner = card.character
         return owner.used_duels < owner.max_duels and placement_authorized(card, special=True, rear=False)
 
-    def may_place_rear(self, card, duel_index):
+    @fact
+    def may_place_rear(self, card: "Card", duel_index: int) -> bool:
         owner = card.character
         space = self.game.duelspace
         if not (space.current_duel_index <= duel_index < len(space.space)):
@@ -583,7 +589,8 @@ class SpecialActions:
             return card.player is target.player and (targets == "ally" or target.id in targets)
         return card.data.get("anytime_replace", False) and card.character is target.character
 
-    def may_replace(self, card, slot, target):
+    @fact
+    def may_replace(self, card: "Card", slot: "DuelSlot", target: "Card") -> bool:
         if (not card.meets_use_requirements() or self.is_locked(target) or target.destroyed or not target.character.is_alive
                 or not self.game.pipeline.can_replace(slot, target)):
             return False
@@ -740,7 +747,7 @@ class SpecialActions:
                 return False
             game.context.record("card_played", player=player.name, card=card.name)
             if card.character.is_alive and not game.is_over:
-                game.context.dispatch_pipeline("on_anytime_play", side=player.side, source=card.character,
+                game.context.dispatch_pipeline(timings.ON_ANYTIME_PLAY, side=player.side, source=card.character,
                                                card=card, die=None, play_mode="custom")
         return True
 
@@ -838,6 +845,6 @@ class SpecialActions:
         else:
             self.game.context.record("card_replaced", actor=card.character.name, card=card.name,
                                      replaced=old.name, dissolved=old.temporary)
-        self.game.context.dispatch_pipeline("on_skill_replaced", source=card.character, side=player.side,
+        self.game.context.dispatch_pipeline(timings.ON_SKILL_REPLACED, source=card.character, side=player.side,
                                             card=card, replaced_card=old, duel=slot)
         return True

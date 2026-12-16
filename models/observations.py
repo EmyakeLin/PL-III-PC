@@ -11,6 +11,8 @@ from inspect import signature
 from types import MappingProxyType, UnionType
 from typing import get_args
 
+from loader import is_effect_id
+
 
 class ContractError(ValueError):
     pass
@@ -120,6 +122,7 @@ class Member:
     getter: object = None
     count: bool = False
     private: bool = False
+    writer: object = None
 
     def check(self, inputs):
         if len(inputs) != len(self.args) or not all(
@@ -217,10 +220,15 @@ _MEMORY = re.compile(r"(Val|Bool|Inst|List)(?:\d+|-[a-zA-Z][a-zA-Z0-9_]*)\Z")
 
 
 def variable_type(key):
-    m = _MEMORY.fullmatch(key)
+    m = _MEMORY.fullmatch(key) if isinstance(key, str) else None
     if not m:
         raise ContractError(f"记录名 {key!r} 需要类型与名称")
-    return {"Val": "number", "Bool": "bool", "Inst": "object", "List": "list[dynamic]"}[m[1]]
+    return slot_type(m[1])
+
+
+def slot_type(name):
+    kind = name.partition("-")[0].rstrip("0123456789")
+    return {"Val": "number", "Bool": "bool", "Inst": "object", "List": "list[dynamic]"}[kind]
 
 
 def memory_key(key, pack):
@@ -248,6 +256,7 @@ class Event:
                 or not name.isascii()
                 or not name.isidentifier()
                 or name.startswith("_")
+                or name == "opcode_frame"
             ):
                 continue
             try:
@@ -272,13 +281,58 @@ def balances(mapping):
     return tuple(Balance(k, v) for k, v in mapping.items() if isinstance(k, str))
 
 
+def effect_rule(rules, key, pack):
+    """Apply the same native ID and pack policy to discovery, binding and live reads."""
+    rule = rules.get(key) if is_effect_id(key) else None
+    if rule is not None and rule.get("studio_pack") in (None, pack):
+        return rule
+    return None
+
+
+def activation_keywords(rule):
+    for word in rule.get("activation", {}).get("keywords", ()):
+        if is_effect_id(word):
+            yield word[:1].upper() + word[1:], word
+
+
+def effect_type(model):
+    if not compatible("Character", model):
+        raise ContractError("Effect 需要角色")
+    return "int"
+
+
+def memory_action(model):
+    """Only models with an explicit native record signature have script storage."""
+    from models.actions import actions
+
+    candidates = [op for op in actions().values()
+                  if op.signature.memory and compatible(op.signature.memory, model)]
+    if len(candidates) > 1:
+        raise ContractError(f"{model} 有冲突的原生记录签名")
+    return next(iter(candidates), None)
+
+
+def check_write(model, key, actual):
+    """No field assignment by reflection. Dynamic receivers are checked again on use."""
+    from models.actions import require_record
+
+    variable_type(key)
+    require_record(key, actual)
+    if model in ("object", "dynamic") or " | " in model:
+        return None
+    member = describe(model, key)
+    if member is None or not member.writer:
+        raise ContractError(f"{model} 不能写入 Status.{key}")
+    return member.writer
+
+
 def describe(model, key):
     if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", key):
         raise ContractError(f"非法成员 {key!r}")
     if model in ("Event", "dynamic", "object") or " | " in model:
         return None
-    if model in ("Character", "Card", "Dice", "SpeedDie", "TurnMemory") and _MEMORY.fullmatch(key):
-        return Member(key, variable_type(key))
+    if _MEMORY.fullmatch(key) and (writer := memory_action(model)):
+        return Member(key, variable_type(key), writer=writer)
     found = members(model).get(key)
     if found is None:
         raise ContractError(f"{model} 没有 Status.{key}")
@@ -312,8 +366,28 @@ class View:
             return MappingProxyType({k: Member(k, value_type(v)) for k, v in entity._fields.items()})
         if not self.visible(entity):
             return MappingProxyType({})
-        fields = members(value_type(entity))
-        return MappingProxyType({k: m for k, m in fields.items() if not m.private or self.owns(entity)})
+        model = value_type(entity)
+        fields = {k: m for k, m in members(model).items() if not m.private or self.owns(entity)}
+        if writer := memory_action(model):
+            prefix = f"plscript/{self.pack or ''}/"
+            for stored in self._records(entity, writer):
+                if isinstance(stored, str) and stored.startswith(prefix):
+                    key = stored[len(prefix):]
+                    if _MEMORY.fullmatch(key):
+                        fields[key] = describe(model, key)
+        return MappingProxyType(fields)
+
+    @staticmethod
+    def _records(entity, writer):
+        holder = entity._holder if isinstance(entity, TurnMemory) else entity
+        return vars(holder)[writer.signature.memory_state]
+
+    def write(self, vm, entity, key, value):
+        if not self.visible(entity):
+            raise ContractError("不能写入隐藏对象或空对象")
+        writer = check_write(value_type(entity), key, value_type(value))
+        holder = entity._holder if isinstance(entity, TurnMemory) else entity
+        return writer.execute(vm, self, holder, (key, value))
 
     def read(self, entity, key, *inputs):
         if entity is None:
@@ -326,15 +400,10 @@ class View:
                 raise ContractError(f"当前事件未提供 Status.{key}")
             return entity._fields[key]
         member = describe(model, key)
-        if _MEMORY.fullmatch(key):
+        if member.writer:
             if inputs:
                 raise ContractError("读取记录不接收额外输入")
-            if isinstance(entity, TurnMemory):
-                state = entity._holder.turn_state
-            elif model == "Character":
-                state = entity.rule_state
-            else:
-                state = entity.use_state
+            state = self._records(entity, member.writer)
             value = state.get(memory_key(key, self.pack))
             if member.result == "object" and value is not None and slot(value_type(value)) != "Inst":
                 raise ContractError(f"Status.{key} 中的值不符合声明类型")
@@ -350,8 +419,7 @@ class View:
     def effect(self, actor, key):
         if actor is None:
             return None
-        checked(actor, "Character", "Effect")
-        rule = actor.status_rules.get(key)
-        if rule is None or rule.get("studio_pack") not in (None, self.pack):
+        effect_type(value_type(actor))
+        if effect_rule(actor.status_rules, key, self.pack) is None:
             raise ContractError(f"无法访问 Effect.{key}")
         return checked(actor.statuses.get(key, 0), "number", "Effect." + key)

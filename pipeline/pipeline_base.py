@@ -33,8 +33,10 @@ class PipelineNode:
 
 
 class PipelineTriggerNode(PipelineNode):
-    def __init__(self, trigger_id, *, ready=None):
+    def __init__(self, trigger_id, *, ready=None, community=False, continuation=False):
         super().__init__(trigger_id, self.broadcast, ready=ready)
+        self.community = community
+        self.continuation = community or continuation
 
     @staticmethod
     def broadcast(node):

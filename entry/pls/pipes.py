@@ -2,12 +2,13 @@
 
 import json
 import re
+from dataclasses import dataclass
 
 from entry.interfaces import calculation
-from entry.pls.binding import ROOTS, BindError, default_receiver, separate
+from entry.pls.binding import GROUP_ROOTS, ROOTS, BindError, default_receiver, separate, separators
 from entry.pls.native import literal, local
-from models.actions import MISSING, actions, require_slot
-from models.observations import compatible, describe, item_type, slot, variable_type
+from models.actions import MISSING, actions, activation_action, require_slot
+from models.observations import check_write, compatible, effect_type, item_type, slot, slot_type
 
 VAR = r"(?:Val|Bool|Inst|List)(?:\d+|-[a-zA-Z][a-zA-Z0-9_]*)?"
 OPS = [
@@ -33,7 +34,7 @@ def constant(code):
 def split_items(t):
     text = t.strip()
     if text.startswith("[") and text.endswith("]"):
-        return [x.strip() for x in text[1:-1].split(",")]
+        return [x.strip() for x in separate(text[1:-1], ",")]
     return [text]
 
 
@@ -46,6 +47,16 @@ def math(op, *operands):
     return [token for tokens, _ in operands for token in tokens] + [instruction("math", op, len(operands))], t
 
 
+@dataclass
+class Bindings:
+    types: dict
+    constants: dict
+    reachable: bool = True
+
+    def copy(self):
+        return Bindings(self.types.copy(), self.constants.copy(), self.reachable)
+
+
 class Compiler:
     def __init__(self, vm, runs, owner, choices=None):
         self.choices = choices or {}
@@ -53,8 +64,34 @@ class Compiler:
         self.names = vm.scope
         self.runs = runs
         self.steps = 0
-        self.types = {}
+        self.bindings = Bindings({}, {})
         self.owner = owner
+
+    @property
+    def types(self):
+        return self.bindings.types
+
+    def join(self, paths):
+        """Only variables present on every path reaching here can be read."""
+        live = [state for state in paths if state.reachable]
+        if not live:
+            self.bindings.reachable = False
+            return
+        common = live[0].copy()
+        for state in live[1:]:
+            for name, typ in tuple(common.types.items()):
+                if name not in state.types:
+                    del common.types[name]
+                elif state.types[name] != typ:
+                    common.types[name] = slot_type(name)
+                if name in common.constants and state.constants.get(name, MISSING) != common.constants[name]:
+                    del common.constants[name]
+        self.bindings = common
+
+    def known(self, code):
+        if len(code) == 1 and isinstance(code[0], dict) and "local" in code[0]:
+            return self.bindings.constants.get(code[0]["local"], MISSING)
+        return constant(code)
 
     def ref(self, token, expected=None):
         if token in ROOTS:
@@ -62,8 +99,8 @@ class Compiler:
             if token == "@O":
                 t = self.owner
             result = [field]
-        elif token in ("@G-A", "@S-A", "@T-A"):
-            root = "@G" if token == "@G-A" else token[:2] + "-P"
+        elif token in GROUP_ROOTS:
+            root = GROUP_ROOTS[token]
             result, t = [ROOTS[root][0], instruction("group", token)], "list[Character]"
         elif token.endswith(".extract"):
             result, t = self.variable(token[:-8])
@@ -90,13 +127,19 @@ class Compiler:
         if name:
             require_slot(name, typ)
             if typ == "None" or (typ == "dynamic" and name.startswith("List")):
-                typ = variable_type(name if name not in ("Val", "Bool", "Inst", "List") else name + "1")
+                typ = slot_type(name)
+            known = self.known(rhs)
+            if type(known) in (int, float, bool):
+                self.bindings.constants[name] = known
+            else:
+                self.bindings.constants.pop(name, None)
             self.types[name] = typ
         else:
             # A dynamic result may replace any bare slot. Keep only what the
             # slot itself guarantees until the VM sees the actual value.
             for candidate in ("Val", "Bool", "Inst", "List"):
-                self.types[candidate] = variable_type(candidate + "1")
+                self.types[candidate] = slot_type(candidate)
+                self.bindings.constants.pop(candidate, None)
         return rhs + [instruction("store", name or "", result=typ)]
 
     def expression(self, text, source=None):
@@ -106,7 +149,7 @@ class Compiler:
         if re.fullmatch(r'"(?:[^"\\]|\\.)*"', text):
             return [literal(json.loads(text))], "str"
         for rank in OPS:
-            matches = list(re.finditer(r"\s+(" + "|".join(re.escape(k) for k in rank) + r")\s+", text))
+            matches = list(separators(text, r"\s+(" + "|".join(re.escape(k) for k in rank) + r")\s+"))
             if matches:
                 m = matches[-1]
                 return math(
@@ -149,7 +192,7 @@ class Compiler:
             kind = "read"
             member = self.names.bind("Status." + key, model=model)
             if tail:
-                for arg in tail.split(","):
+                for arg in separate(tail, ","):
                     arg = arg.strip()
                     if arg.startswith("Effect."):
                         args.append(([literal(self.names.bind(arg).key)], "str"))
@@ -160,9 +203,7 @@ class Compiler:
             result = member.result if member else "dynamic"
         else:
             symbol = self.names.bind(field)
-            if not compatible("Character", model):
-                raise BindError("Effect 需要角色")
-            key, kind, result = symbol.key, "effect", "int"
+            key, kind, result = symbol.key, "effect", effect_type(model)
         read = instruction(kind, key, len(args), pack=self.vm.pack, many=group, result=result)
         if group and slot(result) != "Val":
             result = f"list[{result}]"
@@ -181,6 +222,8 @@ class Compiler:
         types = [t for _, t in inputs]
         constants = [constant(code) for code, _ in inputs]
         spec.check(element or model, types, constants, source=True)
+        spec.check_modifiers(full=full, credit=options.get("credit"), keyword=options.get("keyword"),
+                             percent=options.get("percent"))
         args = [token for code, _ in inputs for token in code]
         code = (
             who
@@ -199,9 +242,9 @@ class Compiler:
         spec = actions().get(name)
         if not spec:
             key = self.names.effects.activation(name)
-            if tail or options.get("credit") not in (None, "@D"):
-                raise BindError("激活关键词只接受目标和当前骰的归属")
-            return self.action("ActivateStatus", target[0].strip() if target else "@T",
+            if tail:
+                raise BindError("激活关键词不接收额外实参")
+            return self.action(activation_action(), target[0].strip() if target else "@T",
                                [([literal(key)], "Effect")], keyword=name, **options)
         fields = spec.inputs
         args = separate(tail, r",") if tail.strip() else []
@@ -210,8 +253,8 @@ class Compiler:
             token = raw.strip()
             p = fields[i][1] if i < len(fields) else None
             if token.endswith("%MaxHP"):
-                if i or name not in ("Damage", "Heal"):
-                    raise BindError("%MaxHP 需要伤害或治疗的数值")
+                if i != spec.percentage_index():
+                    raise BindError("该参数不接受生命百分比")
                 options["percent"] = True
                 token = token[:-6]
             if token.startswith("Effect."):
@@ -221,8 +264,6 @@ class Compiler:
                 prepared.append(([literal(token)], "str"))
             else:
                 prepared.append(self.expression(token))
-        if "credit" in options and name != "Damage":
-            raise BindError("Credit 需要伤害操作")
         return self.action(name, target[0].strip() if target else None, prepared, **options)
 
     def condition(self, text):
@@ -274,6 +315,12 @@ class Compiler:
                 changes.append((([literal(self.names.bind(k).key)], "Effect"), amount))
 
             steps = [self.action("Status", m[3], change, **options) for change in changes]
+            if options.get("delay") and len(steps) > 1:
+                # All changes share one written target and deadline. Keep the
+                # individual signature checks above, then capture that target once.
+                first = steps[0][0]
+                rest = [token for change in changes[1:] for code, _ in change for token in code]
+                return first[:-1] + rest + [dict(first[-1], batch_size=len(steps))], None
             return [token for code, _ in steps for token in code], steps[0][1] if len(steps) == 1 else None
         if m := re.fullmatch(r"(Spend(?::Full)?|Transfer) (\S+) (\S+) (.+?)(?: -> (\S+))?", text):
             effect = ([literal(self.names.bind(m[3]).key)], "Effect")
@@ -290,15 +337,16 @@ class Compiler:
             return self.operate(text[8:].strip(), **options)
         if m := re.fullmatch(r"Set Status\.(\S+) = (.+) -> (\S+)", text):
             key = m[1]
-            variable_type(key)
             who, model = self.ref(m[3])
-            describe(model, key)
             value, t = self.expression(m[2])
-            require_slot(key, t)
+            check_write(model, key, t)
             return who + value + [instruction("memory", key, 1, pack=self.vm.pack)], None
         if m := re.fullmatch(r"Set (" + VAR + r")(?: = (.+))?", text):
             return self.assign(*self.expression(m[2] or "None"), m[1]), None
-        base, sep, dest = text.partition(" -> ")
+        base, *destinations = separate(text, " -> ")
+        if len(destinations) > 1:
+            raise BindError("只能指定一个接收变量")
+        sep, dest = bool(destinations), next(iter(destinations), "")
         if sep and not re.fullmatch(VAR, dest):
             raise BindError("接收变量名无效")
         prefix = []

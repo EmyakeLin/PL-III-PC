@@ -107,7 +107,7 @@ class CostOpcodeTests(unittest.TestCase):
     def test_cancelled_payment_skips_skill_and_opponent_still_hits(self):
         mine, theirs = self.attacker.skills[0], self.defender.skills[0]
         charges = []
-        self.listen(self.attacker, "BEFORE PAY_COST", "Cancel")
+        self.listen(self.attacker, "BEFORE PAY_COST", {"op": "cancel"})
         self.listen(self.attacker, "AFTER PAY_COST", lambda ctx: self.fail("取消的支付仍进入 AFTER"))
         self.listen(self.defender, "AFTER PAY_COST", lambda ctx: charges.append(ctx.event["card"]))
         self.game.start_turn()
@@ -149,7 +149,7 @@ class CostOpcodeTests(unittest.TestCase):
         self.game.start_turn()
         for actor in (self.attacker, self.defender):
             self.assertTrue(actor.player.pay_skill_cost(actor.skills[0]))
-        self.listen(self.attacker, "BEFORE RESET_COST", "cancel")
+        self.listen(self.attacker, "BEFORE RESET_COST", {"op": "cancel"})
         self.game.finish_turn()
         self.assertEqual((self.left.max_cost, self.left.used_cost), (5, 2))
         self.assertEqual((self.attacker.independent_cost, self.attacker.used_independent_cost), (1, 1))
@@ -185,7 +185,7 @@ class CostOpcodeTests(unittest.TestCase):
     def test_destroying_card_in_before_payment_prevents_debit(self):
         self.game.start_turn()
         card = self.attacker.skills[0]
-        self.listen(card, "BEFORE PAY_COST", {"op": "destroy", "target": "card"})
+        self.listen(card, "BEFORE PAY_COST", {"op": "program", "code": ["$event.card", "DESTROY"]})
         self.assertFalse(self.left.pay_skill_cost(card))
         self.assertTrue(card.destroyed)
         self.assertEqual((self.attacker.used_independent_cost, self.left.used_cost), (0, 0))
@@ -194,7 +194,8 @@ class CostOpcodeTests(unittest.TestCase):
         self.game.start_turn()
         card = self.attacker.skills[0]
         self.listen(card, "BEFORE PAY_COST",
-                    {"op": "program", "code": ["$full_hp", [{"op": "cancel"}], [2, "SUB"], "IF_ELSE"]})
+                    {"op": "program", "code": ["$self.hp", "$self.max_hp", "EQ",
+                                               [{"op": "cancel"}], [2, "SUB"], "IF_ELSE"]})
         self.assertFalse(self.left.pay_skill_cost(card))
         self.assertEqual(self.ctx.stack, [])
         self.attacker.hp -= 1
@@ -206,7 +207,7 @@ class CostOpcodeTests(unittest.TestCase):
         order = []
         for char in (self.attacker, self.defender):
             self.listen(char, "BEFORE RESET_COST", lambda ctx: order.append(ctx.event["side"]))
-        self.listen(self.defender, "BEFORE RESET_COST", "Cancel")
+        self.listen(self.defender, "BEFORE RESET_COST", {"op": "cancel"})
         self.game.start_turn()
         self.assertEqual(order, [self.right.side, self.left.side])
         self.assertEqual((self.right.max_cost, self.defender.independent_cost), (0, 0))
