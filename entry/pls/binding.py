@@ -69,6 +69,19 @@ class Effects:
         rule = self.engine.status_rules.get(key)
         return rule is not None and rule.get("studio_pack") in (None, self.pack)
 
+    def keywords(self):
+        for key, rule in self.engine.status_rules.items():
+            if self.visible(key):
+                for word in rule.get("activation", {}).get("keywords", ()):
+                    if word.isascii():
+                        yield word[:1].upper() + word[1:], key
+
+    def activation(self, name):
+        keys = {key for word, key in self.keywords() if word == name}
+        if len(keys) != 1:
+            raise BindError(f"未声明或冲突的操作 {name}")
+        return next(iter(keys))
+
     def resolve(self, key):
         if not self.visible(key):
             raise BindError(f"当前状态效果表没有登记 Effect.{key}。")
@@ -144,7 +157,8 @@ class Scope:
         from models.actions import actions
 
         if operation := re.search(r"(?:^|\|)\s*Operate\s+(\w*)$", before_cursor):
-            return sorted(name for name in actions() if name.startswith(operation[1]))
+            names = set(actions()) | {name for name, _ in self.effects.keywords()}
+            return sorted(name for name in names if name.startswith(operation[1]))
         if match := re.search(r"(?:^|\|)\s*Operate\s+(\w+)\s+([^|]*)$", before_cursor):
             spec = actions().get(match[1])
             parts = separate(match[2], ",")
@@ -158,6 +172,8 @@ class Scope:
         match = re.search(r"(?<![\w.])([^\W\d]\w*)\.(\w*)$", before_cursor)
         if not match:
             return []
+        if match[1] == "Char" and re.search(r"\bGet @[GST]-A Char\.\w*$", before_cursor):
+            return [key for key in ("Char.List", "Char.List:ID") if key.startswith(match[0])]
         if match[1] == "Status":
             source = re.search(r"\bGet\s+(\S+)\s+[^|]*$", before_cursor)
             if not source:
@@ -175,9 +191,10 @@ class Scope:
 
     def scan(self, source):
         source = re.sub(r'"(?:[^"\\]|\\.)*"', "", source)
+        source = re.sub(r"(?:^|\|)\s*(?:Run|Choose|On|Before|After)\s+[\w.-]+", "", source)
         for m in re.finditer(r"(?<![\w.])([^\W\d][\w-]*)\.([\w.]*)", source):
             if re.fullmatch(r"List(?:\d+|-[\w-]+)?", m[1]) and m[2] == "extract":
                 continue
-            if m[1] == "Status":
+            if m[0] == "Char.List" or m[1] == "Status":
                 continue  # Resolved against the actual receiver at each Get.
             yield self.bind(m[0])

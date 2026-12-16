@@ -2,6 +2,7 @@
 
 from entry.compiler import Access, Effect, Field, Invocation, Local, Program, Word, compile_program
 from entry.stack_words import WORDS
+from entry.pls.flow import Flow
 from entry.interfaces import Interface, Timing
 from entry.references import read_path
 from entry.scheduling import ScheduledProgram
@@ -56,6 +57,8 @@ def run_program(ctx, entry, tokens, *, local_scope=None):
                 def push_scheduled(vm, body=instruction.program):
                     vm.push([lambda current: execute_program_block(current, bind(body, {}))])
                 block.append(push_scheduled)
+            elif isinstance(instruction, Flow):
+                block.append(lambda vm, op=instruction: op.start(vm, entry, scope))
             elif isinstance(instruction, Interface):
                 block.append(lambda vm, op=instruction: op.execute(vm, scope, timing))
             elif isinstance(instruction, (Access, Invocation)):

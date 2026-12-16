@@ -89,19 +89,21 @@ def parameter(declaration):
 class Internal(tuple):
     """Native stack signature whose operands require an engine-owned frame."""
 
-    def __new__(cls, reason, *names):
+    def __new__(cls, reason, *names, adjustment=None):
         obj = super().__new__(cls, names)
         obj.reason = reason
+        obj.adjustment = adjustment
         return obj
 
 
 class Signature(tuple):
     """Tuple of native operand names with their declarations in exactly VM stack order."""
 
-    def __new__(cls, *, out=None, receipt="result", pushed=0, validate=None, memory=None, **fields):
+    def __new__(cls, *, out=None, receipt="result", pushed=0, validate=None, memory=None, adjustment=None, **fields):
         obj = super().__new__(cls, fields)
         obj.params = tuple(parameter(t) for t in fields.values())
         obj.memory = memory
+        obj.adjustment = adjustment
         obj.result, obj.receipt, obj.pushed, obj.validate = out, receipt, pushed, validate
         if sum(p.receiver for p in obj.params) > 1:
             raise ContractError("一个操作只能指定一个接收对象")
@@ -245,7 +247,8 @@ class Action:
                 raise ContractError(str(exc)) from exc
         return tuple(bound.values())
 
-    def execute(self, vm, view, receiver, values, *, full=False, many=False):
+    def execute(self, vm, view, receiver, values, *, full=False, many=False,
+                credit="", percent=False, keyword=""):
         if full and self.opcode is not OpCode.SPEND_STATUS:
             raise ContractError("当前操作不支持足额支付")
         if many:
@@ -256,23 +259,63 @@ class Action:
             targets = (receiver,)
         # Validate the entire group before the first write. A later member can
         # change visibility during an earlier member's native BEFORE/AFTER hooks.
-        batches = [self.bind(vm, view, target, values) for target in targets]
+        def prepare(target):
+            args = values
+            if percent:
+                if self.opcode not in (OpCode.HEAL, OpCode.DAMAGE):
+                    raise ContractError("此操作不接受生命百分比")
+                amount = checked(values[0], "number") * view.read(target, "MaxHP") / 100
+                args = (amount, *values[1:])
+                if self.opcode == OpCode.DAMAGE and len(args) < 3:
+                    args = (*args, "none")
+            operands = self.bind(vm, view, target, args)
+            if self.opcode == OpCode.PUBLISH and view.pack:
+                operands = (f"{view.pack}.{operands[0]}", *operands[1:])
+            return operands
+
+        batches = [prepare(target) for target in targets]
+        options = {}
+        if percent and self.opcode == OpCode.DAMAGE:
+            options.update(percentage_damage=True, keep_fraction=True)
+        if keyword or credit:
+            from entry.entry import character_of
+            owner = vm.executions[-1].entry.owner if vm.executions else vm.event.get("source")
+            if credit == "@D":
+                die = vm.event.get("die")
+                if not die or character_of(die) is not character_of(owner):
+                    raise ContractError("只能归属给本次己方来源骰")
+                owner = die
+            if keyword:
+                if self.opcode != OpCode.ACTIVATE_STATUS:
+                    raise ContractError("需要激活操作")
+                for target in targets:
+                    words = target.status_rules[values[0]].get("activation", {}).get("keywords", ())
+                    if not any(w[:1].upper() + w[1:] == keyword for w in words):
+                        raise ContractError("状态没有登记此关键词")
+                    options.update(activation_owner=owner, activation_kind=words[0])
+            elif self.opcode == OpCode.DAMAGE:
+                options.update({"damage_die": owner} if credit == "@D" else {"damage_cause": credit})
+            else:
+                raise ContractError("该操作不支持归属")
         result = None
         for i, operands in enumerate(batches):
             if vm.executions and vm.executions[-1].cancelled:
                 break
             if i:
-                operands = self.bind(vm, view, targets[i], values)
-            result = self.invoke(vm, operands, full)
+                operands = prepare(targets[i])
+            if keyword and credit and vm.range_blocks_target(targets[i], die=owner):
+                continue
+            result = self.invoke(vm, operands, full, **options)
         return None if many else result
 
-    def invoke(self, vm, operands, full):
+    def invoke(self, vm, operands, full, **options):
         if self.recipe:
             result = self.run_recipe(vm, operands)
         else:
             # The VM owns target protection, action authority, range checks,
             # cancellation, replacements and the receipt after AFTER listeners.
-            options = {"require_full": True} if full else {}
+            if full:
+                options["require_full"] = True
             mark = len(vm.stack)
             vm.stack.extend(operands)
             try:

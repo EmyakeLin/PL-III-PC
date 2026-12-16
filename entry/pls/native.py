@@ -30,7 +30,7 @@ class Native:
         op = raw["operation"]
         if not isinstance(op, dict) or "plscript" not in op:
             return raw
-        if set(op) - {"plscript", "runs", "damage_part"}:
+        if set(op) - {"plscript", "runs", "choices", "damage_part"}:
             raise BindError("原生编译器尚不支持这些操作字段。")
         from entry.pls.pipes import Compiler
 
@@ -43,7 +43,9 @@ class Native:
             raise BindError("PLScript 需要单行文本")
         for source in segments.values():
             tuple(self.scope.scan(source))
-        code = Compiler(self, segments, owner).build(op["plscript"])
+        if not isinstance(op.get("choices", {}), dict):
+            raise BindError("需要具名固定选项")
+        code = Compiler(self, segments, owner, op.get("choices")).build(op["plscript"])
         compile_program(code)
         native = {"op": "program", "code": code}
         if "damage_part" in op:

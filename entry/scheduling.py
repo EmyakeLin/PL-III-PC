@@ -119,27 +119,60 @@ def deliver_scheduled(ctx, event_type, event, fields, valid=None):
             ctx.event, ctx.stack, ctx.executions = previous_event, previous_stack, previous_executions
 
 
+@dataclass
+class DuelOffset:
+    remaining: int
+    last: object
+
+    def evaluate(self, source, event):
+        duel = event.get("duel")
+        if duel is not None:
+            if duel is self.last:
+                return False
+            self.last = duel
+        elif source is not None and event.get("side") not in (None, source.player.side):
+            return False
+        self.remaining -= 1
+        return self.remaining == 0
+
+
 @dataclass(frozen=True)
 class DelayedApplication:
-    """A resolved action, never a reference to the scheduling entry's local variables."""
+    """Captured native operands. No reference to the caller's variable dictionary."""
     action: object
     view: object
+    options: dict
+    entry: object
 
     def __call__(self, ctx):
+        from entry.entry import EntryExecution
+
         scheduled = ctx.event["scheduled"]
-        self.action.execute(ctx, self.view, scheduled.target, scheduled.capture["args"])
+        if self.entry:
+            ctx.executions.append(EntryExecution(self.entry))
+        try:
+            self.action.execute(ctx, self.view, scheduled.target, scheduled.capture["args"], **self.options)
+        finally:
+            if self.entry:
+                ctx.executions.pop()
 
 
-def after_turn(ctx, action, view, receiver, args, turns, many):
-    from models.observations import checked
+def after_turn(ctx, action, view, receiver, args, turns, many, duel=False, **options):
+    from models.observations import checked, value_type
 
-    targets = checked(receiver, "list[Character]") if many else (receiver,)
+    targets = checked(receiver, "list[dynamic]") if many else (receiver,)
     for target in targets or ():
         action.bind(ctx, view, target, args)
-    terms = ScheduleTerms("on_turn_prepared", "pipeline", turns, turns, 1, False, True, ())
+    entry = ctx.executions[-1].entry if ctx.executions else None
     for target in targets or ():
         if ctx.executions and ctx.executions[-1].cancelled:
             break
+        live = value_type(target) == "Character"
+        if duel:
+            offset = DuelOffset(turns, ctx.event.get("duel"))
+            terms = ScheduleTerms("on_duel_start", "pipeline", 0, None, 1, False, live, (offset,))
+        else:
+            terms = ScheduleTerms("on_turn_prepared", "pipeline", turns, turns, 1, False, live, ())
         ctx.stack.extend((ctx.event.get("source"), target, {"args": args}, terms,
-                          [DelayedApplication(action, view)]))
+                          [DelayedApplication(action, view, options, entry)]))
         ctx.execute_op(OpCode.SCHEDULE_EFFECT)

@@ -13,7 +13,7 @@ VAR = r"(?:Val|Bool|Inst|List)(?:\d+|-[a-zA-Z][a-zA-Z0-9_]*)?"
 OPS = [
     {"||": "OR"},
     {"&&": "AND"},
-    {">=": "GE", "<=": "LE", "===": "IS", "==": "EQ", "!=": "NE", ">": "GT", "<": "LT"},
+    {"in": "IN", ">=": "GE", "<=": "LE", "===": "IS", "==": "EQ", "!=": "NE", ">": "GT", "<": "LT"},
     {"??": "COALESCE"},
     {"+": "ADD", "-": "SUB"},
     {"*": "MUL", "/": "DIVIDE"},
@@ -47,7 +47,8 @@ def math(op, *operands):
 
 
 class Compiler:
-    def __init__(self, vm, runs, owner):
+    def __init__(self, vm, runs, owner, choices=None):
+        self.choices = choices or {}
         self.vm = vm
         self.names = vm.scope
         self.runs = runs
@@ -66,6 +67,7 @@ class Compiler:
             result, t = [ROOTS[root][0], instruction("group", token)], "list[Character]"
         elif token.endswith(".extract"):
             result, t = self.variable(token[:-8])
+            result.append(instruction("expand"))
             if not item_type(t):
                 raise BindError("只有 List 能展开")
         elif token.startswith("Inst"):
@@ -112,6 +114,11 @@ class Compiler:
                     self.expression(text[: m.start()], source),
                     self.expression(text[m.end() :], source),
                 )
+        if text.startswith("[") and text.endswith("]"):
+            items = [self.expression(x) for x in separate(text[1:-1], ",")] if text[1:-1].strip() else []
+            kinds = {t for _, t in items}
+            kind = kinds.pop() if len(kinds) == 1 else "dynamic"
+            return [v for code, _ in items for v in code] + [instruction("list", arity=len(items))], f"list[{kind}]"
         if re.fullmatch(NUMBER, text):
             return [float(text) if "." in text else int(text)], "number" if "." in text else "int"
         if text in ("True", "False"):
@@ -130,6 +137,12 @@ class Compiler:
         who, t = self.ref(source)
         model = item_type(t) or t
         group = bool(item_type(t))
+        if field in ("Char.List", "Char.List:ID"):
+            if not group or model != "Character":
+                raise BindError("Char.List 需要角色群体")
+            if field.endswith(":ID"):
+                return who + [instruction("ids")], "list[int]"
+            return who, t
         args = []
         if field.startswith("Status."):
             key, _, tail = field[7:].partition(" ")
@@ -155,7 +168,7 @@ class Compiler:
             result = f"list[{result}]"
         return who + [token for code, _ in args for token in code] + [read], result
 
-    def action(self, name, receiver, inputs, *, full=False, delay=0):
+    def action(self, name, receiver, inputs, *, full=False, delay=0, **options):
         spec = actions().get(name)
         if spec is None:
             raise BindError(f"未声明的操作 {name}")
@@ -172,24 +185,35 @@ class Compiler:
         code = (
             who
             + args
-            + [instruction("execute", name, len(inputs), pack=self.vm.pack, full=full, many=bool(element), delay=delay)]
+            + [instruction("execute", name, len(inputs), pack=self.vm.pack, full=full, many=bool(element), delay=delay, **options)]
         )
         return code, ("receipt", spec.result) if not delay and not element and spec.result else None
 
-    def operate(self, text):
+    def operate(self, text, **options):
+        if match := re.fullmatch(r"(.+) Credit (@D|[A-Za-z][a-zA-Z0-9_]*)", text):
+            text, options["credit"] = match.groups()
         head, *target = separate(text, r"\s+->\s+")
         if len(target) > 1:
             raise BindError("Operate 只能指定一个接收对象")
         name, _, tail = head.partition(" ")
         spec = actions().get(name)
         if not spec:
-            raise BindError(f"未声明的操作 {name}")
+            key = self.names.effects.activation(name)
+            if tail or options.get("credit") not in (None, "@D"):
+                raise BindError("激活关键词只接受目标和当前骰的归属")
+            return self.action("ActivateStatus", target[0].strip() if target else "@T",
+                               [([literal(key)], "Effect")], keyword=name, **options)
         fields = spec.inputs
         args = separate(tail, r",") if tail.strip() else []
         prepared = []
         for i, raw in enumerate(args):
             token = raw.strip()
             p = fields[i][1] if i < len(fields) else None
+            if token.endswith("%MaxHP"):
+                if i or name not in ("Damage", "Heal"):
+                    raise BindError("%MaxHP 需要伤害或治疗的数值")
+                options["percent"] = True
+                token = token[:-6]
             if token.startswith("Effect."):
                 key = self.names.bind(token).key
                 prepared.append(([literal(key)], "Effect"))
@@ -197,7 +221,9 @@ class Compiler:
                 prepared.append(([literal(token)], "str"))
             else:
                 prepared.append(self.expression(token))
-        return self.action(name, target[0].strip() if target else None, prepared)
+        if "credit" in options and name != "Damage":
+            raise BindError("Credit 需要伤害操作")
+        return self.action(name, target[0].strip() if target else None, prepared, **options)
 
     def condition(self, text):
         v, t = self.expression(text)
@@ -212,7 +238,29 @@ class Compiler:
         return v, t
 
     def pipe(self, text, previous):
-        if m := re.fullmatch(r"Apply (.+?)\s+(\[[+-].+\]|[+-].+?) -> (\S+)(?: After Turn \+([1-9][0-9]{0,3}))?", text):
+        options = {}
+        if m := re.fullmatch(r"((?:Apply|Operate) .+) After (Turn|Duel)\s*\+\s*([1-9]\d{0,3})", text):
+            text = m[1]
+            options.update(delay=int(m[3]), duel=m[2] == "Duel")
+        if m := re.fullmatch(r"Publish ([a-zA-Z][a-zA-Z0-9_]*)", text):
+            return self.action("Publish", None, [([literal(m[1])], "str")])
+        if m := re.fullmatch(r"Adjust (\w+) ([+-]?)\s*(.+)", text):
+            from models.adjustment import windows
+            if m[1] not in windows():
+                raise BindError("没有对应的数值结算窗口")
+            value, _ = self.number(m[3])
+            return value + [instruction("adjust", m[1], sign=m[2])], ("receipt", "number")
+        if m := re.fullmatch(r"(Add-Item|Remove-Item)(?::(\d+))? (.+?) -> (" + VAR + ")", text):
+            command, index, item, name = m.groups()
+            who, group = self.variable(name)
+            if not item_type(group) or (index and command == "Remove-Item"):
+                raise BindError("需要列表，只有加入时可指定位置")
+            value, kind = self.expression(item)
+            if not compatible(item_type(group), kind):
+                raise BindError("列表元素类型不符")
+            return who + value + [instruction("insert" if command == "Add-Item" else "remove",
+                                              name, 1, position=int(index) if index else None)], None
+        if m := re.fullmatch(r"Apply (.+?)\s+(\[[+-].+\]|[+-].+?) -> (\S+)", text):
             names, signs = split_items(m[1]), split_items(m[2])
             if len(names) != len(signs):
                 raise BindError("效果与增减量不对应")
@@ -225,7 +273,7 @@ class Compiler:
                     amount = math("SUB", ([0], "int"), amount)
                 changes.append((([literal(self.names.bind(k).key)], "Effect"), amount))
 
-            steps = [self.action("Status", m[3], change, delay=int(m[4] or 0)) for change in changes]
+            steps = [self.action("Status", m[3], change, **options) for change in changes]
             return [token for code, _ in steps for token in code], steps[0][1] if len(steps) == 1 else None
         if m := re.fullmatch(r"(Spend(?::Full)?|Transfer) (\S+) (\S+) (.+?)(?: -> (\S+))?", text):
             effect = ([literal(self.names.bind(m[3]).key)], "Effect")
@@ -239,7 +287,7 @@ class Compiler:
             amount = ([literal("all")], "str") if m[4] == "All" else self.number(m[4])
             return self.action("SpendStatus", m[2], [effect, amount], full=m[1] == "Spend:Full")
         if text.startswith("Operate "):
-            return self.operate(text[8:].strip())
+            return self.operate(text[8:].strip(), **options)
         if m := re.fullmatch(r"Set Status\.(\S+) = (.+) -> (\S+)", text):
             key = m[1]
             variable_type(key)
@@ -253,6 +301,13 @@ class Compiler:
         base, sep, dest = text.partition(" -> ")
         if sep and not re.fullmatch(VAR, dest):
             raise BindError("接收变量名无效")
+        prefix = []
+        if previous == "dynamic" and (
+            re.fullmatch(r"Round-Up|Round-Down|Round|Abs", base)
+            or re.fullmatch(r"(?:Min|Max) [^,]+", base) or re.match(r"[+*/-] ", base)
+        ):
+            prefix = [instruction("previous")]
+            previous = "bare"
         if base == "Log" or base.startswith("Log "):
             if not isinstance(previous, tuple) or previous[0] != "receipt":
                 raise BindError("Log 需要紧跟可读取单个结果的动作")
@@ -261,6 +316,18 @@ class Compiler:
                     raise BindError("Log 只能有一个接收变量")
                 dest = base[4:].strip()
             rhs, t = [local("_result")], previous[1]
+        elif base.startswith("Get-Instance:ID "):
+            value, _ = self.number(base[16:])
+            rhs, t = value + [instruction("instance")], "Character"
+        elif m := re.fullmatch(r"Find (\S+) in (List[\w-]*)", base):
+            who, group = self.variable(m[2])
+            item, kind = self.expression(m[1])
+            t = item_type(group)
+            if not t or not compatible(t, kind):
+                raise BindError("查找项和列表类型不符")
+            rhs = who + item + [instruction("find", arity=1)]
+            if t == "dynamic":
+                t = kind
         elif m := re.fullmatch(r"Find (\S+) in (\S+)", base):
             rhs, t = self.query(m[2], m[1])
         elif m := re.fullmatch(r"Get (\S+) (.+)", base):
@@ -287,95 +354,12 @@ class Compiler:
                 if previous != "bare":
                     raise BindError("省略的数值必须紧接上一步")
                 base = "Val " + base
-            if not re.search(r"\s(?:[-+*/]|[<>=!]+|\|\||&&|\?\?)\s", base):
+            if not re.search(r"\s(?:in|[-+*/]|[<>=!]+|\|\||&&|\?\?)\s", base):
                 raise BindError("无法识别的管道节")
             rhs, t = self.expression(base)
-        return self.assign(rhs, t, dest), "bare" if not dest and slot(t) == "Val" else None
+        implicit = None if dest else "dynamic" if t == "dynamic" else "bare" if slot(t) == "Val" else None
+        return prefix + self.assign(rhs, t, dest), implicit
 
-    def build(self, source, ancestors=()):
-        if (
-            not isinstance(source, str)
-            or not source.strip()
-            or len(source) > 8192
-            or "\n" in source
-            or "\r" in source
-        ):
-            raise BindError("PLScript 需要单行输入。")
-        if len(ancestors) > 32:
-            raise BindError("公共段嵌套过深。")
-        # Unknown categories or members fail even inside branches that will not run.
-        tuple(self.names.scan(source))
-        parts = separate(source.strip().removesuffix("|"), r"(?<!\|)\|(?!\|)")
-        index = 0
-
-        def block(depth=0):
-            nonlocal index
-            if depth > 64:
-                raise BindError("分支与循环嵌套过深")
-            out = []
-            previous = None
-            while index < len(parts):
-                raw = parts[index].strip()
-                if raw in ("True:", "False:", "Check-End", "Loop-End"):
-                    break
-                index += 1
-                self.steps += 1
-                if self.steps > 1024:
-                    raise BindError("管道过长。")
-                if raw.startswith("Check "):
-                    test = self.condition(raw[6:])
-                    yes = no = None
-                    while index < len(parts) and parts[index].strip() in ("True:", "False:"):
-                        label = parts[index].strip()
-                        index += 1
-                        if label == "True:" and yes is None:
-                            yes = block(depth + 1)
-                        elif label == "False:" and no is None:
-                            no = block(depth + 1)
-                        else:
-                            raise BindError("分支重复。")
-                    if (yes is no is None) or index == len(parts) or parts[index].strip() != "Check-End":
-                        raise BindError("Check 缺少分支或 Check-End。")
-                    index += 1
-                    out += test + [yes or [], no or [], "IF_ELSE"]
-                    previous = None
-                    continue
-                if m := re.fullmatch(r"Loop \[(" + VAR + r")\] -> (" + VAR + ")", raw):
-                    items, kind = self.variable(m[1])
-                    element = item_type(kind)
-                    if not element:
-                        raise BindError("Loop 需要列表")
-                    bind = self.assign(["$event.item"], element, m[2])
-                    loop = block(depth + 1)
-                    if index == len(parts) or parts[index].strip() != "Loop-End":
-                        raise BindError("缺少 Loop-End")
-                    index += 1
-                    out += items + [bind + loop, "EACH"]
-                    previous = None
-                    continue
-                text, *guards = separate(raw, r" If ")
-                if len(guards) > 1:
-                    raise BindError("一节只能附加一个 If 条件")
-                sep = bool(guards)
-                guard = guards[0] if guards else ""
-                condition = self.condition(guard) if sep else None
-                if text.startswith("Run "):
-                    name = text[4:].strip()
-                    if name not in self.runs or name in ancestors:
-                        raise BindError("公共段未定义或递归调用。")
-                    code = self.build(self.runs[name], ancestors + (name,))
-                    kind = None
-                else:
-                    code, kind = self.pipe(text, previous)
-                if sep:
-                    out += condition + [code, "WHEN"]
-                    previous = None
-                else:
-                    out += code
-                    previous = kind
-            return out
-
-        result = block()
-        if index != len(parts):
-            raise BindError("未配对的分支或循环。")
-        return result
+    def build(self, source):
+        from entry.pls.flow import lower
+        return lower(self, source)

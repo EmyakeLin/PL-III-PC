@@ -185,7 +185,10 @@ class NativeOperations(unittest.TestCase):
         g, *_ = battle()
         catalog = actions()
         self.assertEqual(set(DISPATCH_TABLE), set(OPERANDS))
-        self.assertEqual(set(Native(g).scope.complete("Operate ")), set(catalog))
+        # The operation palette also exposes native status activation keywords.
+        keywords = {word[:1].upper() + word[1:] for rule in g.status_rules.values()
+                    for word in rule.get("activation", {}).get("keywords", ()) if word.isascii()}
+        self.assertEqual(set(Native(g).scope.complete("Operate ")), set(catalog) | keywords)
         for opcode, signature in OPERANDS.items():
             with self.subTest(opcode=opcode.name):
                 self.assertIsInstance(signature, (Signature, Internal))

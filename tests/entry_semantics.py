@@ -4,6 +4,7 @@ Run with python -m unittest tests.entry_semantics.
 """
 MODULES = (
     "tests.test_pls_interfaces",
+    "tests.test_pls_restored",
     "tests.test_pls_operations",
     "tests.test_pls_waa_east",
     "tests.test_pls_waa_cang",

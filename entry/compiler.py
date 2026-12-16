@@ -67,7 +67,10 @@ def compile_program(tokens, *, expand=expand_command):
                 yield Program(tuple(compile_items(token, path)))
                 continue
             if isinstance(token, dict):
-                if "schedule" in token:
+                if "flow" in token:
+                    from entry.pls.flow import Flow
+                    yield Flow.compile(token)
+                elif "schedule" in token:
                     from entry.scheduling import expand_schedule
                     def compile_body(body):
                         return Program(tuple(compile_items(body, path)))
