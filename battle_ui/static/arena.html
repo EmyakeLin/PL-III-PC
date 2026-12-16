@@ -1729,6 +1729,17 @@ const atelier=(()=>{
  }
  function smallRolls(ctx,width,bg){
   const {q,ready}=ctx,v=get(q,rollM),dx=gap[get(q,rollM,'sep')],inside=[1,0,2,3,4,5,6,8][get(q,rollM,'gap')];
+  // A dice band is a template slot. Only an explicit layout can add a
+  // second line. The footprint is identical even with no active dice.
+  const values=shown(q,'miniValue'),horizontal=v!==2&&v!==3;
+  function metric(key,side){
+   const size=side*scale(q,key);
+   return styled(part(size,size,()=>{}),get(q,key,'back'),INK,bg).h
+  }
+  const glyphH=metric('miniType',14),valueH=metric('miniValue',16);
+  const cellH=!values?glyphH:horizontal?Math.max(glyphH,valueH+(v===4?5:0)):glyphH+inside+valueH;
+  const rows=v===6?2:v===7?3:1,dy=v===7?dx:2;
+  const height=rows*cellH+(rows-1)*dy;
   const list=ready.map(die=>{
    const local={...ctx,die};
    function detail(key,base,make){
@@ -1741,34 +1752,57 @@ const atelier=(()=>{
     const symbol=glyph(die,get(q,'miniType'),col);
     return scalePart(symbol,14/symbol.w)
    });
-   if(!shown(q,'miniValue'))return bound(iconPart,width);
+   if(!values)return iconPart;
    const numberPart=detail('miniValue',dark(bg)?'#e5f1ff':INK,col=>tag(miniNumber(die,get(q,'miniValue')),12,col,!get(q,'miniValue','strength'),true));
    let entry;
    if(v===2||v===3)entry=stack(v===2?[iconPart,numberPart]:[numberPart,iconPart],inside,.5);
    else if(v===4)entry=pile(iconPart.w+inside+numberPart.w,Math.max(iconPart.h,numberPart.h+5),[[iconPart,0,0],[numberPart,iconPart.w+inside,5]]);
    else entry=row(v===1?[numberPart,iconPart]:[iconPart,numberPart],inside);
-   return bound(entry,width)
+   return entry
   });
-  if(!list.length)return null;
-  if(v===7)return stack(list,dx,0);
-  if(v===6&&list.length>1){
-   const at=Math.ceil(list.length/2);return stack([pack(list.slice(0,at),width,dx,2),pack(list.slice(at),width,dx,2)],2)
-  }
-  if(v===5){
-   const rows=[];let batch=[],span=0;
-   for(const item of list){
-    if(span&&span+dx+5+item.w>width){rows.push(row(batch,dx/2+2));span=0;batch=[]}
-    if(span)batch.push(part(1,11,()=>line(.5,0,.5,11,dark(bg)?'#708aa6':'#90a4be')));
-    span+=item.w+(span?dx+5:0);batch.push(item)
+  const ink=dark(bg)?'#e5f1ff':MUTED,placed=[];
+  let start=0;
+  for(let r=0;r<rows&&start<list.length;r++){
+   const last=r===rows-1,cut=v===5?3:0;
+   const cap=v===7?1:Math.ceil((list.length-start)/(rows-r));
+   let end=start,used=0;
+   while(end<list.length&&end-start<cap){
+    const next=used+list[end].w;
+    if(next+(end-start)*(Math.min(1,dx)+cut)>width)break;
+    used=next;end++
    }
-   if(batch.length)rows.push(row(batch,dx/2+2));
-   return stack(rows,2)
+   let more=null;
+   if(last&&end<list.length){
+    // The suffix belongs to the band. It cannot push the header up or
+    // change the scale of an icon, a number or another card.
+    for(;;){
+     const label=tag('+'+(list.length-end),11,ink,true,true);
+     if(end===start||used+(end-start)*(1+cut)+label.w<=width){
+      more=zonePart('miniMore',label,{ordinals:ready.slice(end).map(d=>d.ordinal)});
+      break
+     }
+     used-=list[--end].w
+    }
+   }
+   const items=list.slice(start,end);
+   if(more)items.push(more);
+   const gaps=items.length-1;
+   const spacing=gaps>0?Math.min(dx+cut,(width-used-(more?.w||0))/gaps):0;
+   const y=r*(cellH+dy);
+   let x=0;
+   for(let j=0;j<items.length;j++){
+    const item=items[j];
+    if(j&&v===5)placed.push([part(1,11,()=>line(.5,0,.5,11,dark(bg)?'#708aa6':'#90a4be')),x-spacing/2,y+(cellH-11)/2]);
+    placed.push([item,x,y+(cellH-item.h)/2]);
+    x+=item.w+spacing
+   }
+   start=end
   }
-  return pack(list,width,dx,2)
+  return pile(width,height,placed)
  }
  function smallField(f,width,ctx){
-  const {q,m,ready}=ctx;
-  if(!shown(q,f)||f===ownerM&&!m.owner||f===rollM&&!ready.length)return null;
+  const {q,m}=ctx;
+  if(!shown(q,f))return null;
   const bg=paper(q,f),mode=get(q,f),back=get(q,f,'back');
   const base=f===markM?ctx.role:f===costM?(dark(bg)?GOLD:'#97591b'):f===ownerM?(dark(bg)?'#aac4dd':MUTED):dark(bg)?WHITE:INK;
   const ink=hue(get(q,f,'ink'),ctx,base,bg);
@@ -1780,9 +1814,17 @@ const atelier=(()=>{
   if(f===markM)item=smallSymbol(ctx,ink,bg);
   if(f===titleM||f===ownerM){
    const owner=f===ownerM;
-   item=titlePart(owner?m.owner:m.title,mode,owner?11:15,fg,limit,owner,true)
+   const fs=owner?11:15,count=mode===6?3:mode===7?2:1;
+   const label=titlePart((owner?m.owner:m.title)||'',mode,fs,fg,limit,owner,true);
+   const h=count*(fs+4);
+   item=label?pile(label.w,h,[[label,0,(h-label.h)/2]]):part(0,h,()=>{})
   }
-  if(f===costM)item=scalePart(costPart(m.price,mode,fg,bg),.63);
+  if(f===costM){
+   // Reserve two digits in the template before measuring this card.
+   const charge=costPart(m.price,mode,fg,bg),slot=costPart('00',mode,fg,bg);
+   const w=Math.max(slot.w,charge.w);
+   item=scalePart(pile(w,slot.h,[[charge,(w-charge.w)/2,(slot.h-charge.h)/2]]),.63)
+  }
   if(f===rollM)item=smallRolls(ctx,limit,fill);
   if(!item)return null;
   const leaf=bound(styled(scalePart(item,ratio),back,ink,bg),width);
@@ -2825,6 +2867,9 @@ function clipRect(x,y,w,h){g.save();g.beginPath();g.rect(x,y,w,h);g.clip()}
 
 // One template, three battlefield views. The editor only sees public catalog
 // skills and visible instances. A draft never becomes a command to the room.
+// Each surface has a type scale. A shorter name or a taller slot never
+// increases it. The template gets the available line length before painting.
+const cardScale={mini:.90,read:.82};
 const appearance=(()=>{
  const parts=PLParts.atelier,storage='pl3.local.battle.style.1',catalog=[];
  let theme=parts.preset(),editor=null,opened=false,cache=new WeakMap(),toast='',until=0;
@@ -2917,28 +2962,23 @@ const appearance=(()=>{
   const record={m,side:i,layouts,dice};
   cache.set(c,record);return record
  }
- function mini(c,i,span=0,height=0){
+ function mini(c,i){
   const z=data(c,i);if(!z)return null;
-  const base=z.mini??=parts.makeMini(theme,z.m,undefined,redraw);
-  if(!height||base.h*span<=base.w*height)return base;
-  // When wrapping wastes horizontal space, let the same template try a
-  // wider line before reducing type size. Cache the variants per instance.
-  const variants=z.variants??=[];
-  let item=base,factor=Math.min(height/base.h,1.22);
-  for(let j=0;j<6;j++){
-   const width=Math.ceil(base.w*(1+(j+1)/16));
-   if(span/width<=factor)break;
-   const option=variants[j]??=parts.makeMini(theme,z.m,width,redraw);
-   const scale=Math.min(span/option.w,height/option.h,1.22);
-   if(scale>factor){factor=scale;item=option}
-  }
-  return item
+  return z.mini??=parts.makeMini(theme,z.m,undefined,redraw)
  }
- function full(c,i,focus){
+ function full(c,i,focus,variant='read'){
   const z=data(c,i);if(!z)return null;
   const j=focus?z.m.dice.findIndex(d=>d.ordinal===focus):-1;
-  if(!z.layouts.has(j))z.layouts.set(j,parts.makeSkill(theme,z.m,j));
-  return z.layouts.get(j)
+  const key=j+'/'+variant;
+  if(!z.layouts.has(key)){
+   const base=z.base??=parts.makeSkill(theme,z.m,-1);
+   const wide=variant==='spread';
+   const width=Math.round(base.w*(wide?1.86:1)/cardScale.read);
+   const q=wide&&!theme.list?.view&&z.m.dice.length>1
+    ?{...theme,list:{...theme.list,view:2}}:theme;
+   z.layouts.set(key,parts.makeSkill(q,z.m,j,width))
+  }
+  return z.layouts.get(key)
  }
  function face(c,i,focus,current){
   const z=data(c,i);if(!z)return null;
@@ -2989,14 +3029,14 @@ const appearance=(()=>{
   get width(){return parts.miniWidth(theme,{id:'',source:{id:'*'}})}}
 })();
 function miniBounds(c,i,w,h){
- const item=appearance.mini(c,i,w,h);
- const scale=Math.min(w/item.w,h/item.h,1.22);
+ const item=appearance.mini(c,i);
+ const scale=Math.min(cardScale.mini,w/item.w,h/item.h);
  return {item,scale,width:item.w*scale,height:item.h*scale}
 }
 function skillMini(c,i,x,y,w,{dim=false,keyIndex=null,focus=0,selected=false,hot=false,height=70,bounds}={}){
  const {item,scale,width,height:h}=bounds||miniBounds(c,i,w,height);
  const a=x+(w-width)*.5,b=y-h/2;
- const focusBox=focus?item.zones.find(z=>z.name==='miniType'&&z.ordinal===focus):null;
+ const focusBox=focus?item.zones.find(z=>z.name==='miniType'&&z.ordinal===focus||z.name==='miniMore'&&z.ordinals.includes(focus)):null;
  const offset=0;
  g.save();if(dim)g.globalAlpha*=.6;
  if(selected||hot){
@@ -3425,7 +3465,7 @@ const input={
    this.chosen.push(o.id)
   }
   this.cursor=this.menu.indexOf(o);
-  if(this.cursor>=0)this.offset=clip(this.offset,this.cursor-(this.visible||1)+1,this.cursor)
+  if(this.cursor>=0)this.offset=groupStart(this.cursor,this.capacity||1,this.menu.length)
  },
  resolve(n,from){
   const all=new Set(view.items);
@@ -3500,10 +3540,15 @@ const input={
   const timing=view.decision.reservations?.[name];
   if(timing)issue(timing)
  },
+ turnTo(index){
+  this.offset=groupStart(index,this.capacity||1,this.menu.length);
+  this.cursor=-1
+ },
  move(step){
-  if(!this.menu.length){ui.rail+=step;return}
-  this.cursor=clip(this.cursor<0?(step>0?0:this.menu.length-1):this.cursor+step,0,this.menu.length-1);
-  this.offset=clip(this.offset,this.cursor-(this.visible||1)+1,this.cursor)
+  if(!this.menu.length){ui.rail+=step*ui.rowCount;return}
+  const begin=step>0?this.offset:this.offset+(this.visible||1)-1;
+  this.cursor=clip(this.cursor<0?begin:this.cursor+step,0,this.menu.length-1);
+  this.offset=groupStart(this.cursor,this.capacity||1,this.menu.length)
  },
  back(){
   if(this.chosen.length){this.chosen.pop();return}
@@ -3609,9 +3654,10 @@ class Battlefield{
   camera.k=Math.min(z,blend(camera.k,z,ease));
   const k=camera.k,ax=C+camera.x*.25,ay=H*(this.present.size?.438:.47)+camera.y*.29;
   camera.dx=clip(ax-k*camera.x,82-k*l,U-82-k*r);
-  const floor=H-palm.depth-16,feet=k*(b+184*.35)+72;
+  const floor=H-palm.depth-12;
+  const feet=Math.max(...points.map(a=>k*(a.y+184*.35)+plateLayout(a.c,k).height));
   const framing=clip(ay-k*camera.y,193-k*t,H-191-k*b);
-  camera.dy=this.present.size?framing:Math.max(160-k*t,Math.min(framing,floor-feet))
+  camera.dy=Math.max(151-k*t,Math.min(framing,(this.present.size?H-10:floor)-feet))
  }
  step(dt){
   if(this.travel>0){
@@ -3792,7 +3838,7 @@ const ui={
   else if(prev?.frame.mode!==f.mode)this.fan=false;
   if(prev?.frame.turn!==f.turn){palm.first=0;this.rail=0;this.current=-1}
   const now=pairs.find(q=>q.now)||view.open;
-  if(now&&now.idx!==this.current){this.current=now.idx;this.rail=clip(this.rail,now.idx-Math.max(0,this.rowCount-2),now.idx)}
+  if(now&&now.idx!==this.current){this.current=now.idx;this.rail=now.idx}
   for(const panel of [...this.panels]){
    const d=panel.doc;
    if(d.actor)panel.doc=actorSheet(d.actor);
@@ -3816,7 +3862,7 @@ const ui={
   }
   if(pointerMoved)this.hoverArmed=true;
   this.over=n;
-  const cursor=this.pointerDown?.moved?'grabbing':n?.panel||n?.scrub?'grab':n&&(n.doc||n.click||n.card||n.destinations?.length||n.refs?.some(r=>input.has(r)))?'pointer':'default';
+  const cursor=this.pointerDown?.moved?'grabbing':n?.panel?'grab':n&&(n.doc||n.click||n.card||n.destinations?.length||n.refs?.some(r=>input.has(r)))?'pointer':'default';
   if(surface.style.cursor!==cursor)surface.style.cursor=cursor
  },
  pin(doc,from){
@@ -3873,8 +3919,8 @@ function sheetFor(c,i){
  return {key,card:c,i,name:c.name}
 }
 const readCache=new WeakMap();
-function sheetLayout(doc,focus){
- const sheet=sheetBody(doc,focus);
+function sheetLayout(doc,focus,variant){
+ const sheet=sheetBody(doc,focus,variant);
  if(!doc.extra)return sheet;
  const rows=doc.extra.flatMap(s=>lines(s,sheet.w-34,15,true));
  const height=rows.length*22+14;
@@ -3884,8 +3930,8 @@ function sheetLayout(doc,focus){
   g.save();g.translate(0,height);sheet.paint();g.restore()
  }}
 }
-function sheetBody(doc,focus){
- if(doc.card)return appearance.full(doc.card,doc.i,focus);
+function sheetBody(doc,focus,variant){
+ if(doc.card)return appearance.full(doc.card,doc.i,focus,variant);
  if(readCache.has(doc))return readCache.get(doc);
  const width=426,rows=[],title=lines(doc.name,width-42,20,true);
  const header=50;
@@ -3913,19 +3959,19 @@ function sheetBody(doc,focus){
  }};
  readCache.set(doc,sheet);return sheet
 }
-function measure(doc,scale=1,focus=0){
- const item=sheetLayout(doc,focus),ratio=Math.min(scale,(W-42)/Math.max(1,item.w));
+function measure(doc,scale=cardScale.read,focus=0,variant){
+ const item=sheetLayout(doc,focus,variant),ratio=Math.min(scale,(W-42)/Math.max(1,item.w));
  const w=item.w*ratio,h=Math.min(item.h*ratio,H-48);
  return {item,w,h,ratio}
 }
-function paper(p,scale=1,mode='peek'){
+function paper(p,scale=cardScale.read,mode='peek'){
  const {doc}=p,attached=mode==='world',pinned=mode==='pin';
- const metric=measure(doc,scale,p.focus),{item,w,ratio}=metric;
- let h=attached?Math.min(metric.h,Math.max(130,H-p.y-14)):Math.min(p.maxHeight??Infinity,metric.h);
+ const metric=measure(doc,scale,p.focus,p.variant),{item,w,ratio}=metric;
+ let h=attached?Math.min(metric.h,Math.max(130,H-p.y-14)):Math.min(pinned?Infinity:p.maxHeight??Infinity,metric.h);
  const right=attached?U:W,margin=pinned?18:10;
  const x=p.x=clip(p.x,margin,right-w-margin);
  let y=p.y=clip(p.y,margin,H-h-margin);
- const max=p.max=Math.max(0,item.h-h/ratio);
+ const max=p.max=item.h*ratio>h+.5?item.h-h/ratio:0;
  const zone=item.zones.find(z=>z.name==='dieFrame'&&z.index===appearanceIndex(doc,p.focus));
  if((attached||p.follow)&&zone&&max>0)p.scroll=clip(zone.y+zone.h/2-h/(2*ratio),0,max);
  p.follow=false;
@@ -3940,7 +3986,7 @@ function paper(p,scale=1,mode='peek'){
   const yy=y+(zone.y-shift)*ratio;
   line(x+zone.x*ratio-2,yy+4,x+zone.x*ratio-2,yy+zone.h*ratio-4,'#eaa02c',3)
  }
- if(max>0){
+ if(!attached&&max>0){
   const len=Math.min(h,Math.max(22,h*h/(item.h*ratio)));
   box(x+w-4,y,3,h,'#9aaec840');box(x+w-4,y+shift/max*(h-len),3,len,'#6184b1')
  }
@@ -3969,22 +4015,39 @@ function previewAt(n){
  const below=!edge&&!rail&&source.y<64;
  const cx=source.x+source.w/2,cy=source.y+source.h/2;
  const start=below?Math.max(top,source.y+source.h+gap):top;
- const end=edge?Math.min(H-margin,edge.y-gap):H-palm.reserve-margin;
- const maxHeight=Math.max(1,end-start);
- const scale=Math.min(1,(right-left)/sheetLayout(n.doc,n.focus).w);
- const {w,h:full}=measure(n.doc,scale,n.focus),h=Math.min(full,maxHeight);
- const horizontal=edge||below;
+ const ceiling=H-margin;
+ const safeBottom=edge?edge.y-gap:ceiling-palm.reserve;
+ const available=right-left;
+ let variant='read';
+ let layout=sheetLayout(n.doc,n.focus,variant);
+ // Reposition one layout around different anchors. Moving a skill from
+ // one ring to another must not reformat its dice or change its type.
+ if(n.doc.card&&layout.h*cardScale.read>ceiling-top){
+  const spread=sheetLayout(n.doc,n.focus,'spread');
+  if(spread.w*cardScale.read<=available&&spread.h<layout.h){
+   layout=spread;variant='spread'
+  }
+ }
+ const scale=Math.min(cardScale.read,available/layout.w);
+ const w=layout.w*scale,full=layout.h*scale;
+ const fits=full<=safeBottom-start;
+ const before=source.x-gap-w,after=source.x+source.w+gap;
+ const beside=before>=left||after+w<=right;
+ const horizontal=below||!!edge&&(fits||!beside);
+ // A short gap above a hand is not an overflow boundary. Use the open
+ // wing beside the source, keeping the pointer on the original face.
+ const end=fits?safeBottom:ceiling;
+ const maxHeight=end-start,h=Math.min(full,maxHeight);
  let x,y;
  if(horizontal){
   x=clip((edge?.x??cx)-w/2,left,right-w);
-  y=edge?end-h:start
+  y=edge&&fits?end-h:start
  }else{
-  const before=source.x-gap-w,after=source.x+source.w+gap;
   const onLeft=before>=left&&(after+w>right||cx>C);
   x=rail?right-w:clip(onLeft?before:after,left,right-w);
   y=clip(cy-h/2,start,end-h)
  }
- const p={doc:n.doc,focus:n.focus,x,y,w,h,scale,maxHeight,scroll:0,follow:true};
+ const p={doc:n.doc,focus:n.focus,x,y,w,h,scale,variant,maxHeight,scroll:0,follow:true};
  if(!ui.panels.length)return p;
  const axis=horizontal?'x':'y',size=horizontal?'w':'h';
  const min=horizontal?left:start,max=(horizontal?right:end)-p[size];
@@ -4041,9 +4104,86 @@ const statusBrush={
  stroke({width,color,alpha=1}){g.save();g.globalAlpha*=alpha;g.lineWidth=width;g.strokeStyle='#'+color.toString(16).padStart(6,'0');g.stroke();g.restore();return this}
 };
 
+// Layout the actor's public facts independently of sprite zoom. The camera
+// uses the same footprint as painting and picking, including status rows.
+const plateFacts=new WeakMap();
+function plateLayout(c,k){
+ let facts=plateFacts.get(c);
+ if(!facts){
+  const shield=Object.values(c.shields||{}).reduce((s,v)=>s+Number(v),0);
+  const hp=c.hp+'/'+c.max_hp,guard=shield?'+'+shield:'';
+  const guardWidth=guard?labelWidth(guard,12,true,true)+5:0;
+  facts={name:c.name||String(c.id),
+   conditions:Object.entries(c.statuses||{}).filter(([,v])=>v),
+   hp,guard,guardWidth,values:labelWidth(hp,12,true,true)+guardWidth};
+  facts.nameWidth=labelWidth(facts.name,13,true);
+  plateFacts.set(c,facts)
+ }
+ const w=clip(154*k,78,158);
+ const split=facts.nameWidth+facts.values+7>w,bar=split?33:20;
+ const grid=statusGrid(facts.conditions,w);
+ const start=bar+(c.max_lightcore_hp?13:9);
+ return {...facts,w,split,bar,start,grid,height:start+grid.height}
+}
+function statusGrid(list,width){
+ const columns=Math.max(1,Math.floor(width/19.5));
+ const count=Math.min(list.length,Math.max(20,columns*3));
+ const cells=count+Number(count<list.length);
+ const dx=Math.min(29,width/columns);
+ return {list,columns,count,cells,dx,height:Math.ceil(cells/columns)*21}
+}
+function paintStatuses(grid,x,y,id,i,owner,doc,reverse=false){
+ const {list,columns,count,cells,dx}=grid;
+ for(let j=0;j<cells;j++){
+  const col=j%columns,l=x+(reverse?-(col+1):col)*dx,top=y+Math.floor(j/columns)*21;
+  if(j===count){
+   txt('+'+(list.length-count),l+dx*.5,top+11,11,MUTED,'center',true,dx);
+   ui.region(id+'/all',l,top,dx,21,{doc});continue
+  }
+  const [key,n]=list[j],sprite=pic.get('@'+key+'@'+n)||pic.get('@'+key);
+  const cx=l+9,cy=top+9;
+  const pulse=sequence.pulses.get(id+'/'+key);
+  if(pulse){
+   g.save();g.globalAlpha*=pulse*1.7;
+   ellipse(cx,cy,10+(1-pulse/.42)*9,10+(1-pulse/.42)*9,null,colors[i],1.6);g.restore()
+  }
+  if(sprite)g.drawImage(sprite,cx-9,cy-9,18,18);
+  else stage.drawStatus(statusBrush,key,cx,cy,9,0x314967);
+  const value=String(n);
+  g.save();font(11,true,true);g.textAlign='right';g.textBaseline='middle';
+  const text=PLText.fit(value,dx-1,t=>g.measureText(t).width,'middle');
+  g.lineJoin='round';g.lineWidth=2.6;g.strokeStyle='#f0f6ff';
+  g.strokeText(text,l+dx-1,top+15);g.fillStyle=INK;g.fillText(text,l+dx-1,top+15);
+  g.restore();
+  ui.region(id+'/status/'+key,l,top,dx,21,{doc:notes(key+'  '+n,statusText(owner,key),i)})
+ }
+}
+function actorPlate(a,xy,yy,size,quiet){
+ const {c,i}=a,ref=unitRef(a),doc=actorSheet(a);
+ const p=plateLayout(c,field.camera.k),{w,bar,split,hp,guard,guardWidth}=p;
+ const l=clip(xy-w/2,5,U-w-5),foot=yy+size*.349;
+ const y=clip(foot,72,H-p.height-6);
+ const id='unit/'+a.key;
+ const hot=ui.region(id,l,y,w,p.height,{doc,actor:a,refs:[ref]});
+ const target=(view.picking||input.scope||ui.drag)&&input.has(ref);
+ if(target)ellipse(xy,foot,size*.365,size*.059,null,hot?'#ba7520':'#ca912f',hot?3:1.5);
+ g.save();if(quiet&&!hot)g.globalAlpha*=.55;
+ txt(p.name,l,y+10,13,INK,'left',true,split?w:w-p.values-6);
+ const valueY=y+(split?23:10);
+ digit(hp,l+w-guardWidth,valueY,12,INK,'right');
+ if(guard)digit(guard,l+w,valueY,12,BLUE,'right');
+ const resource=(dy,v,max,color,h)=>{
+  box(l,y+dy,w,h,'#b4becb');box(l,y+dy,w*clip(v/Math.max(max,1),0,1),h,color)
+ };
+ resource(bar,c.hp,c.max_hp,'#18846a',4);
+ if(c.max_lightcore_hp)resource(bar+6,c.lightcore_hp,c.max_lightcore_hp,'#c08735',3);
+ if(hot)line(l,y+bar-1,l+w,y+bar-1,colors[i],1.5);
+ paintStatuses(p.grid,l,y+p.start,a.key,i,c,doc);
+ g.restore()
+}
 function units(){
  const sorted=[...field.units.values()].sort((a,b)=>Number(field.present.has(a))-Number(field.present.has(b))||a.y-b.y);
- const overlay=sequence.effects();
+ const overlay=sequence.effects(),plates=[];
  const focused=!!field.present.size;
  function paint(a){
   const {i,c}=a,{size,x,y}=field.project(a);
@@ -4066,56 +4206,16 @@ function units(){
    g.beginPath();g.ellipse(xy+dir*size*.3,yy,size*.086,size*.27,dir*-.15,0,Math.PI*2);
    g.strokeStyle='#599ddd';g.lineWidth=3;g.stroke();g.restore()
   }
-  let w=clip(154*field.camera.k,28,158),l=clip(xy-w/2,9,U-w-9),foot=yy+size*.349,hue=colors[i];
-  if(!still&&w<105){
-   const ref=unitRef(a),hot=ui.region('unit/'+a.key,x-size*.4,y-size*.5,size*.8,size,{doc:actorSheet(a),actor:a,refs:[ref]});
-   const can=(input.scope||view.picking)&&input.has(ref);
-   box(l,foot+1,w,3,'#b5c4d5');box(l,foot+1,w*c.hp/Math.max(1,c.max_hp),3,'#18846a');
-   if(hot||can)ellipse(x,foot,w/2,w*.1,null,GOLD,2)
-  }
-  if(!still&&w>=105){
-   const ref=unitRef(a),target=(view.picking||input.scope||ui.drag)&&input.has(ref);
-   const hot=ui.region('unit/'+a.key,xy-size*.38,yy-size*.465,size*.76,size+63,{doc:actorSheet(a),actor:a,refs:[ref]});
-   if(target){
-    ellipse(xy,y+size*.34,size*.365,size*.059,null,hot?'#ba7520':'#ca912f',hot?3:1.5)
-   }
-   if(hot)line(l,foot+5,l+w,foot+5,hue,2);
-   let shield=Object.values(c.shields||{}).reduce((s,v)=>s+Number(v),0);
-   const hp=c.hp+'/'+c.max_hp,guard=shield?'+'+shield:'';
-   const guardWidth=guard?labelWidth(guard,14,true,true)+6:0;
-   const space=w-guardWidth-labelWidth(hp,15,true,true)-8;
-   txt(c.name,l,foot+16,15,INK,'left',true,space);
-   digit(hp,l+w-guardWidth,foot+16,15,INK,'right');
-   if(guard)digit(guard,l+w,foot+16,14,BLUE,'right');
-   const resource=(y,v,max,color,h)=>{box(l,y,w,h,'#b4b6b9');box(l,y,w*clip(v/Math.max(max,1),0,1),h,color)};
-   resource(foot+28,c.hp,c.max_hp,'#18846a',6);
-   if(c.max_lightcore_hp)resource(foot+36,c.lightcore_hp,c.max_lightcore_hp,'#c08735',3);
-   const conditions=Object.entries(c.statuses||{}).filter(([,n])=>n);
-   let offset=l;
-   for(let [k,n] of conditions){
-    let sp=pic.get('@'+k+'@'+n)||pic.get('@'+k);
-    const len=32+Math.ceil(labelWidth(n,14,true,true));
-    if(offset+len>l+w-((conditions.at(-1)[0]===k)?0:20)){
-     const more=conditions.length-conditions.findIndex(a=>a[0]===k);
-     txt('+'+more,l+w,foot+55,14,MUTED,'right',true);
-     ui.region(a.key+'/all',offset,foot+40,Math.max(21,l+w-offset),27,{doc:actorSheet(a)});break
-    }
-    let px=offset,py=foot+54;
-    const pulse=sequence.pulses.get(a.key+'/'+k);
-    if(pulse){
-     g.save();g.globalAlpha=pulse*1.7;ellipse(px+11,py,13+(1-pulse/.42)*10,13+(1-pulse/.42)*10,null,hue,1.6);g.restore()
-    }
-    if(sp)g.drawImage(sp,px,py-12,23,23);else stage.drawStatus(statusBrush,k,px+11,py,11,0x314967);
-    digit(n,offset+len-3,py+3,14,INK,'right');
-    ui.region(a.key+'/status/'+k,px,py-13,len,26,{doc:notes(k+'  '+n,statusText(c,k),i)});
-    offset+=len
-   }
-  }
+  ui.region('unit/'+a.key,xy-size*.38,yy-size*.465,size*.76,size*.84,{doc:actorSheet(a),actor:a,refs:[unitRef(a)]});
+  plates.push({a,xy,yy,size,still});
   g.restore()
  }
  for(let a of sorted)if(!field.present.has(a))paint(a);
+ for(const p of plates)actorPlate(p.a,p.xy,p.yy,p.size,p.still);
+ plates.length=0;
  encounterSheets();
  for(let a of sorted)if(field.present.has(a))paint(a);
+ for(const p of plates)actorPlate(p.a,p.xy,p.yy,p.size,false);
  overlay?.();stage.foreground();sequence.numbers()
 }
 
@@ -4133,7 +4233,7 @@ function encounterSheets(){
    const anchorX=x+(pose?.dx||0)*.46,anchorY=y+(pose?.dy||0)*.45;
    const focus=lane.die?.position??lane.die_number??0,doc=sheetFor(c,i);
    const full=appearance.full(c,i,focus);
-   const z=Math.min(.94,(U*.42-24)/full.w,Math.max(.64,(H-anchorY-size*.35-100)/full.h));
+   const z=Math.min(cardScale.read,(U*.42-24)/full.w);
    const same=used.has(a);used.add(a);
    const wing=i?1:-1,edge=anchorX+wing*(size*.39+13);
    const left=clip(i?edge:edge-full.w*z,12,U-full.w*z-12);
@@ -4147,7 +4247,7 @@ function encounterSheets(){
    }else paper({x:left,y:baseY,doc,focus},z,'world');
    if(!lane.die||lane.die.type==='skip'||same)continue;
    const item=appearance.face(c,i,focus,lane.die);if(!item)continue;
-   const scale=Math.min(1,(U*.39-30)/item.w,Math.max(80,anchorY-size*.53-120)/item.h);
+   const scale=Math.min(cardScale.read,(U*.39-30)/item.w,Math.max(80,anchorY-size*.53-120)/item.h);
    const w=item.w*scale,center=anchorX+wing*size*.64;
    const l=clip(center-w*.5,14,U-w-14);
    const h=item.h*scale,ty=Math.max(79,anchorY-size*.56-h-44);
@@ -4304,10 +4404,9 @@ function band(){
    txt('先手',x(C-71),50,12,'#96610f','center',true)
   }
   const team=Object.entries(p.team_statuses||{}).filter(([,v])=>v);
-  for(let j=0;j<Math.min(Math.floor((C-82)/56),team.length);j++){
-   const [k,v]=team[j],asset=pic.get('@'+k+'@'+v)||pic.get('@'+k),at=x(29+j*56);
-   if(asset)g.drawImage(asset,at-19,76,22,22);else txt(k,at-8,86,12,INK,'center',true,30);
-   digit(v,at+14,86,15);ui.region('team-status/'+i+'/'+k,at-23,71,55,30,{doc:notes(k,statusText({status_details:p.team_status_details},k),i)})
+  if(team.length){
+   const grid=statusGrid(team,C-92);
+   paintStatuses(grid,x(15),72,'team/'+i,i,{status_details:p.team_status_details},cached('team'+i,()=>teamInfo(i)),!!i)
   }
  }
  polyline([C-45,0,C+45,0,C+36,53,C,66,C-36,53],tone.navy);
@@ -4363,154 +4462,144 @@ function cardAt(c,i,x,y,w,h,id,props={}){
  }
  if(!props.item)ui.region(id,x,y-h/2,w,h,{card:c,doc:sheetFor(c,i),...props})
 }
-// Independent of action availability. Each card keeps its original hand ordinal.
-// Lay out tangent rectangles on concentric circular tracks. The inner radius
-// determines angular clearance, the outer corner determines clearance to the next arc.
+// Every ring has the same angular pitch and pivot. One step turns all
+// rings through one column. Neither the wheel nor hover affects card size.
 function planHand(n,width,height,cardWidth,cardHeight){
- if(!n)return {slots:[],lines:[],depth:0};
- const gap=9,stride=cardWidth+gap;
- // Stop adding tracks when the natural type would no longer be legible.
- // Whole rows make up the moving window so the columns stay predictable.
- const minScale=Math.min(.87,142/cardWidth,54/cardHeight);
- const limit=width-34;
- const maxRows=Math.min(n,Math.max(1,Math.floor((height*.45-17+gap)/((cardHeight+gap)*minScale))));
- const maxColumns=Math.min(n,Math.max(1,Math.floor((limit+gap)/(stride*minScale))));
- function arrange(target){
-  let best=null;
-  for(let rows=1;rows<=maxRows;rows++)for(let columns=Math.min(maxColumns,Math.ceil(target/rows));columns>=1;columns--){
-   const count=Math.min(target,columns*rows);
-   if(best&&best.slots.length>count)break;
-   const margin=count<target?30:17,room=height*.45-margin;
-   const radius=Math.max(stride*4.8,stride*(columns-1)/(rows>1?.5:.54));
-   const lengths=Array.from({length:rows},(_,r)=>Math.floor(count/rows)+Number(r<count%rows));
-   const coords=[],lines=[];
-   let top=Infinity,bottom=-Infinity,extent=0,inner=radius;
-   for(let line=rows-1;line>=0;line--){
-    const size=lengths[line],start=lengths.slice(0,line).reduce((a,b)=>a+b,0);
-    const pitch=2*Math.atan(stride/(2*inner)),r=inner+cardHeight/2;
-    // Alternating tracks put the centre of a skill above the gap between two others.
-    const shift=size>1&&rows>1&&(size===lengths[line+1]||size===lengths[line-1])?(line%2?.20:-.20):0;
-    lines[line]={start,size};
-    for(let j=0;j<size;j++){
-     const angle=(j-(size-1)/2+shift)*pitch,cs=Math.cos(angle),sn=Math.sin(angle);
-     const x=r*sn,y=-r*cs,hy=(cardWidth*Math.abs(sn)+cardHeight*cs)/2;
-     top=Math.min(top,y-hy);bottom=Math.max(bottom,y+hy);
-     extent=Math.max(extent,Math.abs(x)+(cardWidth*cs+cardHeight*Math.abs(sn))/2);
-     coords[start+j]={x,y,angle,line}
-    }
-    inner=Math.hypot(inner+cardHeight,cardWidth/2)+gap
+ const span=width-30,room=height*.355,margin=18,gap=7;
+ const step=cardWidth+gap,inner=step*13,radial=Math.hypot(cardWidth/2,inner+cardHeight)-inner+gap;
+ const pitch=2*Math.atan(step/(2*inner));
+ const floor=Math.min(.81,124/cardWidth,50/cardHeight);
+ const maxRows=Math.min(n,Math.max(1,Math.floor((room-margin+gap)/(radial*floor))));
+ const maxCols=Math.max(1,Math.floor((span+gap)/(step*floor)));
+ let best;
+ for(let rows=1;rows<=maxRows;rows++){
+  const outer=inner+(rows-1)*radial+cardHeight/2;
+  for(let cols=Math.min(maxCols,Math.ceil(n/rows));cols>0;cols--){
+   const theta=(cols-1)*pitch/2,cs=Math.cos(theta),sn=Math.sin(theta);
+   const across=2*outer*sn+cardWidth*cs+cardHeight*sn;
+   const top=outer+cardHeight/2,bottom=inner*cs-cardWidth*sn/2;
+   const scale=Math.min(1,span/across,(room-margin)/(top-bottom));
+   if(scale<floor&&cols*rows>1)continue;
+   const capacity=rows*cols,shown=Math.min(capacity,n);
+   const score=scale-rows*.071;
+   if(!best||shown>best.shown||shown===best.shown&&score>best.score){
+    best={rows,cols,capacity,shown,score,pitch,depth:margin+(top-bottom)*scale,
+     pivot:height-margin+bottom*scale,radius:outer*scale,radial:radial*scale,
+     w:cardWidth*scale,h:cardHeight*scale}
    }
-   const zoom=Math.min(1,limit/(extent*2),room/(bottom-top));
-   if(zoom<minScale&&count>1)continue;
-   const score=zoom-.081*(rows-1);
-   if(best&&best.slots.length===count&&best.score>=score)continue;
-   const w=cardWidth*zoom,h=cardHeight*zoom;
-   const slots=coords.map(({x,y,angle,line})=>({
-    x:width/2+x*zoom,y:height-margin+(y-bottom)*zoom,w,h,angle,line
-   }));
-   best={slots,lines,score,depth:margin+(bottom-top)*zoom,w,h}
   }
-  return best
  }
- const capacity=arrange(Infinity);
- return capacity.slots.length<n?capacity:arrange(n)
+ return best
 }
-
+function groupStart(index,size,total){
+ return size>0?Math.floor(clip(index,0,Math.max(0,total-1))/size)*size:0
+}
+function groupTurn(id,x,y,first,size,total,select,dark=true){
+ const ink=dark?'#b5cce7':'#465e79';
+ const last=Math.min(first+size,total);
+ digit((first+1)+'–'+last+' / '+total,x,y,13,ink,'center');
+ for(const d of [-1,1]){
+  const dest=groupStart(first+d*size,size,total);
+  if(dest===first)continue;
+  const at=x+d*82;
+  const hot=ui.region(id+'/'+dest,at-20,y-14,40,28,{click:()=>select(dest)});
+  polyline([at-3*d,y-5,at+3*d,y,at-3*d,y+5],null,hot?(dark?WHITE:BLUE):ink,2)
+ }
+}
 const handId=c=>'hand/'+(c.instance_id??uid(c));
 const handNode=(card,index)=>({id:handId(card),hand:true,index,card,doc:sheetFor(card,0),refs:[handRef(card)]});
 const palm={
- reset(){this.layout=null;this.signature='';this.tracks=new Map();this.first=0;this.depth=0;this.shift=false;this.source=null},
- get extent(){return this.layout?.slots.length||0},
- get last(){return Math.max(0,hand.length-this.extent)},
+ reset(){
+  this.layout=null;this.signature='';this.tracks=new Map();this.first=0;this.angle=0;
+  this.depth=0;this.shift=false;this.source=null;this.sweep=0;this.rearm=false;this.settled=false
+ },
+ get extent(){return this.layout?.capacity||0},
+ get last(){
+  const q=this.layout;
+  return q?Math.max(0,Math.ceil(hand.length/q.rows)-q.cols)*q.rows:0
+ },
  bank(shift){return this.first+(shift&&this.extent>10?10:0)},
  get reserve(){return Math.max(this.depth,ui.fan?this.layout?.depth||0:0)},
  aim(index){
-  if(index>=this.first&&index<this.first+this.extent)return;
-  const stride=this.layout?.lines[0]?.size||1;
-  const from=index<this.first?index:index-this.extent+stride;
-  this.jump(Math.floor(from/stride)*stride)
+  if(!this.layout||index>=this.first&&index<this.first+this.extent)return;
+  this.jump(index<this.first?index:index-this.extent+this.layout.rows)
  },
  jump(index){
-  const next=clip(Math.round(index),0,this.last);
+  const q=this.layout;if(!q)return;
+  const next=clip(Math.floor(index/q.rows)*q.rows,0,this.last);
   if(next===this.first)return;
-  this.first=next;ui.over=null;ui.hoverArmed=false;ui.preview=null;
-  this.tracks.clear()
+  this.first=next;ui.over=null;ui.hoverArmed=false;ui.preview=null;this.rearm=true;this.settled=false
  },
- scroll(steps){
-  if(!this.last)return;
-  this.jump(this.first+steps*this.layout.lines[0].size)
- },
- edges(chosen){
-  const width=Math.min(U-64,hand.length*16),start=C-width/2;
-  const bins=Math.min(hand.length,Math.floor(width/2)),step=width/bins;
-  const focus=ui.over?.hand?ui.over.index:ui.selected;
-  const y=H+26*(1-ui.fanOpen);
-  // Project every card onto the bottom edge in backend order. Multiple
-  // entries share a paint sample only when closer than two pixels.
-  for(let j=0;j<bins;j++){
-   const i=Math.floor(j*hand.length/bins),c=hand[i];
-   const shown=i>=this.first&&i<this.first+this.extent;
-   const marked=i===focus||chosen.has(c.instance_id);
-   const x=start+j*step,crest=1-(2*(j+.5)/bins-1)**2;
-   const top=y-5-crest*6-(shown?7:0)-(marked?5:0);
-   const tilt=Math.min(3,step*.28),edge=Math.max(1,step-Math.min(1.5,step*.12));
-   g.save();g.globalAlpha=marked||shown?1:.33;
-   polyline([x,y,x+tilt,top,x+edge+tilt,top,x+edge,y],characterInk(c.character_id,0));
-   if(marked||shown)line(x+tilt,top,x+edge+tilt,top,marked?GOLD:WHITE,marked?3:1);
-   g.restore()
-  }
-  const scrub=x=>this.jump((x-start)*hand.length/width-this.extent/2);
-  ui.region('handEdges',start-6,H-27,width+12,27,{scrub})
+ rotate(e){
+  const delta=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;
+  const now=performance.now();
+  if(now-this.lastWheel>165||delta*this.sweep<0)this.sweep=0;
+  this.lastWheel=now;
+  this.sweep+=e.deltaMode||Math.abs(delta)>=50?Math.sign(delta):delta/64;
+  const steps=Math.trunc(this.sweep);
+  if(steps){this.sweep-=steps;this.jump(this.first+steps*this.layout.rows)}
  },
  prepare(dt){
-  const visible=hand.length&&!state.hotseat_handoff_side;
-  if(!visible){this.depth=0;this.first=0;this.layout=null;this.source=null;this.tracks.clear();ui.fanOpen=0;return}
+  if(!hand.length||state.hotseat_handoff_side){
+   if(this.layout)this.reset();
+   ui.fanOpen=0;return
+  }
   const open=ui.fan||ui.drag||input.anchor.startsWith('hand/');
   if(!open&&ui.fanOpen<.006){this.depth=0;this.tracks.clear();return}
   const key=[U,H,hand.length,appearance.width].join('/');
   if(key!==this.signature||this.source!==hand){
-   const w=clip(appearance.width,160,210);
-   // The slot comes from the template, never from wrapping a particular title.
-   const h=Math.round(w*.365);
-   const lead=this.source?.[this.first]?.instance_id,tail=this.last&&this.first===this.last;
+   const w=clip(Math.round(appearance.width*cardScale.mini),140,196),h=Math.max(56,Math.round(w*.39));
+   const lead=this.source?.[this.first]?.instance_id;
    this.layout=planHand(hand.length,U,H,w,h);
    const keep=this.first&&lead!=null?hand.findIndex(c=>c.instance_id===lead):-1;
-   this.first=clip(tail?this.last:keep<0?this.first:keep,0,this.last);
+   const {rows,pitch}=this.layout;
+   this.first=clip(Math.floor((keep<0?this.first:keep)/rows)*rows,0,this.last);
+   this.angle=this.first/rows*pitch;
    this.signature=key;this.source=hand
   }
+  const target=this.first/this.layout.rows*this.layout.pitch;
+  this.angle=blend(this.angle,target,1-Math.exp(-dt*18));
+  if(Math.abs(target-this.angle)<.00045){
+   this.angle=target;
+   if(this.rearm){this.rearm=false;this.settled=true}
+  }
   ui.fanOpen=blend(ui.fanOpen,open?1:0,1-Math.exp(-dt*19));
-  const depth=ui.fanOpen*this.layout.depth;
-  this.depth=open?Math.max(depth,blend(this.depth,depth,1-Math.exp(-dt*19))):depth;
+  this.depth=ui.fanOpen*this.layout.depth;
   if(ui.fanOpen<.006){this.depth=0;this.tracks.clear()}
  },
- inReach(x,y){return x<U&&y>=H-this.reserve-28},
+ inReach(x,y){return x<U&&y>=H-this.reserve-24},
  draw(dt){
   if(!this.depth)return;
   const visible=[],seen=new Set(),open=ui.fanOpen;
+  const q=this.layout,{rows,cols,pitch,w,h}=q;
+  const from=Math.max(0,Math.floor(this.angle/pitch)-1)*rows;
+  const end=Math.min(hand.length,(Math.ceil(this.angle/pitch)+cols+1)*rows);
   const approach=1-Math.exp(-dt*24);
   const owner=ui.hoverArmed&&ui.over?.actor&&ui.selected<0&&!ui.drag?ownerFocus(0):null;
   const chosen=new Set(input.chosen.map(k=>view.byId.get(k)?.target?.instance_id).filter(v=>v!=null));
-  for(const [offset,slot] of this.layout.slots.entries()){
-   const index=this.first+offset,c=hand[index],id=handId(c);
+  for(let index=from;index<end;index++){
+   const c=hand[index],id=handId(c),row=index%rows,col=Math.floor(index/rows);
+   const count=this.last?cols:Math.ceil((hand.length-row)/rows);
+   const theta=(col-(count-1)/2)*pitch-this.angle;
+   const r=q.radius-row*q.radial;
+   const x=C+r*Math.sin(theta),y=q.pivot-r*Math.cos(theta)+(1-open)*(q.depth+h);
+   const edge=clip((U/2+w*.51-Math.abs(x-C))/w,0,1);
+   if(!edge)continue;
    seen.add(id);
    const selected=ui.selected===index||chosen.has(c.instance_id);
-   const raised=ui.over?.id===id&&!ui.drag||selected;
+   const raised=!this.rearm&&ui.over?.id===id&&!ui.drag||selected;
    let p=this.tracks.get(id);
-   if(!p){
-    p={x:slot.x,y:slot.y,angle:slot.angle,lift:0,fade:0};
-    this.tracks.set(id,p)
-   }
-   for(const k of ['x','y','angle'])p[k]=blend(p[k],slot[k],approach);
+   if(!p){p={lift:0,fade:0};this.tracks.set(id,p)}
    p.lift=blend(p.lift,raised?1:0,approach);
-   const x=blend(C,p.x,.68+.32*open),y=p.y+(1-open)*(this.layout.depth+slot.h);
    p.fade=blend(p.fade,owner&&c.character_id!==owner&&!selected ? .47 : 0,approach);
-   visible.push({c,index,x,y,id,selected,angle:p.angle*open,w:slot.w,h:slot.h,lift:p.lift,fade:p.fade})
+   visible.push({c,index,x,y,id,selected,angle:theta,w,h,lift:p.lift,fade:1-(1-p.fade)*edge})
   }
   for(const id of this.tracks.keys())if(!seen.has(id))this.tracks.delete(id);
-  // The last card drawn wins a hit when faces overlap.
   visible.sort((a,b)=>a.lift-b.lift);
+  clipRect(0,0,U,H);
+  if(this.rearm)ui.region('fanMotion',0,H-this.depth-10,U,this.depth+10,{turning:true,click:()=>{}});
   for(const p of visible)this.face(p);
-  if(this.last&&open>.5)this.edges(chosen)
+  g.restore()
  },
  face(p){
   const {c,index,id,x,y,angle,w,h,selected,lift}=p;
@@ -4518,11 +4607,10 @@ const palm={
   const cs=Math.cos(angle),sn=Math.sin(angle);
   const bounds=miniBounds(c,0,w,h),cw=bounds.width,ch=bounds.height;
   const l=x-cw/2,t=y-ch/2;
-  const rise=Math.min(9,h*.13),gain=.06;
-  const shift=lift*rise,zoom=1+gain*lift;
+  const rise=Math.min(8,h*.13),shift=lift*rise;
   const dim=(view.picking||view.decision.required)&&!playable&&!selected;
   g.save();g.globalAlpha*=1-p.fade;
-  g.translate(x,y);g.rotate(angle);g.translate(0,-shift);g.scale(zoom,zoom);g.translate(-x,-y);
+  g.translate(x,y);g.rotate(angle);g.translate(0,-shift);g.translate(-x,-y);
   g.save();
   g.shadowColor=lift>.3?'#15253954':'#1c344329';
   g.shadowOffsetY=(3+lift*4)*px;g.shadowBlur=(6+lift*7)*px;
@@ -4530,16 +4618,17 @@ const palm={
   cardAt(c,0,l,y,cw,ch,id,{hand:true,index,refs:[ref],selected,dim,bounds});
   const node=ui.nodes.at(-1);
   // Project the lifted, rotated face rather than reserving the entire hand.
-  node.edge={x:x+sn*rise,y:y-cs*rise-(1+gain)*(Math.abs(sn)*cw+cs*ch)/2};
+  node.edge={x:x+sn*rise,y:y-cs*rise-(Math.abs(sn)*cw+cs*ch)/2};
   node.contains=(mx,my)=>{
+   if(mx>=U||this.rearm)return false;
    const dx=mx-x,dy=my-y,u=dx*cs+dy*sn,v=dy*cs-dx*sn;
    return Math.abs(u)<=cw/2+2&&Math.abs(v)<=ch/2+2||
-    Math.abs(u)<=cw*zoom/2&&Math.abs(v+shift)<=ch*zoom/2
+    Math.abs(u)<=cw/2&&Math.abs(v+shift)<=ch/2
   };
   const key=index-this.bank(this.shift);
   if(!input.menuKeys&&key>=0&&key<10){
    const label=(key+1)%10;
-   if(this.layout.lines.length===1)digit(label,x,y+ch/2+9,13,selected?BLUE:MUTED,'center');
+   if(!this.last&&this.layout.rows===1)digit(label,x,y+ch/2+9,13,selected?BLUE:MUTED,'center');
    else if(this.shift){
     const icon=bounds.item.zones.find(z=>z.name==='miniMark');
     const at=icon?l+(icon.x+icon.w/2)*bounds.scale:l+13;
@@ -4552,13 +4641,16 @@ const palm={
 
 function accessories(){
  if(!relics.length)return;
- const count=Math.min(Math.max(1,Math.floor((U-80)/48)),relics.length);
- ui.relic=clip(ui.relic,0,relics.length-count);
+ const columns=Math.max(1,Math.floor((U-44)/43)),capacity=columns*2;
+ ui.relic=groupStart(ui.relic,capacity,relics.length);
+ const count=Math.min(capacity,relics.length-ui.relic);
+ if(relics.length>capacity)groupTurn('relics',C,195,ui.relic,capacity,relics.length,n=>ui.relic=n,false);
  for(let j=0;j<count;j++){
-  const r=relics[j+ui.relic],name=r.name||String(r),x=C+(j-(count-1)/2)*48,y=137;
+  const row=Math.floor(j/columns),size=Math.min(columns,count-row*columns);
+  const r=relics[j+ui.relic],name=r.name||String(r),x=C+(j%columns-(size-1)/2)*43,y=131+row*33;
   const sprite=pic.get(r.id)||pic.get('@'+r.id);
-  if(sprite)g.drawImage(sprite,x-14,y-14,28,28);else txt(name,x,y,14,INK,'center',true,45);
-  ui.region('relic/'+(j+ui.relic),x-23,y-18,46,36,{relic:true,doc:notes(name,r.description||'')})
+  if(sprite)g.drawImage(sprite,x-14,y-14,28,28);else txt(name,x,y,12,INK,'center',true,41);
+  ui.region('relic/'+(j+ui.relic),x-21,y-16,42,32,{relic:true,doc:notes(name,r.description||'')})
  }
 }
 function railRow(q,y,depth){
@@ -4738,18 +4830,22 @@ function sidebar(){
  const itemH=input.subject?43:cardRows?72:items.some(o=>o.description||o.method?.costs.length)?60:44;
  const railH=pairs.length?Math.min(overview(),Math.max(100,(bottom-80-infoHeight)*.46)):0;
  function overview(){return 26+pairs.length*80}
- const slots=clip(Math.floor((bottom-90-railH-infoHeight)/itemH),1,items.length||1);
- const shown=Math.min(items.length,slots,9);
- input.visible=shown;
- const start=lead?75:bottom-shown*itemH-infoHeight;
+ const room=bottom-90-railH-infoHeight;
+ const overflow=items.length>Math.max(1,Math.min(9,Math.floor(room/itemH)));
+ const reserve=overflow?30:0;
+ const capacity=input.capacity=clip(Math.floor((room-reserve)/itemH),1,9);
+ input.offset=groupStart(input.cursor>=0?input.cursor:input.offset,capacity,items.length);
+ const shown=input.visible=Math.min(items.length-input.offset,capacity);
+ const start=lead?75:bottom-Math.min(capacity,items.length)*itemH-infoHeight-reserve;
  ui.choiceY=start;ui.choiceEnd=bottom;
- const rowH=80,allHeight=start-95;
- ui.rowCount=Math.max(1,Math.floor(allHeight/rowH));
- ui.rail=clip(ui.rail,0,Math.max(0,pairs.length-ui.rowCount));
+ const rowH=80,allHeight=start-101;
+ const turn=pairs.length*rowH>allHeight;
+ ui.rowCount=Math.max(1,Math.floor((allHeight-(turn?30:0))/rowH));
+ ui.rail=groupStart(ui.rail,ui.rowCount,pairs.length);
  if(pairs.length){
   for(let i=0;i<2;i++)txt(groups[i].name,U+(i?.75:.25)*R,80,14,light[i],'center',true,R/2-38);
   for(let j=0;j<ui.rowCount&&ui.rail+j<pairs.length;j++)railRow(pairs[ui.rail+j],96+(j+.5)*rowH,rowH);
-  if(pairs.length>ui.rowCount)scrollMark(96,rowH*ui.rowCount,ui.rail,ui.rowCount,pairs.length)
+  if(pairs.length>ui.rowCount)groupTurn('clashes',U+R/2,111+rowH*ui.rowCount,ui.rail,ui.rowCount,pairs.length,n=>ui.rail=n)
  }
  if((title||shown||desc)&&!state.hotseat_handoff_side){
   box(U+5,start-5,R-5,bottom-start+5,'#10223a');
@@ -4765,12 +4861,12 @@ function sidebar(){
    txt(desc,x+6,start+offset+11,15,'#c2d3e7','left',false,R-52);
    ui.region('description',x,start+offset,R-32,infoHeight-offset,{doc:notes(d.title,desc)})
   }
-  input.offset=clip(input.offset,0,Math.max(0,items.length-shown));
+  const listTop=start+infoHeight;
   for(let j=0;j<shown;j++){
    const k=j+input.offset;
    choiceRow(items[k],start+infoHeight+itemH*(j+.5),k,itemH)
   }
-  if(shown<items.length)scrollMark(start+infoHeight,itemH*shown,input.offset,shown,items.length)
+  if(overflow)groupTurn('choices',U+R/2,listTop+capacity*itemH+15,input.offset,capacity,items.length,n=>input.turnTo(n))
  }
  for(const [j,group] of available.entries()){
   const w=(R-28)/available.length,k={place:'Q',replace:'E',stage:'R'}[group];
@@ -4780,10 +4876,7 @@ function sidebar(){
  }
  footer()
 }
-function scrollMark(y,h,index,size,total){
- box(W-6,y,3,h,'#59728b40');
- box(W-6,y+h*index/total,3,h*size/total,'#8ca8c8')
-}
+
 
 
 const point=e=>({x:e.clientX/S,y:e.clientY/S});
@@ -4793,7 +4886,6 @@ function pointer(e){
  if(down){
   const dx=p.x-down.x,dy=p.y-down.y;
   if(Math.hypot(dx,dy)>6)down.moved=true;
-  if(down.n?.scrub)down.n.scrub(p.x);
   if(down.moved&&down.n?.panel){
    down.n.panel.x=down.left+dx;down.n.panel.y=down.top+dy
   }
@@ -4809,7 +4901,6 @@ surface.onpointerdown=e=>{
  pointer(e);
  const n=ui.find(),p=n?.panel;
  if(p)ui.raise(p);
- if(n?.scrub)n.scrub(ui.mouse.x);
  const preview=n?.doc&&n.doc.key===ui.preview?.doc.key?ui.preview:null;
  ui.pointerDown={...point(e),id:e.pointerId,n,preview,moved:false,left:p?.x,top:p?.y,version:state.position};
  surface.setPointerCapture(e.pointerId)
@@ -4821,7 +4912,7 @@ surface.onpointerup=e=>{
  ui.pointerDown=null;
  if(d.version!==state.position||busy)return;
  const n=ui.find(point(e));
- if(d.n?.panel||d.n?.scrub)return;
+ if(d.n?.panel)return;
  if(d.moved){
   if(d.n?.refs&&!view.picking&&n?.refs)input.drop(d.n,n)
  }else if(d.n?.id===n?.id){
@@ -4846,16 +4937,12 @@ surface.addEventListener('wheel',e=>{
  if(!state||appearance.opened)return;
  e.preventDefault();
  const p=point(e),n=ui.find(p),step=Math.sign(e.deltaY||e.deltaX);
- if(n?.panel)n.panel.scroll=clip(n.panel.scroll+step*88,0,n.panel.max);
- else if(n?.relic)ui.relic+=step;
- else if(palm.last&&ui.fan&&!e.shiftKey&&(n?.hand||n?.scrub||!n&&palm.inReach(p.x,p.y)))palm.scroll(step);
- else if(ui.preview?.max&&n?.doc&&(!e.shiftKey||n.hand&&palm.last)){
+ if(n?.panel?.max)n.panel.scroll=clip(n.panel.scroll+step*88,0,n.panel.max);
+ else if(!ui.pointerDown&&ui.fan&&palm.last&&!n?.panel&&(n?.hand||n?.turning||!n&&palm.inReach(p.x,p.y))){
+  palm.rotate(e)
+ }else if(ui.preview?.max&&n?.doc&&ui.preview.doc.key===n.doc.key){
   ui.follow=false;ui.peek=clip(ui.peek+step*95,0,ui.preview.max)
- }else if(p.x>=U){
-  if(p.y>=ui.choiceY&&p.y<ui.choiceEnd&&input.menu.length>input.visible){
-   input.offset=clip(input.offset+step,0,input.menu.length-input.visible);input.cursor=-1
-  }else ui.rail+=step
- }else if(n?.hand||palm.inReach(p.x,p.y))palm.scroll(step);
+ }else return;
  redraw()
 },{passive:false});
 window.onkeydown=e=>{
@@ -4890,7 +4977,8 @@ window.onkeydown=e=>{
   palm.jump(k==='Home'?0:palm.last)
  }else if(k==='PageDown'||k==='PageUp'){
   const p=ui.panels.at(-1),d=k==='PageDown'?1:-1;
-  if(p)p.scroll+=p.h*.72*d;
+  if(p?.max)p.scroll+=p.h*.72*d;
+  else if(ui.mouse.x>=U&&ui.mouse.y>=ui.choiceY&&ui.mouse.y<ui.choiceEnd&&input.menu.length>input.capacity)input.turnTo(input.offset+d*input.capacity);
   else if(ui.fan&&palm.last&&ui.mouse.x<U)palm.jump(palm.first+d*palm.extent);
   else ui.rail+=d*ui.rowCount
  }else if(k==='KeyL')ui.pin(journal());
@@ -4920,7 +5008,7 @@ function paint(now){
   units();g.restore();
   band();accessories();palm.draw(elapsed);sidebar();
   for(const flight of ui.flights)flight();
-  inspections();appearance.info();ui.move();redraw()
+  inspections();appearance.info();ui.move(palm.settled);palm.settled=false;redraw()
  }else txt('光点计划 III',W/2,H/2,30,INK,'center',true);
  if(notice){
   const y=H*.67;
