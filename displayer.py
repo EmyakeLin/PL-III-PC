@@ -5,6 +5,7 @@ from entry.predicates import compile_value, read_value
 from game import Game
 from models.card import COMPARISON_SIGNS, CardState, allows_interception, describe_entry, describe_range_traits
 from models.dice import Dice
+from models.conditions import skill_state_allows
 from models.opcode import OpCode
 from pipeline import pipeline_steps
 
@@ -106,6 +107,8 @@ def _printed_die(spec):
     return {
         "type": die.type, "printed_level": None if die.type == "skip" else die.printed_level.value,
         "no_hit_carrier": spec.get("no_hit_carrier", False),
+        "default_active": (die.type != "skip" and not spec.get("passive_activation")
+                           and skill_state_allows({}, spec.get("requires_skill_state"))),
         "roll_max": None if die.type == "skip" else die.roll_max, "base_value": die.base_value,
         "range_traits": [*describe_range_traits(spec), *die.score_traits(),
                          *(["被动激活"] if spec.get("passive_activation") else [])],

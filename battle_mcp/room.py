@@ -601,6 +601,20 @@ class Room:
 
         view_for_engine = eff_side if self.started else None
         frame = self.engine.state(view_for_engine)
+        # A lone skill can be presented before its first die resolves a target.
+        # Never consume a pending target order or expose another human's preference.
+        combat = frame.get("combat")
+        if combat and self.bot_side and eff_side in SEATS and combat["kind"] == "regular":
+            players = {p.side: p for p in self.engine.game.players}
+            lanes = [(s["side"], lane) for s in combat["sides"]
+                     for lane in (s, s.get("rear")) if lane and lane.get("card_id")]
+            if len({side_id for side_id, _ in lanes}) == 1:
+                for side_id, lane in lanes:
+                    player = players[side_id]
+                    if lane.get("target_id") is None and lane.get("die") is None and player.target_order is None:
+                        focus = player.get_default_target(players[3 - side_id])
+                        if focus is not None:
+                            lane["focus_target_id"] = focus.id
         options = self._options(eff_side) if eff_side in SEATS else []
         journal = self._journal[eff_side]
         history_start = max(self._history_start[eff_side], len(journal) - 100)

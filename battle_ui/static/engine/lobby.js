@@ -309,6 +309,12 @@ async function chooseVariant(choice) {
   }
 }
 
+function battleView(url) {
+  const view = new URL(url, location.origin);
+  view.pathname = view.pathname.replace(/\/canvas\/$/, '/canvas/arena.html');
+  return view.pathname + view.search + view.hash;
+}
+
 async function start(teams) {
   if (pending) return;
   pending = true;
@@ -320,6 +326,10 @@ async function start(teams) {
       body: JSON.stringify({ mode: mode.id, variant: variant.id, roster: teams, ruleset: draft.ruleset }),
     });
     const names = new Map(lineup.catalog.map(c => [c.id, c.name]));
+    // Keep invitations, online seating and hotseat handoffs on their existing route.
+    if (mode.id === 'challenge' || (mode.id === 'regular' && variant.id === 'solo')) {
+      room.play_url = battleView(room.play_url);
+    }
     const teamLabel = (team) => {
       const first = names.get(team[0]) || team[0];
       return team.length > 1 ? `${first}等${team.length}人` : first;
@@ -478,8 +488,9 @@ async function resume(room) {
   if (tok) headers.Authorization = 'Bearer ' + tok;
   const path = '/rooms/' + room.id + '/api/';
   try {
-    await request(path + 'canvas/state', { method: 'POST', headers, body: '{}' });
-    location.assign(invite.href);
+    const snapshot = await request(path + 'canvas/state', { method: 'POST', headers, body: '{}' });
+    const solo = snapshot?.started && snapshot.bot_side && !snapshot.hotseat && snapshot.seat_role === 'player';
+    location.assign(solo ? battleView(invite.href) : invite.href);
   } catch (error) {
     if (error.status === 404 || error.status === 403) {
       forgetRoom(room.id);

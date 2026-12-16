@@ -1203,6 +1203,7 @@ class BattleMatch:
                     "character_id": character.id,
                     "character_name": character.name,
                     "card_id": entry["card_id"],
+                    "target_id": entry.get("target_id"),
                     "die_number": die_num,
                     "range_deficit": entry["range_deficit"],
                     **die,
@@ -1342,8 +1343,10 @@ class BattleMatch:
                 elif node == "after_dice_hit" and die:
                     self._emit_unannounced_rolls(combat, sides_filter={player.side})
                     mark_seq = self._hit_marks.pop((player.side, lane), None)
-                    target = pipe.target or next((c for c in next(
-                        p for p in game.players if p is not player).characters if c.is_alive), None)
+                    # The projected die honours redirection. A target may already have
+                    # died at this beat, so never search for a surviving substitute.
+                    target = next((c for p in game.players if p is not player
+                                   for c in p.characters if c.id == entry.get("target_id")), None)
                     attack = "单方面攻击" if die["result"] is None else "进攻"
                     if target is not None:
                         actions.append(
@@ -1353,6 +1356,9 @@ class BattleMatch:
                         self.presentation.emit_at(
                             mark_seq,
                             "combat_strike",
+                            duel_kind=combat["kind"],
+                            duel_number=combat["duel_number"],
+                            round_id=combat["round_id"],
                             attacker_side=player.side,
                             lane=lane,
                             attacker_id=character.id,
@@ -1361,6 +1367,7 @@ class BattleMatch:
                             target_id=target.id,
                             target_name=target.name,
                             die_type=die["type"],
+                            position=die.get("position"),
                             die_number=entry.get("die_number"),
                             one_sided=die["result"] is None,
                             card_id=entry.get("card_id"),
