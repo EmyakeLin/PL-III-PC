@@ -3912,7 +3912,11 @@ const ui={
     if(c)panel.doc=sheetFor(c,d.i);
     else this.close(panel)
    }
-   if(d.refresh)panel.doc=d.refresh()
+   if(d.refresh){
+    const fresh=d.refresh();
+    if(fresh)panel.doc=fresh;
+    else this.close(panel)
+   }
   }
  },
  region(id,x,y,w,h,props={}){
@@ -3953,11 +3957,9 @@ function actorSheet(a){
  const armor=Object.entries(c.shields||{}).filter(([,v])=>v).map(([k,v])=>({normal:'护盾',reinforced:'强化护盾',concept:'概念护盾'}[k]||k)+' '+v);
  const bars=['生命 '+c.hp+' / '+c.max_hp];
  if(c.max_lightcore_hp)bars.push('光核 '+c.lightcore_hp+' / '+c.max_lightcore_hp);
+ if(c.speed!=null)bars.push('速度 '+c.speed);
  if(c.duels?.max!=null)bars.push('交锋 '+(c.duels.used??'—')+' / '+c.duels.max);
  rows.push({title:bars.join('    '),text:armor.join('    ')});
- for(const [k,v] of Object.entries(c.statuses||{})){
-  rows.push({title:k+'  '+v,text:statusText(c,k)})
- }
  const profile=fromBook(c.id,i)||{};
  for(const [key,count] of Object.entries(c.ability_effects||{}))rows.push({title:(key)+' × '+count,text:cat.ability_effects?.[key]});
  for(const die of c.reserved_dice||[])rows.push({title:die.skill+' · 第 '+die.position+' 骰',text:'迎击剩余 '+die.remaining+' 次'});
@@ -3971,6 +3973,32 @@ function statusText(c,k){
  const detail=c.status_details?.[k];
  const note=detail?.description||cat?.statuses?.[k]||STATUS[k]?.description||STATUS[k]?.text||'';
  return [Array.isArray(note)?note.join('\n'):note,...(Array.isArray(detail)?detail:[])].filter(Boolean).join('\n')
+}
+function statusListDoc(i,characterId=null){
+ const p=groups[i],side=p.side,key='statuses/'+JSON.stringify([side,characterId]);
+ return cached(key,()=>{
+  const team=characterId==null,owner=team?p:person(characterId,i);
+  const stacks=team?p.team_statuses:owner?.statuses;
+  if(!stacks||!Object.keys(stacks).length)return null;
+  const source=team?{status_details:p.team_status_details}:owner;
+  const current=()=>{
+   const index=groups.findIndex(player=>player.side===side);
+   return index<0?null:statusListDoc(index,characterId)
+  };
+  const entries=new Map();
+  function entry(id){
+   if(!Object.hasOwn(stacks,id))return null;
+   if(!entries.has(id)){
+    const row={title:id+'  '+stacks[id],text:statusText(source,id)};
+    entries.set(id,{key:key+'/'+id,i,name:owner.name+' · '+row.title,row,rows:[{text:row.text}],
+     refresh:()=>current()?.entry(id)})
+   }
+   return entries.get(id)
+  }
+  // Only expand the whole collection when the overflow marker is inspected.
+  return {key,i,name:owner.name+' · 状态',entry,refresh:current,
+   get rows(){return Object.keys(stacks).map(id=>entry(id).row)}}
+ })
 }
 
 function notes(name,text,i=0){return {key:'info/'+i+'/'+name,name,rows:[{text}],i}}
@@ -4210,6 +4238,7 @@ function plateText(label,x,y,w,h,ink,numeric=false){
 }
 function paintStatuses(grid,x,y,id,i,owner,doc,reverse=false){
  const {list,columns,count,cells,dx}=grid;
+ if(!doc?.entry)doc=statusListDoc(i,owner?.id);
  for(let j=0;j<cells;j++){
   const col=j%columns,l=x+(reverse?-(col+1):col)*dx,top=y+Math.floor(j/columns)*21;
   if(j===count){
@@ -4231,7 +4260,7 @@ function paintStatuses(grid,x,y,id,i,owner,doc,reverse=false){
   g.lineJoin='round';g.lineWidth=2.6;g.strokeStyle='#f0f6ff';
   g.strokeText(text,l+dx-1,top+15);g.fillStyle=INK;g.fillText(text,l+dx-1,top+15);
   g.restore();
-  ui.region(id+'/status/'+key,l,top,dx,21,{doc:notes(key+'  '+n,statusText(owner,key),i)})
+  ui.region(id+'/status/'+key,l,top,dx,21,{doc:doc?.entry(key)})
  }
 }
 function actorPlate(a,xy,yy,size,quiet){
@@ -4254,7 +4283,7 @@ function actorPlate(a,xy,yy,size,quiet){
  resource(bar,c.hp,c.max_hp,'#18846a',4);
  if(c.max_lightcore_hp)resource(bar+6,c.lightcore_hp,c.max_lightcore_hp,'#c08735',3);
  if(hot)line(l,y+bar-1,l+w,y+bar-1,colors[i],1.5);
- paintStatuses(p.grid,l,y+p.start,a.key,i,c,doc);
+ if(p.grid.cells)paintStatuses(p.grid,l,y+p.start,a.key,i,c,statusListDoc(i,c.id));
  g.restore()
 }
 function units(){
@@ -4340,53 +4369,43 @@ function encounterSheets(){
 }
 
 
-const tone={navy:'#102138',paper:'#f5f9fd',fine:'#c5d3e2',quiet:'#8fa7bf',teal:'#047e78',amber:'#ad670a'};
+const tone={navy:'#102138',paper:'#f5f9fd',fine:'#c5d3e2',quiet:'#8fa7bf',teal:'#047e78'};
 function liveNotes(key,name,i,rows,refresh){return {key,name,i,rows,refresh}}
 const cardTitle=(id,i)=>fromBook(id,i)?.name||person(id,i)?.name||'';
-function quoteText(q){
- if(!q)return '';
- const unit=q.resource;
- const paid=[q.personal&&'个人 '+q.personal,q.common&&'通用 '+q.common].filter(Boolean).join(' + ');
- return [paid&&(q.uncertain?'约 ':'')+paid,
-  unit&&unit.status+' '+unit.amount+(unit.shortfall?'（缺 '+unit.shortfall+'）':''),q.shortfall&&'通用缺 '+q.shortfall].filter(Boolean).join(' · ')||'无需费用'
-}
-function budgetNotes(i){
- const p=groups[i],b=i?{}:view.budget,rows=[];
- rows.push({title:'通用余量 '+p.cost.available+'    已支付 '+p.cost.spent});
- for(const c of p.characters){
-  const n=c.cost?.available||0;
-  if(n)rows.push({title:c.name+'    个人 '+n,text:personPlan(i).get(c.id)?'待用 '+personPlan(i).get(c.id):''})
- }
- if(b.uses?.length)rows.push({title:'待用预计 '+b.planned+'    预计剩余 '+b.remaining});
- for(const u of b.uses||[]){
-  const c=view.cards.get(u.instance_id);
-  if(c)rows.push({title:c.name+'   '+cardTitle(c.character_id,i),text:quoteText(u)})
- }
- for(const e of view.facts.events.filter(e=>e.turn===f.turn&&e.side===p.side&&e.payment)){
-  const q=e.payment,who=cardTitle(e.character_id,i),what=fromBook(e.character_id,i)?.skills?.find(c=>c.id===e.card_id)?.name;
-  rows.push({title:[who,what].filter(Boolean).join(' · '),text:q.paid?'已付 '+q.cost+'    个人 '+(q.personal_paid??0)+'    通用 '+(q.common_paid??0):q.failure_reason})
- }
- return liveNotes('budget/'+i,'费用',i,rows,()=>budgetNotes(i))
-}
 function journal(){
  return liveNotes('journal','战况',0,[...(state.history||[])].reverse().map(text=>({text})),journal)
 }
-function teamInfo(i){
+function pileInfo(i){
  const p=groups[i],rows=[];
- for(const c of p.characters)rows.push({title:c.name+'    '+c.hp+' / '+c.max_hp,
-  text:['速度 '+c.speed,'交锋 '+(c.duels?.used??'—')+' / '+c.duels?.max,...Object.entries(c.statuses||{}).map(([k,v])=>k+' '+v)].join('   ')});
- for(const [k,v] of Object.entries(p.team_statuses||{}))rows.push({title:k+'  '+v,text:statusText({status_details:p.team_status_details},k)});
- for(const [name,list] of [['延迟弃牌',p.delayed_discard],['场外',p.out_of_combat]])if(list?.length)rows.push({title:name,text:list.map(c=>c.name).join('、')});
- return liveNotes('team/'+i,p.name,i,rows,()=>teamInfo(i))
+ for(const [name,list] of [['延迟弃牌',p.delayed_discard],['场外',p.out_of_combat]]){
+  if(list?.length)rows.push({title:name,text:list.map(c=>c.name).join('、')})
+ }
+ return rows.length?liveNotes('piles/'+i,'牌堆',i,rows,()=>pileInfo(i)):null
 }
-function costFocus(){
- const cursor=input.menu[input.cursor],n=ui.over;
- const c=ui.drag||hand[ui.selected];
- const candidates=n&&c?input.matches(n,new Set(view.matches(handRef(c))||[])):[];
- const item=n?.item??(candidates.length===1?candidates[0]:!n?.hand?cursor:null);
- if(item)return view.quote(view.cardFor(item),item);
- const source=n?.hand?n.card:c;
- if(source)return view.quote(source)
+// Resolve the actor and the prospective debit together. Looking at a
+// reference sheet or at an already placed skill never spends it again.
+function resourceFocus(){
+ const n=ui.over,selected=ui.drag||hand[ui.selected];
+ const cardFocus=(card,i,quote)=>({i,owner:quote?.character_id??card?.character_id,quote});
+ if(ui.drag&&n?.refs){
+  const moves=input.matches(n,new Set(view.matches(handRef(ui.drag))||[]));
+  if(moves.length===1)return cardFocus(ui.drag,0,view.quote(ui.drag,moves[0]))
+ }
+ if(ui.drag)return cardFocus(ui.drag,0,view.quote(ui.drag));
+ if(n?.hand)return cardFocus(n.card,0,view.quote(n.card));
+ const option=n?.item??(!n?.actor&&!n?.pair?input.menu[input.cursor]:null);
+ if(option){
+  const c=view.cardFor(option),q=view.quote(c,option);
+  return cardFocus(c,q?0:view.sideFor(option),q)
+ }
+ if(n?.pair&&n.card)return cardFocus(n.card,n.doc?.i,null);
+ if(n?.actor&&ui.hoverArmed)return {i:n.actor.i,owner:n.actor.id};
+ if(selected)return cardFocus(selected,0,view.quote(selected));
+ const a=ui.spotlight;
+ return a?{i:a.i,owner:a.id}:null
+}
+function ownerFocus(i,focus=resourceFocus()){
+ return focus?.i===i?focus.owner:null
 }
 function personPlan(i){
  return cached('funds/'+i,()=>{
@@ -4395,86 +4414,70 @@ function personPlan(i){
   return plan
  })
 }
-function ownerFocus(i){
- const n=ui.over;
- const actor=n?.actor,card=n?.doc?.card;
- if(ui.drag)return !i?ui.drag.character_id:null;
- if(n?.hand||n?.item||card&&n?.pair)return n.doc?.i===i?card?.character_id:null;
- if(ui.selected>=0)return !i?hand[ui.selected]?.character_id:null;
- if(actor&&ui.hoverArmed)return actor.i===i?actor.id:null;
- const obj=ui.panels.at(-1)?.doc;
- if(obj?.i===i&&(obj.actor||obj.card))return obj.actor?.id??obj.card.character_id;
- return ui.spotlight?.i===i?ui.spotlight.id:null
+// Project balances into runs of units. No labels, move descriptions or
+// receipts are part of the resource meter's input.
+function meterState(i,focus){
+ const p=groups[i],b=!i&&view.budget.side===p.side?view.budget:null;
+ const active=b?.active??view.budget.active??!!(p.cost.refill||p.cost.available||p.cost.spent);
+ if(!active)return {balance:'—',capacity:0,runs:[]};
+ const owner=ownerFocus(i,focus),q=!i&&focus?.i===i?focus.quote:null;
+ const pool=p.cost.available,remaining=b?.remaining??pool;
+ const balance=q?.plan_remaining??(q?.plan_remaining===null?remaining:q?.remaining??remaining);
+ const plan=personPlan(i),runs=[];
+ let capacity=0;
+ const append=(count,ink,mark=null,alpha=1)=>{
+  if(!(count>0))return;
+  runs.push({from:capacity,count,ink,mark,alpha});
+  capacity+=count
+ };
+ const pending='#ffda92',preview='#e1fbff';
+ const left=Math.min(remaining,balance),right=Math.max(remaining,balance);
+ append(left,colors[i]);
+ append(right-left,balance>remaining?'#73d1c5':'#64bdda',preview);
+ append(pool-right,'#e4aa4f',pending);
+ for(const a of p.characters){
+  const cash=a.cost?.available;
+  if(!a.alive||!cash)continue;
+  const used=Math.min(cash,plan.get(a.id)||0);
+  const forecast=q?.affordable&&q.character_id===a.id?Math.min(cash-used,q.personal||0):0;
+  const ink=characterInk(a.id,i),alpha=owner==null||owner===a.id?1:.16;
+  append(cash-used-forecast,ink,null,alpha);
+  append(forecast,ink,preview,alpha);
+  append(used,ink,pending,alpha)
+ }
+ return {balance,capacity,runs,shortfall:q?.shortfall}
 }
-// Draw by resource spans. The cost of a very large balance is bounded by the
-// meter width, even when a status or script grants thousands of points.
-function funds(i,p,x,width,balance,total,hover){
- const owner=ownerFocus(i),plan=personPlan(i),pool=p.cost.available;
- const personal=p.characters.filter(c=>c.alive&&c.cost?.available>0);
- const cap=personal.reduce((v,c)=>v+c.cost.available,pool);
- const step=Math.min(22,(width-8)/Math.max(1,cap)),gap=Math.min(3,step*.19);
- const block=(from,count,color,mark=null)=>{
-  if(count<=0)return;
+function funds(x,width,ink,{balance,capacity,runs,shortfall}){
+ digit(balance,x(35),26,31,shortfall?RED:ink,'center');
+ txt('通用',x(35),49,13,MUTED,'center',true);
+ const step=Math.min(22,(width-8)/Math.max(1,capacity)),gap=Math.min(3,step*.19);
+ for(const {from,count,ink:color,mark,alpha} of runs){
+  g.save();g.globalAlpha*=alpha;
   const pieces=step>=5?count:1,span=step*count/pieces;
   for(let j=0;j<pieces;j++){
    const l=69+from*step+j*span,r=l+span-(step>=5?gap:0);
    polyline([x(l+7),17,x(r+7),17,x(r),37,x(l),37],color);
    if(mark&&r-l>4)line(x(l+2),34,x(r),34,mark,2)
   }
- };
- const pending='#ffda92',preview='#e1fbff';
- const left=Math.min(total,balance),right=Math.max(total,balance);
- block(0,left,colors[i]);
- block(left,right-left,balance>total?'#73d1c5':'#64bdda',preview);
- block(right,Math.max(0,pool-right),'#e4aa4f',pending);
- let n=pool,waiting=0,amount=0;
- for(const a of personal){
-  const cash=a.cost.available,used=Math.min(cash,plan.get(a.id)||0);
-  const forecast=hover?.affordable&&hover.character_id===a.id?Math.min(cash-used,hover.personal):0;
-  const ink=characterInk(a.id,i),active=owner==null||owner===a.id;
-  // Occupancy comes from the balance. Focus affects opacity only.
-  g.save();
-  if(!active)g.globalAlpha*=.16;
-  block(n,cash-used-forecast,ink);
-  block(n+cash-used-forecast,forecast,ink,preview);
-  block(n+cash-used,used,ink,pending);
-  g.restore();
-  n+=cash;
-  if(active){waiting+=used;amount+=cash}
+  g.restore()
  }
- return {waiting,owner:owner!=null?person(owner,i):null,amount}
 }
 function band(){
- const focus=costFocus();
+ const focus=resourceFocus();
  box(0,0,U,64,'#f9fbfe');line(0,64,U,64,tone.fine,1.4);
  for(let i=0;i<2;i++){
-  const p=groups[i],dir=i?-1:1,x=t=>i?U-t:t,ink=colors[i],b=!i&&view.budget.side===p.side?view.budget:null;
-  const activeBudget=b?.active??view.budget.active??!!(p.cost.refill||p.cost.available||p.cost.spent);
-  const estimate=b?.planned??0,hover=i?null:focus;
-  const total=b?.remaining??p.cost.available;
-  const balance=hover?.plan_remaining??(hover?.plan_remaining===null?total:hover?.remaining??total);
-  const width=clip(C-259,82,205),left=i?U-69-width:69;
-  const control=ui.region('cost/'+i,left-(i?2:67),1,width+69,62,{doc:cached('cost'+i,()=>budgetNotes(i))});
-  const read=activeBudget?balance:'—';
-  digit(read,x(35),26,31,hover?.shortfall?RED:ink,'center');
-  txt('通用',x(35),49,13,MUTED,'center',true);
-  if(activeBudget){
-   const {waiting,owner,amount}=funds(i,p,x,width,balance,total,hover);
-   const selected=owner&&amount?owner.name+'  个人 '+amount:'';
-   const projected=estimate+waiting;
-   const msg=hover?quoteText(hover):selected||(b?.failed_count?b.failed_count+' 项不足':
-     projected?'待用 '+(b?.uncertain?'约 ':'')+projected:amount?'个人 '+amount:'');
-   if(msg)txt(msg,x(69+width/2),52,13,(hover?!hover.affordable:b?.failed_count)?RED:owner?characterInk(owner.id,i):!projected&&!hover?MUTED:tone.amber,'center',true,width+12)
-  }
-  if(control)line(left,62,left+width,62,ink,1.6);
+  const p=groups[i],x=t=>i?U-t:t,width=clip(C-259,82,205);
+  funds(x,width,colors[i],meterState(i,focus));
   const info=69+width+20,distance=Math.max(43,(C-info-51)/3);
   for(const [j,[k,value]] of [['deck',p.draw_count],['hand',p.hand_count],['speed',p.speed==null?'—':Number(Number(p.speed).toFixed(2))]].entries()){
    let mid=info+distance*(j+.5);
    icon(k,x(mid)-12,31,17,MUTED);
-   digit(value,x(mid)+10,30,16,INK,'center')
+   digit(value,x(mid)+10,30,16,INK,'center');
+   if(k==='deck'){
+    const doc=cached('piles/'+i,()=>pileInfo(i));
+    if(doc)ui.region('piles/'+i,x(mid)-distance/2,12,distance,37,{doc,noPeek:true,click:()=>ui.pin(doc)})
+   }
   }
-  const a=x(info),z=x(C-49);
-  ui.region('team/'+i,Math.min(a,z),3,Math.abs(z-a),55,{doc:cached('team'+i,()=>teamInfo(i))});
   if(p.side===f.first_side){
    line(x(C-90),62,x(C-46),62,'#bd862e',3);
    txt('先手',x(C-71),50,12,'#96610f','center',true)
@@ -4482,7 +4485,7 @@ function band(){
   const team=Object.entries(p.team_statuses||{});
   if(team.length){
    const grid=statusGrid(team,statusArea(C-92));
-   paintStatuses(grid,x(15),72,'team/'+i,i,{status_details:p.team_status_details},cached('team'+i,()=>teamInfo(i)),!!i)
+   paintStatuses(grid,x(15),72,'team/'+i,i,{status_details:p.team_status_details},statusListDoc(i),!!i)
   }
  }
  polyline([C-45,0,C+45,0,C+36,53,C,66,C-36,53],tone.navy);
@@ -4504,8 +4507,8 @@ function cardAt(c,i,x,y,w,h,id,props={}){
  const linked=(props.refs?.some(r=>input.has(r))||props.destinations?.some(o=>input.allowed.has(o)))&&(view.picking||input.scope||ui.drag);
  if(!c||c.hidden){
   const name=c?.hidden?'扣置':props.label||'';
+  if(name||linked)line(x+17,y,x+w-17,y,linked?'#dbba73':'#415674',1.3);
   if(name){
-   line(x+17,y,x+w-17,y,linked?'#dbba73':'#415674',1.3);
    const full=labelWidth(name,14,true),space=Math.min(w-48,full);
    box(x+(w-space)/2-9,y-10,space+18,20,props.bg||'#192d47');
    txt(name,x+w/2,y,14,hot||linked?GOLD:'#a1b6d0','center',true,space);
@@ -4642,8 +4645,10 @@ const palm={
   const from=Math.max(0,Math.floor(this.angle/pitch)-1)*rows;
   const end=Math.min(hand.length,(Math.ceil(this.angle/pitch)+cols+1)*rows);
   const approach=1-Math.exp(-dt*24);
-  const owner=ui.hoverArmed&&ui.over?.actor&&ui.selected<0&&!ui.drag?ownerFocus(0):null;
-  const chosen=new Set(input.chosen.map(k=>view.byId.get(k)?.target?.instance_id).filter(v=>v!=null));
+  const owner=!view.picking&&!input.scope&&ui.hoverArmed&&ui.over?.actor&&ui.selected<0&&!ui.drag?ownerFocus(0):null;
+  const inHand=r=>r?.type==='card'&&r.zone==='hand'&&r.side===groups[0].side;
+  const choosing=(view.picking||view.decision.required)&&input.list.some(o=>inHand(o.target)||!view.picking&&inHand(o.source));
+  const chosen=new Set(input.chosen.map(k=>view.byId.get(k)?.target).filter(inHand).map(subjectKey));
   for(let index=from;index<end;index++){
    const c=hand[index],id=handId(c),row=index%rows,col=Math.floor(index/rows);
    const count=this.last?cols:Math.ceil((hand.length-row)/rows);
@@ -4653,13 +4658,14 @@ const palm={
    const edge=clip((U/2+w*.51-Math.abs(x-C))/w,0,1);
    if(!edge)continue;
    seen.add(id);
-   const selected=ui.selected===index||chosen.has(c.instance_id);
+   const ref=handRef(c),selected=view.picking?chosen.has(subjectKey(ref)):ui.selected===index;
+   const dim=choosing&&!input.has(ref)&&!selected;
    const raised=!this.rearm&&ui.over?.id===id&&!ui.drag||selected;
    let p=this.tracks.get(id);
    if(!p){p={lift:0,fade:0};this.tracks.set(id,p)}
    p.lift=blend(p.lift,raised?1:0,approach);
    p.fade=blend(p.fade,owner&&c.character_id!==owner&&!selected ? .47 : 0,approach);
-   visible.push({c,index,x,y,id,selected,angle:theta,w,h,lift:p.lift,fade:1-(1-p.fade)*edge})
+   visible.push({c,index,x,y,id,ref,selected,dim,angle:theta,w,h,lift:p.lift,fade:1-(1-p.fade)*edge})
   }
   for(const id of this.tracks.keys())if(!seen.has(id))this.tracks.delete(id);
   visible.sort((a,b)=>a.lift-b.lift);
@@ -4669,13 +4675,11 @@ const palm={
   g.restore()
  },
  face(p){
-  const {c,index,id,x,y,angle,w,h,selected,lift}=p;
-  const ref=handRef(c),playable=input.has(ref);
+  const {c,index,id,x,y,angle,w,h,ref,selected,dim,lift}=p;
   const cs=Math.cos(angle),sn=Math.sin(angle);
   const bounds=miniBounds(c,0,w,h),cw=bounds.width,ch=bounds.height;
   const l=x-cw/2,t=y-ch/2;
   const rise=Math.min(8,h*.13),shift=lift*rise;
-  const dim=(view.picking||view.decision.required)&&!playable&&!selected;
   g.save();g.globalAlpha*=1-p.fade;
   g.translate(x,y);g.rotate(angle);g.translate(0,-shift);g.translate(-x,-y);
   g.save();
@@ -4720,6 +4724,17 @@ function accessories(){
   ui.region('relic/'+(j+ui.relic),x-21,y-16,42,32,{relic:true,doc:notes(name,r.description||'')})
  }
 }
+function railTarget(q,i){
+ if(q.draft)return i?q.draft.target_label:'';
+ const other=1-i,slot=q.slot;
+ const lane=q.lane==='rear'?active[other]?.rear:active[other];
+ if(q.now&&lane?.card_instance_id!=null&&lane.card_instance_id===q.cards[other]?.instance_id){
+  if(lane.target_side!=null&&lane.target_side!==groups[i].side)return '';
+  const id=lane.target_id??slot?.resolved_target_id??lane.focus_target_id;
+  if(id!=null)return field.get(id,groups[i].side)?.c?.name||''
+ }
+ return slot?.attacking_side===groups[other].side?slot.target?.name:''
+}
 function railRow(q,y,depth){
  const hover=ui.mouse.x>=U&&Math.abs(ui.mouse.y-y)<depth*.5;
  const slots=[slotRef(q),...groups.map(p=>slotRef(q,p.side))];
@@ -4737,11 +4752,11 @@ function railRow(q,y,depth){
  for(const i of [0,1]){
   const c=q.cards[i],x=i?middle+16:U+16,refs=[slotRef(q,groups[i].side),slotRef(q)];
   if(c)refs.unshift(q.draft?handRef(c):boardRef(q,i));
-  const destinations=q.destinations.filter(o=>o.target.side===groups[i].side);
+  const destinations=q.destinations.filter(o=>o.target?.side===groups[i].side);
   const s=q.lane==='rear'?active[i]?.rear:active[i];
   const focus=q.now&&s?.card_instance_id===c?.instance_id?s?.die?.position:0;
   const chosen=input.chosen.some(key=>refs.some(r=>subjectKey(view.byId.get(key)?.target)===subjectKey(r)));
-  const label=destinations[0]?.verb||(q.draft&&i?q.draft.target_label:q.slot?.target?.name&&q.slot?.attacking_side!==groups[i].side?q.slot.target.name:'');
+  const label=c?'':railTarget(q,i);
   cardAt(c,i,x,y,width,depth-10,'pair/'+q.idx+'/'+i,{refs,pair:q,selected:chosen,focus,bg,destinations,label,dim:!!(c?.used||c?.destroyed||c?.skipped)})
  }
 }
@@ -4754,12 +4769,37 @@ function addressOf(o){
  return zoneName[t.zone]||''
 }
 function debitText(o){
- const charges=o.method?.costs;
- if(!charges?.length)return '';
- return charges.map(q=>q.name+'  '+q.available+' → '+(q.amount==='all'?0:q.available-q.amount)).join('  ·  ')
+ const charges=o.method?.costs||[];
+ return charges.map(q=>(input.method&&q.pool==='window'?'次数':q.name)+'  '+q.available+' → '+(q.amount==='all'?0:q.available-q.amount)).join(' · ')
 }
-function methodName(o){
- return o.method?.name||(o.kind.startsWith('special_')?'即时':'常规')
+function paymentLimit(o){
+ const c=view.sourceCard(o)??o.card;
+ if(!c)return '';
+ const q=view.quote(c,o);
+ if(!q||q.instance_id!==c.instance_id)return '';
+ const r=q.resource;
+ return [r&&r.status+' '+r.amount+(r.shortfall?'（缺 '+r.shortfall+'）':''),q.shortfall&&'通用缺 '+q.shortfall].filter(Boolean).join(' · ')
+}
+// Only the facts shared by every alternative belong to the subject.
+// A declaration spends its own permissions. A skill's price applies at use.
+function choiceContext(items){
+ const common=read=>{
+  const value=items.length&&read(items[0]);
+  return value&&items.every(o=>read(o)===value)?value:''
+ };
+ const targets=items.filter(o=>o.target);
+ const sides=new Set(targets.map(o=>o.target.side).filter(s=>s!=null));
+ const owner=sides.size>1;
+ const zone=view.picking&&targets.length&&targets.every(o=>o.target.zone===targets[0].target.zone)?zoneName[targets[0].target.zone]:'';
+ const verb=input.subject&&items.length>1&&items.every(o=>addressOf(o)||o.card)?common(o=>o.verb):'';
+ const limit=input.subject?common(paymentLimit):'';
+ const debit=input.subject&&!input.method&&items.length>1&&!limit?common(o=>o.methods?.length>1?'':debitText(o)):'';
+ return {verb,zone,owner,limit,debit}
+}
+function targetText(o,context){
+ const t=o.target,side=context.owner&&t?.side!=null?groups[bySide(t.side)].name:'';
+ const location=addressOf(o);
+ return [side,location!==context.zone?location:''].filter(Boolean).join(' ')
 }
 // A compact row always has its allotted height. Route any missing text
 // through the same inspection as the skill, never a second action target.
@@ -4770,20 +4810,21 @@ function rowLabel(node,value,...style){
  if(doc.name===value||doc.rows?.some(r=>r.text===value))return;
  node.doc={...doc,extra:[...(doc.extra||[]),value]}
 }
-function subjectHeader(o,cy){
+function subjectHeader(o,cy,context){
  const c=view.sourceCard(o),w=202;
  const id='subject/'+c.instance_id,doc=sheetFor(c,0);
  cardAt(c,0,U+23,cy,w,63,id,{item:o});
  ui.region(id,U+18,cy-36,R-36,72,{doc,inspection:doc.key,card:c,click:()=>ui.pin(node.doc,ui.preview)});
  const node=ui.nodes.at(-1);
- const title=input.method?o.verb:cardTitle(c.character_id,0);
- const sub=input.method?addressOf(o):quoteText(costFocus()??view.quote(c));
- rowLabel(node,title,W-24,cy-11,17,WHITE,'right',true,R-w-54);
- rowLabel(node,sub,W-24,cy+12,14,tone.quiet,'right',false,R-w-54)
+ const title=input.method?[o.verb,o.card?.name,addressOf(o)]:[cardTitle(c.character_id,0),context.verb];
+ const sub=context.limit||context.debit;
+ rowLabel(node,title.filter(Boolean).join(' · '),W-24,cy-(sub?11:0),17,WHITE,'right',true,R-w-54);
+ if(sub)rowLabel(node,sub,W-24,cy+12,14,context.limit?GOLD:tone.quiet,'right',false,R-w-54)
 }
-function choiceRow(o,y,j,h){
+function choiceRow(o,y,j,h,context){
  const x=U+14,k=input.chosen.indexOf(o.id),selected=k>=0,active=input.cursor===j;
- const c=view.cardFor(o),i=view.sideFor(o),target=o.target;
+ const c=input.subject?o.card:view.cardFor(o),target=o.target;
+ const i=input.subject&&c?bySide(target?.side??view.seat):view.sideFor(o);
  const ref=target?.type==='character'?field.get(target.id,target.side):null;
  const doc=c?sheetFor(c,i):ref?actorSheet(ref):o.description?notes(o.label,o.description):null;
  const id='offer/'+o.id;
@@ -4795,35 +4836,33 @@ function choiceRow(o,y,j,h){
  }
  const tint=selected?GOLD:hot||active?WHITE:'#b1c4dc';
  if(input.menuKeys)digit(j-input.offset+1,x+20,y,16,tone.quiet,'center');
- if(input.method){
-  const text=debitText(o);
-  const name=methodName(o);
-  rowLabel(node,text||name+' · '+o.verb,x+47,y,16,hot||active?GOLD:WHITE,'left',true,R-98)
- }else if(input.subject){
-  const many=o.methods?.length>1;
-  const action=o.card?[o.verb,o.card.name,addressOf(o)]:[o.verb,addressOf(o)];
-  const text=action.filter(Boolean).join(' · ');
-  const cost=many?'选择消耗':debitText(o);
-  const space=R-97,costWidth=cost?Math.min(space-100,labelWidth(cost,14,true)+1):0;
-  rowLabel(node,text,x+47,y,16,hot||active?GOLD:WHITE,'left',true,space-costWidth);
-  if(cost)rowLabel(node,cost,W-23,y,14,tint,'right',true,costWidth)
+ const address=targetText(o,context);
+ const verb=context.verb||view.picking?'':o.verb;
+ const method=o.methods?.length>1?'选择途径':!context.debit&&debitText(o);
+ const limit=!context.limit&&paymentLimit(o);
+ const cost=[method,limit].filter(Boolean).join(' · ');
+ if(input.method||input.subject){
+  const text=input.method?o.method?.name:[verb,o.card?.name,address].filter(Boolean).join(' · ');
+  const space=R-89,costWidth=cost?Math.min(space-100,labelWidth(cost,14,true)+1):0;
+  rowLabel(node,text||o.label,x+47,y,16,hot||active?GOLD:WHITE,'left',true,space-costWidth-8);
+  if(cost)rowLabel(node,cost,W-23,y,14,limit?GOLD:tint,'right',true,costWidth)
  }else if(c){
   const w=196;
   cardAt(c,i,x+41,y,w,h-9,id,{item:o,selected});
   const source=view.sourceCard(o);
-  const address=addressOf(o);
-  const title=view.picking?cardTitle(c.character_id,i)||c.character_name||o.verb:
-   source&&o.card?o.verb+' → '+o.card.name:o.source?.ability_id?methodName(o):
-   [o.verb,address].filter(Boolean).join(' · ');
-  const detail=selected&&view.decision.ordered?'第 '+(k+1)+' 张':
-   view.picking?address||o.verb:o.methods?.length>1?'选择消耗':debitText(o)||(
-    source&&o.card||o.source?.ability_id?address:cardTitle(c.character_id,i));
+  const actor=cardTitle(c.character_id,i)||c.character_name;
+  const title=view.picking?actor:o.source?.ability_id?[o.source.name,o.method?.name].filter(Boolean).join(' · '):
+   [verb,source&&o.card?o.card.name:address].filter(Boolean).join(' · ');
+  const order=selected&&view.decision.ordered?'第 '+(k+1)+' 张':'';
+  const location=view.picking||o.source?.ability_id||source&&o.card?address:'';
+  const detail=[order,location,cost].filter(Boolean).join(' · ');
   const right=W-23;
-  rowLabel(node,title,right,y-(detail?10:0),16,selected?GOLD:WHITE,'right',true,R-w-89);
-  if(detail)rowLabel(node,detail,right,y+13,14,tint,'right',false,R-w-89);
+  rowLabel(node,title||detail,right,y-(title&&detail?10:0),16,selected?GOLD:WHITE,'right',true,R-w-89);
+  if(title&&detail)rowLabel(node,detail,right,y+13,14,limit?GOLD:tint,'right',false,R-w-89);
  }else{
-  const detail=debitText(o)||o.description;
-  rowLabel(node,o.label,x+44,y-(detail?10:0),16,selected?GOLD:WHITE,'left',true,R-85);
+  const title=view.picking&&ref?address:o.label;
+  const detail=cost||(o.description!==view.decision.description&&o.description!==title?o.description:'');
+  rowLabel(node,title,x+44,y-(detail?10:0),16,selected?GOLD:WHITE,'left',true,R-85);
   if(detail)rowLabel(node,detail,x+44,y+13,14,tint,'left',false,R-85)
  }
 }
@@ -4856,16 +4895,22 @@ function footer(){
   return
  }
  if(view.picking){
-  const term=view.byId.get(input.chosen[0])?.group==='decline'?'放弃':d.command?d.title:'确认';
+  const cursor=input.menu[input.cursor];
   const good=input.canAnswer();
-  if(good)cue('confirm','Enter',term,x+202,y,w-202,()=>input.confirm(),true);
-  else txt(term,W-50,y,16,'#8199b4','right',true);
+  const selecting=cursor&&(!input.chosen.length||!good);
+  const term=selecting?(input.chosen.includes(cursor.id)?'取消选中':'选中'):
+   view.byId.get(input.chosen[0])?.group==='decline'?'放弃':'确认';
+  if(good||selecting)cue('confirm','Enter',term,x+202,y,w-202,()=>input.confirm(),true);
   if(input.chosen.length)cue('undo','Esc','撤回',x,y,136,()=>input.back());
-  digit(input.chosen.length+' / '+d.max,x+166,y,18,good?GOLD:'#9cacc4','center');
+  else if(input.scope)cue('back','Esc','返回',x,y,136,()=>input.back());
+  if(d.max>1)digit(input.chosen.length+' / '+d.max,x+166,y,18,good?GOLD:'#9cacc4','center');
   return
  }
- const candidate=input.menu[input.cursor]||(!input.scope?input.main:null);
- if(candidate)cue('confirm','Enter',candidate.methods?.length>1?'选择消耗':candidate.verb,x+w-174,y,174,()=>input.confirm(),true);
+ const candidate=input.menu[input.cursor]||(!input.scope?input.main:null)||(input.menu.length===1?input.menu[0]:null);
+ if(candidate){
+  const action=candidate.methods?.length>1?'选择途径':!candidate.source&&!candidate.target?candidate.label:candidate.verb;
+  cue('confirm','Enter',action,x+w-174,y,174,()=>input.confirm(),true)
+ }
  if(input.scope)cue('back','Esc','返回',x,y,136,()=>input.clear());
  else if(input.pass)cue('pass','P',input.pass.verb,x,y,196,()=>input.choose(input.pass));
  else if(state.can_pause||state.paused_by&&state.paused_by===state.side)cue('pause','Space',state.paused_by?'继续':'暂停',x,y,160,()=>input.pause());
@@ -4878,21 +4923,22 @@ function sidebar(){
  box(U,0,R,H,gradient(U,0,U,H,'#1b2e49','#102039','#0f1f35'));
  line(U+3,0,U+3,H,'#536c84');
  const x=U+16;
- const lead=!pairs.length&&view.picking&&!!d.title;
- txt(lead?d.title:'交锋',x+6,31,23,WHITE,'left',true,R-92);
- if(lead&&labelWidth(d.title,23,true)>R-92)ui.region('prompt',x,0,R-92,60,{doc:notes(d.title,d.description)})
+ const items=input.menu,context=choiceContext(items);
+ const prompt=[d.title,context.zone!==d.title&&context.zone,d.prompt?.die_position&&'第 '+d.prompt.die_position+' 骰'].filter(Boolean).join(' · ');
+ const lead=!pairs.length&&view.picking&&!!prompt;
+ if(txt(lead?prompt:'交锋',x+6,31,23,WHITE,'left',true,R-92)&&lead)
+  ui.region('prompt',x,0,R-92,60,{doc:notes(prompt,d.description)});
  const entry=ui.region('journal',W-60,4,52,54,{click:()=>ui.pin(journal())});
  icon('log',W-34,31,22,entry?WHITE:tone.quiet);
  line(x,62,W-16,62,'#3c5571');
- const items=input.menu;
  const available=['place','replace','stage'].filter(group=>!view.picking&&!end&&!state.hotseat_handoff_side&&
   (view.items.some(o=>o.group===group)||d.reservations?.[group]));
  const controls=available.length?45:0;
  const bottom=H-74-controls;
- const title=input.subject?'':lead?'':d.title||shortcutNames[input.filter]||(input.scope?'行动':'');
- const desc=d.description||'';
- const offset=input.subject?76:title?37:0;
- const infoHeight=offset+(desc?28:0);
+ const title=lead?'':prompt;
+ const desc=d.description!==d.title?d.description||'':'';
+ const offset=title?37:0;
+ const infoHeight=offset+(desc?28:0)+(input.subject?76:0);
  const cardRows=items.some(o=>view.cardFor(o));
  const itemH=input.subject?43:cardRows?72:items.some(o=>o.description||o.method?.costs.length)?60:44;
  const railH=pairs.length?Math.min(overview(),Math.max(100,(bottom-80-infoHeight)*.46)):0;
@@ -4917,28 +4963,27 @@ function sidebar(){
  if((title||shown||desc)&&!state.hotseat_handoff_side){
   box(U+5,start-5,R-5,bottom-start+5,'#10223a');
   if(!lead)line(x,start-4,W-16,start-4,'#5b758d');
-  if(input.subject)subjectHeader(input.subject,start+36);
   if(title){
-   const span=R-(d.prompt?.die_position?125:48);
-   txt(title,x+6,start+18,19,WHITE,'left',true,span);
-   if(labelWidth(title,19,true)>span)ui.region('title',x,start,R-32,offset,{doc:notes(title,desc)})
-   if(d.prompt?.die_position)txt('第 '+d.prompt.die_position+' 骰',W-24,start+18,14,GOLD,'right',true);
+   if(txt(title,x+6,start+18,19,WHITE,'left',true,R-48))
+    ui.region('title',x,start,R-32,offset,{doc:notes(title,desc)})
   }
   if(desc){
-   txt(desc,x+6,start+offset+11,15,'#c2d3e7','left',false,R-52);
-   ui.region('description',x,start+offset,R-32,infoHeight-offset,{doc:notes(d.title,desc)})
+   if(txt(desc,x+6,start+offset+11,15,'#c2d3e7','left',false,R-52))
+    ui.region('description',x,start+offset,R-32,28,{doc:notes(prompt,desc)})
   }
   const listTop=start+infoHeight;
+  if(input.subject)subjectHeader(input.subject,listTop-38,context);
   for(let j=0;j<shown;j++){
    const k=j+input.offset;
-   choiceRow(items[k],start+infoHeight+itemH*(j+.5),k,itemH)
+   choiceRow(items[k],listTop+itemH*(j+.5),k,itemH,context)
   }
   if(overflow)groupTurn('choices',U+R/2,listTop+capacity*itemH+15,input.offset,capacity,items.length,n=>input.turnTo(n))
  }
  for(const [j,group] of available.entries()){
   const w=(R-28)/available.length,k={place:'Q',replace:'E',stage:'R'}[group];
-  const reserved=d.reservations?.[group]?.declaration?.cancel;
-  const label=(reserved?'撤销':view.items.some(o=>o.group===group)?'':'预留')+shortcutNames[group];
+  const immediate=view.items.some(o=>o.group===group);
+  const reserved=!immediate&&d.reservations?.[group]?.declaration?.cancel;
+  const label=(immediate?'':reserved?'撤销':'预留')+shortcutNames[group];
   cue('filter/'+group,k,label,U+14+w*j,bottom+22,w,()=>input.group(group),input.filter===group||!!reserved)
  }
  footer()
