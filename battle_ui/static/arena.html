@@ -33,6 +33,58 @@ PAGE=r"""-->
 <body><script>if(location.protocol==='file:')location.replace('http://127.0.0.1:18789/lobby/arena.html')</script><canvas tabindex="0"></canvas>
 <script id="pl-parts">
 'use strict';
+// Measure each run in the same font used for the final three-argument draw.
+// Short labels share a truncation policy. Reading views retain the entire run.
+globalThis.PLText=(()=>{
+ const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter('zh',{granularity:'grapheme'}):null;
+ function graphemes(value){
+  const s=String(value);
+  return segmenter?Array.from(segmenter.segment(s),part=>part.segment):Array.from(s)
+ }
+ function fit(value,limit,measure,mode='end'){
+  const s=String(value);
+  if(!s||limit<=0)return '';
+  if(!Number.isFinite(limit)||measure(s)<=limit)return s;
+  if(measure('…')>limit)return '';
+  const chars=graphemes(s);
+  function sample(n){
+   const tail=mode==='middle'&&n>1?Math.max(1,Math.floor(n/3)):0;
+   return chars.slice(0,n-tail).join('')+'…'+(tail?chars.slice(-tail).join(''):'')
+  }
+  let lo=0,hi=chars.length;
+  while(hi-lo>1){
+   const mid=(hi+lo)>>1;
+   if(measure(sample(mid))<=limit)lo=mid;else hi=mid
+  }
+  return sample(lo)
+ }
+ function lines(value,width,measure){
+  const rows=[];
+  for(const paragraph of String(value).split(/\r?\n/)){
+   if(!paragraph||measure(paragraph)<=width){rows.push(paragraph);continue}
+   const chars=graphemes(paragraph);
+   const closing=/^[，。！？、：；）》】％,.:;!?%]/u,opening=/^[（《【(]$/u;
+   const latin=/^[a-z0-9_]+$/i;
+   for(let start=0;start<chars.length;){
+    let end=start+1;
+    while(end<chars.length&&measure(chars.slice(start,end+1).join(''))<=width)end++;
+    if(end<chars.length){
+     let split=end;
+     while(split>start+1&&(closing.test(chars[split])||opening.test(chars[split-1])))split--;
+     if(latin.test(chars[split])&&latin.test(chars[split-1])){
+      let word=split;
+      while(word>start&&latin.test(chars[word-1]))word--;
+      if(word>start)split=word
+     }
+     end=split
+    }
+    rows.push(chars.slice(start,end).join(''));start=end
+   }
+  }
+  return rows
+ }
+ return Object.freeze({graphemes,fit,lines})
+})();
 globalThis.PLParts=(()=>{
 let g=document.createElement('canvas').getContext('2d');
 const pic=new Map();
@@ -86,8 +138,11 @@ function gradient(x,y,x2,y2,...colors){let a=g.createLinearGradient(x,y,x2,y2);c
 function soft(x,y,w,h,col){g.save();g.translate(x,y);g.scale(w,h);let v=g.createRadialGradient(0,0,0,0,0,1);v.addColorStop(0,col);v.addColorStop(1,tint(col,0));box(-1,-1,2,2,v);g.restore()}
 const cn='"Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif',num='Bahnschrift,"Arial",'+cn;
 function font(size,b=false,n=false){g.font=(b?'bold ':'')+size+'px '+(n?num:cn)}
-function txt(s,x,y,size=16,c=INK,align='left',b=false,m=999,n=false){
- if(s==null)return; font(size,b,n);g.textAlign=align;g.textBaseline='middle';g.fillStyle=c;g.fillText(String(s),x,y+(n?1.5:0),m)
+function txt(s,x,y,size=16,c=INK,align='left',b=false,m=Infinity,n=false){
+ if(s==null)return;
+ font(size,b,n);g.textAlign=align;g.textBaseline='middle';g.fillStyle=c;
+ const text=n||!Number.isFinite(m)?String(s):PLText.fit(s,m,v=>g.measureText(v).width);
+ g.fillText(text,x,y+(n?1.5:0))
 }
 function digit(s,x,y,size,c=INK,align='left',m=999){txt(s,x,y,size,c,align,true,m,true)}
 const paths={};
@@ -243,20 +298,32 @@ function sizeOf(s,fs,heavy){
 const typeset=new Map(),segments=new Map();
 const words=typeof Intl.Segmenter==='function'?new Intl.Segmenter('zh',{granularity:'word'}):null;
 function compose(str,w,fs=16,detail={}){
- str=String(str||'');const key=w+'/'+fs+'/'+(detail.label||0)+'/'+(detail.extra||0)+'/'+str;
+ const label=detail.label||fs,pad=(detail.extra??6)+4,heavy=!!detail.heavy;
+ w=Math.max(1,w);str=String(str??'');const key=[w,fs,label,pad,heavy,str].join('/');
  if(typeset.has(key))return typeset.get(key);
  let rows=[];
  for(const line of str.split('\n')){
   let pieces=segments.get(line);
   if(!pieces){
    const boundaries=new Set(words?[...words.segment(line)].map(t=>t.index):[]);
-   pieces=[...line.matchAll(/【[^】]{1,16}】|[+\-−×÷]?\d+(?:\.\d+)?(?:%|层|点|卡|级|次)?|[A-Za-z]+|./gu)].map(m=>{
-    let t=m[0],mark=t.startsWith('【')&&t.endsWith('】'),num=/\d/.test(t)&&!mark;
-    return {word:mark?t.slice(1,-1):t,mark,num,bold:mark||num,start:boundaries.has(m.index)}
-   });
+   const chars=PLText.graphemes(line),token=/【[^】]+】|[+\-−×÷]?\d+(?:\.\d+)?(?:%|层|点|卡|级|次)?|[A-Za-z_]+/uy;
+   pieces=[];
+   for(let i=0,pos=0;i<chars.length;){
+    const start=pos;token.lastIndex=start;
+    const end=token.test(line)?token.lastIndex:start+1;
+    while(pos<end)pos+=chars[i++].length;
+    const t=line.slice(start,pos),mark=t.startsWith('【')&&t.endsWith('】'),num=/\d/.test(t)&&!mark;
+    pieces.push({word:mark?t.slice(1,-1):t,mark,num,bold:mark||num,start:boundaries.has(start)})
+   }
    if(segments.size>3000)segments.clear();segments.set(line,pieces)
   }
-  const a=pieces.map(p=>({...p,fs,len:p.mark?Math.min(w,sizeOf(p.word,detail.label||fs,true)+(detail.extra??6)+4):sizeOf(p.word,fs,p.bold)}));
+  const a=[];
+  for(const p of pieces){
+   const bold=heavy||p.bold,offset=p.mark?pad:0,limit=Math.max(1,w-offset);
+   const measure=s=>sizeOf(s,p.mark?label:fs,bold);
+   const parts=measure(p.word)>limit?PLText.lines(p.word,limit,measure):[p.word];
+   for(const word of parts)a.push({...p,word,fs,bold,len:measure(word)+offset})
+  }
   const n=a.length,dp=Array(n+1).fill(Infinity),next=[];dp[n]=0;
   for(let i=n-1;i>=0;i--){
    let width=0;
@@ -363,7 +430,7 @@ function textPart(d,w,variant,detail={}){
  }
  let marks=[],y=0,fs=16,lh=detail.height||22;
  function write(s,x,span,style='body',align='left'){
-  const rows=compose(s,span,fs,detail);
+   const rows=compose(s,span,fs,style==='lead'?{...detail,heavy:true}:detail);
   for(const row of rows){
    const used=row.at(-1).x+row.at(-1).len;
    marks.push({row,x:align==='center'?x+(span-used)/2:x,y:y+lh/2,style});y+=lh
@@ -376,6 +443,11 @@ function textPart(d,w,variant,detail={}){
  function width(tag){return sizeOf(tag,detail.label||15,true)+(detail.extra||0)}
  function text(p){return p.body||(!p.tag?p.source:'')}
  function leading(p){return p.tag?width(p.tag)+14:0}
+ function multilineHead(tag,x=0){
+  for(const fragment of PLText.lines(tag,w-x,width)){
+   head(fragment,x,y+lh*.5);y+=lh
+  }
+ }
  function split(s){
   let depth=0;
   for(let i=0;i<s.length;i++){
@@ -388,12 +460,12 @@ function textPart(d,w,variant,detail={}){
  function caption(p,x=0){
   if(!p.tag)return x;
   let len=leading(p);
-  if(len>w-x-67){write(p.tag,x,w-x,'tag');return x}
+  if(len>w-x-67){multilineHead(p.tag,x);return x}
   head(p.tag,x,y+lh*.5);return x+len
  }
  function title(s,center){
   if(!s)return;
-  const len=width(s);if(len>w){write(s,0,w,'tag');return}
+  const len=width(s);if(len>w){multilineHead(s);return}
   const left=center?(w-len)/2:0;
   if(center)rule(0,y+lh*.5,left-10,y+lh*.5);
   head(s,left,y+lh*.5);
@@ -448,7 +520,7 @@ function textPart(d,w,variant,detail={}){
   case 6:
    for(let group of groups){
     seam(6);
-    if(group.tag){if(width(group.tag)>w)write(group.tag,0,w,'tag');else {head(group.tag,0,y+lh*.5);y+=lh+4}}
+    if(group.tag){multilineHead(group.tag);y+=4}
     for(let p of group.items){
      let [lead,rest]=split(text(p));
      write(lead,0,w,'lead');
@@ -482,7 +554,7 @@ function textPart(d,w,variant,detail={}){
   case 9:
    for(let group of groups){
     seam(5);let top=y,stem=7;
-    if(group.tag){if(width(group.tag)>w)write(group.tag,0,w,'tag');else {head(group.tag,0,y+lh*.5);y+=lh+2}top=y-1}
+    if(group.tag){multilineHead(group.tag);y+=2;top=y-1}
     let last=top;
     for(let p of group.items){
      last=y+lh*.5;rule(stem,last,20,last,'accent');dot(20,last);
@@ -497,10 +569,10 @@ function textPart(d,w,variant,detail={}){
    if(m.mode){line(m.x,m.y,m.u,m.v,tint(accent,m.mode==='accent'?.64:.26),m.mode==='accent'?1.4:1);continue}
    if(m.dot){ellipse(m.x,m.y,2.5,2.5,accent);continue}
    if(m.tag&&detail.tag){detail.tag(m);continue}
-   if(m.tag){txt(m.tag,m.x,m.y,15,accent,m.align,true,w);continue}
+   if(m.tag){txt(m.tag,m.x,m.y,15,accent,m.align,true);continue}
    if(m.style==='tag')rich([m.row],m.x,m.y,lh,accent,accent,night,detail);
    else if(m.style==='lead')rich([m.row.map(p=>({...p,bold:true}))],m.x,m.y,lh,col,accent,night,detail);
-   else rich([m.row],m.x,m.y,lh,m.style==='soft'?(night?'#c0d2e6':MUTED):col,accent,night)
+   else rich([m.row],m.x,m.y,lh,m.style==='soft'?(night?'#c0d2e6':MUTED):col,accent,night,detail)
   }
   g.restore()
  }}
@@ -571,26 +643,26 @@ function face(d,w,t){
    }
   })
  }
- function score(fs=23,col=INK,max=160){
-  const width=Math.min(max,metric(d.score,fs)+1);
-  return atom('range',width,fs+3,()=>number(d,0,(fs+1)/2,fs,col,width),{value:d.score})
+ function printed(name,value,fs,col,limit,extra,numeric=false){
+  const measure=s=>(numeric?metric(s,fs):Math.ceil(sizeOf(s,fs,true)))+1;
+  const rows=PLText.lines(value,limit,measure),lh=fs+(numeric?3:5);
+  return atom(name,Math.max(...rows.map(measure)),lh*rows.length,()=>{
+   rows.forEach((s,j)=>txt(s,0,(j+.5)*lh,fs,col,'left',true,Infinity,numeric))
+  },extra)
  }
+ function score(fs=23,col=INK,max=160){return printed('range',d.score,fs,col,max,{value:d.score},true)}
  function hits(fs=23,col=redInk,label=col,limit=w-20,opt={}){
   const items=d.damage.map((p,i)=>{
    let tag=p.label,unit=p.scope,small=fs>=27?16:fs>=20?15:14;
    const a=unit?sizeOf(unit,small,true)+4:0,b=sizeOf(tag,small,true),sw=metric(p.amount,fs)+2;
-   const up=opt.stacked&&p.amount.length<4;
-   if(p.special)return atom('damage',Math.min(limit,sizeOf(p.special,small,true)),small+6,()=>txt(p.special,0,small*.5+3,small,col,'left',true,limit),{i});
-   if(up){
-    const unitName=unit+tag,ww=Math.min(limit,Math.max(sw,sizeOf(unitName,small,true)));
-    return atom('damage',ww,fs+small+4,()=>{
-     digit(p.amount,ww*.5,fs/2,fs,col,'center',ww);txt(unitName,ww*.5,fs+small*.5+3,small,label,'center',true,ww)
-    },{i})
+   if(p.special)return printed('damage',p.special,small,col,limit,{i});
+   const width=a+sw+4+b;
+   if(width>limit||opt.stacked&&p.amount.length<4){
+    const body=stack([printed('amount',p.amount,fs,col,limit,{},true),printed('grade',unit+tag,small,label,limit,{})],0,.5);
+    return atom('damage',body.w,body.h,body.paint,{i})
    }
-   const natural=a+sw+4+b,width=Math.min(natural,limit);
    return atom('damage',width,fs+3,()=>{
     const y=(fs+3)*.5;
-    if(natural>width){txt([unit,p.amount,tag].filter(Boolean).join(' '),0,y,small,col,'left',true,width);return}
     if(unit)txt(unit,0,y+1,small,label,'left',true);
     digit(p.amount,a,y-1,fs,col,'left',sw);
     txt(tag,a+sw+4,y+1,small,label,'left',true)
@@ -599,10 +671,7 @@ function face(d,w,t){
   return pack(items,limit,11,3,opt.stacked?.5:0)
  }
  function traits(col=JADE,limit=w-22,fs=14){
-  const words=d.traits.map((s,i)=>{
-   const width=Math.min(limit,Math.ceil(sizeOf(s,fs,true))+1);
-   return atom('trait',width,fs+5,()=>txt(s,0,(fs+5)/2,fs,col,'left',true,width),{i,value:s})
-  });
+  const words=d.traits.map((s,i)=>printed('trait',s,fs,col,limit,{i,value:s}));
   let arranged=pack(words,limit,13,1);
   if(!arranged)return null;
   return {...arranged,paint(){
@@ -1260,7 +1329,7 @@ const atelier=(()=>{
   str=String(str);
   const drawFont=()=>{font(fs,bold,numeric);if(family)g.font=(bold?'bold ':'')+fs+'px '+family+','+cn};
   drawFont();
-  const chars=Array.from(str),natural=g.measureText(str).width;
+  const chars=spacing?PLText.graphemes(str):null,natural=g.measureText(str).width;
   const w=Math.ceil(spacing?chars.reduce((w,v)=>w+g.measureText(v).width+spacing,0)-spacing:natural)+1;
   return part(Math.max(1,w),fs+4,()=>{
    drawFont();g.textAlign='left';g.textBaseline='middle';g.fillStyle=color;
@@ -1330,9 +1399,9 @@ const atelier=(()=>{
   const extra=[0,10,14,8,11,0,11,9,0,15][tr];
   const height=Math.max(label+4,19+leading[get(q,f,'spacing')]);
   function paintTag(m){
-   const len=sizeOf(m.tag,label,true)+extra,span=Math.min(len,limit,m.max||limit);
-   const x=m.x-(m.align==='right'?span:0),y=m.y;
-   g.save();g.translate(x,y);g.scale(span/len,1);
+   const len=sizeOf(m.tag,label,true)+extra;
+   const x=m.x-(m.align==='right'?len:0),y=m.y;
+   g.save();g.translate(x,y);
    const h=label+3,v=-h/2;
    if(tr===1)box(0,v,len,h,tint(accent,.15),2);
    if(tr===2||tr===6){
@@ -1346,7 +1415,7 @@ const atelier=(()=>{
    if(tr===5)line(0,-v,len,-v,accent,1.4);
    if(tr===7)ellipse(2,0,2,2,accent);
    if(tr===9)polyline([5,v,len,v,len-5,-v,0,-v],accent);
-   txt(m.tag,len*.5+(tr===7||tr===3?3:0),0,label,tr===4||tr===9?(dark(accent)?WHITE:NIGHT):accent,'center',bold,len-extra+1);
+   txt(m.tag,len*.5+(tr===7||tr===3?3:0),0,label,tr===4||tr===9?(dark(accent)?WHITE:NIGHT):accent,'center',bold);
    g.restore()
   }
   const detail={label,extra,height,tag:paintTag,number:hue(get(q,f,'number'),ctx,dark(bg)?GOLD:INK,bg)};
@@ -1355,7 +1424,7 @@ const atelier=(()=>{
   const areas=[];
   if(!skill)for(const m of flow.marks){
    if(m.tag){
-    const len=Math.min(limit,sizeOf(m.tag,label,true)+extra);
+    const len=sizeOf(m.tag,label,true)+extra;
     areas.push({name:'trigger',x:m.x-(m.align==='right'?len:0),y:m.y-height/2,w:len,h:height})
    }
    if(m.row)for(const p of m.row)if(p.mark)areas.push({name:'trigger',x:m.x+p.x,y:m.y-height/2,w:p.len,h:height})
@@ -1379,16 +1448,32 @@ const atelier=(()=>{
    }
   })
  }
- function titlePart(v,mode,fs,color,width,owner=false){
-  if(mode===6)return stack(Array.from(v,ch=>tag(ch,fs,color)),0,.5);
-  if(mode===7&&v.length>1){const mid=Math.ceil(v.length/2);return stack([v.slice(0,mid),v.slice(mid)].map(x=>tag(x,fs,color)),0)}
+ function textLeaf(value,width,make,compact=false){
+  const text=compact?String(value).replace(/\r?\n/g,' '):String(value);
+  const whole=make(text);
+  if(whole.w<=width&&!text.includes('\n'))return whole;
+  const measure=s=>make(s).w;
+  if(compact)return make(PLText.fit(text,width,measure,'middle'));
+  return stack(PLText.lines(text,width,measure).map(make),1)
+ }
+ function titlePart(v,mode,fs,color,width,owner=false,compact=false){
+  if(mode===6){
+   const text=compact?PLText.fit(v,3,s=>PLText.graphemes(s).length,'middle'):v;
+   return stack(PLText.graphemes(text).map(ch=>tag(ch,fs,color)),0,.5)
+  }
   const family=mode===4?'KaiTi,STKaiti':mode===5?'SimSun,"Songti SC"':'';
-  const text=mode===3?(owner?'— '+v:'「'+v+'」'):v;
-  const result=tag(text,fs,color,mode!==2,false,family,mode===1?fs*.24:0);
-  if(result.w<=width)return result;
-  const span=Math.max(1,Math.floor(width/(fs*(mode===1?1.24:1))));
-  const lines=[];for(let i=0;i<text.length;i+=span)lines.push(tag(text.slice(i,i+span),fs,color,mode!==2,false,family,mode===1?fs*.24:0));
-  return stack(lines,1)
+  const decorate=s=>owner?'— '+s:'「'+s+'」';
+  const text=mode===3?decorate(v):v;
+  const make=s=>tag(s,fs,color,mode!==2,false,family,mode===1?fs*.24:0);
+  if(compact&&mode===3){
+   const short=PLText.fit(v,width,s=>make(decorate(s)).w,'middle');
+   return short?make(decorate(short)):textLeaf(v,width,make,true)
+  }
+  if(mode===7){
+   const chars=PLText.graphemes(text),mid=Math.ceil(chars.length/2);
+   if(mid<chars.length)return stack([chars.slice(0,mid),chars.slice(mid)].map(run=>textLeaf(run.join(''),width,make,compact)),0)
+  }
+  return textLeaf(text,width,make,compact)
  }
  function rollPart(die,v,color){
   const raw=die.score;
@@ -1415,12 +1500,14 @@ const atelier=(()=>{
   return row([z||row([lo,label('–',v===1?21:15,false),high],v===1?5:2),end],2)
  }
  function traitsPart(values,mode,ink,w){
-  const words=values.map((value,i)=>{
-   let item=tag(value,14,ink,mode!==11||!i);
-   if(mode===6||mode===10)item=styled(item,mode===6?1:6,ink,WHITE);
-   if(mode===7)item=tag('〔'+value+'〕',14,ink);
-   if(mode===11)item=row([tag(value[0],15,ink),tag(value.slice(1),14,ink,false)],0);
-   return bound(item,w)
+  const words=values.map(value=>{
+   const pad=mode===6?10:mode===10?4:0;
+   const item=textLeaf(mode===7?'〔'+value+'〕':value,w-pad,s=>{
+    if(mode!==11||!s)return tag(s,14,ink);
+    const [first,...rest]=PLText.graphemes(s);
+    return row([tag(first,15,ink),tag(rest.join(''),14,ink,false)],0)
+   });
+   return pad?styled(item,mode===6?1:6,ink,WHITE):item
   });
   if(mode===9)return stack(words,2);
   if(mode===8){
@@ -1462,20 +1549,18 @@ const atelier=(()=>{
    case 'kind':case 'grade':{
     const damage=f==='grade',type=damage?ctx.grade:die.name,size=damage?15:16;
     const mode=damage?[0,4,1,2,5,7,6,8][v]:v;
-    if(mode===1)return stack(Array.from(type,x=>tag(x,size,ink)),0,.5);
-    if(mode===2)return tag(type,size,ink,true,false,'',5);
-    if(mode===3)return tag(type,size,ink,true,false,'',-1);
-    if(mode===4)return styled(tag(type,size,ink),1,ink,bg);
-    if(mode===5)return tag('「'+type+'」',size,ink);
-    if(mode===6)return styled(tag(type,size,damage?dark(ink)?WHITE:INK:ink),damage?2:9,ink,bg);
-    if(mode===8)return styled(tag(type,size,ink),6,ink,bg);
-    return tag(type,size,ink,mode!==7)
+    if(mode===1)return stack(PLText.graphemes(type).map(x=>tag(x,size,ink)),0,.5);
+    const color=mode===6&&damage?(dark(ink)?WHITE:INK):ink;
+    return textLeaf(mode===5?'「'+type+'」':type,limit,s=>{
+     const word=tag(s,size,color,mode!==7,false,'',mode===2?5:mode===3?-1:0);
+     return styled(word,mode===4?1:mode===6?(damage?2:9):mode===8?6:0,ink,bg)
+    })
    }
    case 'range':return rollPart(die,v,ink);
    case 'traits':return traitsPart(die.traits,v,ink,limit);
    case 'damage':{
     const pieces=die.damage.map(hit=>{
-     if(hit.special)return bound(tag(hit.special,15,ink),limit);
+     if(hit.special)return textLeaf(hit.special,limit,s=>tag(s,15,ink));
      const num=tag(hit.amount,23*scale(q,d),ink,true,true);
      const grade=field('grade',limit,{...ctx,grade:hit.scope+hit.label,damageInk:ink,background:bg});
      const align=at(q,'grade'),h=Math.max(num.h,grade.h),sw=Math.max(num.w,grade.w);
@@ -1491,11 +1576,11 @@ const atelier=(()=>{
       const gap=v===4?17:v===10?0:4;
       cell=pile(num.w+grade.w+gap,h,[[num,v===1?grade.w+gap:0,(h-num.h)/2],[grade,v===1?0:num.w+gap,(h-grade.h)*align[1]]])
      }
-     return bound(cell,limit)
+     return cell.w<=limit?cell:stack(v===1?[grade,num]:[num,grade],1,processAlign(q,'grade',0))
     });
     const flow=get(q,d,'flow');
     if(flow===1)return stack(pieces,3,at(q,d)[0]);
-    if(flow===2)return bound(row(pieces,8),limit);
+    if(flow===2)return pack(pieces,limit,8,2);
     if(flow===3)return pack(pieces,limit,16,5);
     return pack(pieces,limit,9,3)
    }
@@ -1581,7 +1666,7 @@ const atelier=(()=>{
   const original=view===0?findArt(src,ctx.repaint):null;
   const h=36,w=36;
   const fill=[ink,ink,bg,mix(bg,ink,.22),NIGHT,ink,PARCH][finish];
-  const fg=dark(fill)?WHITE:NIGHT,letters=Array.from(m.title||'');
+  const fg=dark(fill)?WHITE:NIGHT,letters=PLText.graphemes(m.title||'');
   const first=ready[0],last=ready.at(-1);
   const source=view===2?last:view===10?ready.find(d=>stage.dice[d.type]?.kind==='attack'):view===11?ready.find(d=>stage.dice[d.type]?.kind==='defense'):first;
   function outline(inset){
@@ -1695,7 +1780,7 @@ const atelier=(()=>{
   if(f===markM)item=smallSymbol(ctx,ink,bg);
   if(f===titleM||f===ownerM){
    const owner=f===ownerM;
-   item=titlePart(owner?m.owner:m.title,mode,owner?11:15,fg,limit,owner)
+   item=titlePart(owner?m.owner:m.title,mode,owner?11:15,fg,limit,owner,true)
   }
   if(f===costM)item=scalePart(costPart(m.price,mode,fg,bg),.63);
   if(f===rollM)item=smallRolls(ctx,limit,fill);
@@ -1736,8 +1821,10 @@ const atelier=(()=>{
    if(!shown(q,f)||f===b&&!die?.lines?.length||f===d&&!die?.damage?.length||f===t&&!die?.traits?.length||f===a&&!m.entries.length||f===l&&!m.dice.length||f===o&&!m.owner||f===s&&!m.dice.length)return null;
    if(isMini(f)){
     const sample=miniLeaf(f,w,ctx);if(!sample)return null;
-    const min=Math.min(sample.w,({miniName:45,miniMark:33,miniCost:22,miniOwner:32,miniRolls:41})[f]||sample.w);
-    return {f,min,pref:sample.w,grow:f===titleM?2:f===rollM?1:0,make(width){
+    // Text can shorten inside a mini slot. It never moves siblings to a new row.
+    const text=f===titleM||f===ownerM;
+    const min=text?Math.min(w,f===titleM?45:32):Math.min(sample.w,({miniMark:33,miniRolls:41})[f]||sample.w);
+    return {f,min,pref:text?min:sample.w,grow:f===titleM?2:f===rollM?1:0,make(width){
      return sample.w<=width?sample:miniLeaf(f,width,ctx)
     }}
    }
@@ -1745,7 +1832,7 @@ const atelier=(()=>{
    const value=[l,b,a].includes(f)?null:field(f,w,ctx);
    if(!value&&![l,b,a].includes(f))return null;
    const pref=value?.w||Math.min(w,(f===l?350:220));
-   const min=Math.min(w,pref,({traits:68,range:57,title:76,effect:124,entries:124,order:56,damage:64,owner:56,list:244})[f]||pref);
+   const min=Math.min(w,pref,({traits:68,title:76,effect:124,entries:124,order:56,damage:64,owner:56,list:244})[f]||pref);
    return {f,min,pref,grow:flex,make(width){
     if(value&&value.w<=width&&f!==t)return value;
     return field(f,width,ctx)
@@ -2596,7 +2683,7 @@ function output(ctx,layout,x,y,scale){
 }
 // Pass null as the context for a measure-only pass. Layout coordinates are logical pixels.
 return Object.freeze({
- atelier,
+ atelier,compose,
  customMini(ctx,template,card,{x=0,y=0,width,scale=1,redraw}={}){
   const q=atelier.clean(template.template||template);
   return output(ctx,atelier.makeMini(q,model(card),width,redraw),x,y,scale)
@@ -2705,30 +2792,29 @@ function gradient(x,y,x2,y2,...colors){let a=g.createLinearGradient(x,y,x2,y2);c
 function soft(x,y,w,h,col){g.save();g.translate(x,y);g.scale(w,h);let v=g.createRadialGradient(0,0,0,0,0,1);v.addColorStop(0,col);v.addColorStop(1,col.slice(0,7)+'00');box(-1,-1,2,2,v);g.restore()}
 const cn='"Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif',num='Bahnschrift,"Arial",'+cn;
 function font(size,b=false,n=false){g.font=(b?'bold ':'')+size+'px '+(n?num:cn)}
-function txt(s,x,y,size=16,c=INK,align='left',b=false,m=999,n=false){
- if(s==null)return; font(size,b,n);g.textAlign=align;g.textBaseline='middle';g.fillStyle=c;g.fillText(String(s),x,y+(n?1.5:0),m)
+function labelWidth(s,size,b=false,n=false){
+ font(size,b,n);return g.measureText(String(s)).width
 }
-function digit(s,x,y,size,c=INK,align='left',m=999){txt(s,x,y,size,c,align,true,m,true)}
+function txt(s,x,y,size=16,c=INK,align='left',b=false,m=Infinity,n=false){
+ if(s==null)return;
+ font(size,b,n);g.textAlign=align;g.textBaseline='middle';g.fillStyle=c;
+ const value=PLText.fit(s,m,t=>g.measureText(t).width,'middle');
+ if(value)g.fillText(value,x,y+(n?1.5:0));
+ return value!==String(s)
+}
+function digit(s,x,y,size,c=INK,align='left'){
+ // Numeric labels are atomic. Neighbouring text yields space to the value.
+ txt(s,x,y,size,c,align,true,Infinity,true)
+}
 const measureCache=new Map();
 function lines(s,w,size,b=false){
  if(!s)return [];
- let key=[s,w,size,b].join('|');if(measureCache.has(key))return measureCache.get(key);
- font(size,b);let rows=[],row='',len=0;
- for(let ch of String(s)){let l=g.measureText(ch).width;if(ch==='\n'||len+l>w){rows.push(row);row='';len=0}if(ch!=='\n'){row+=ch;len+=l}}
- if(row)rows.push(row);
- for(let j=1;j<rows.length;j++){
-  let p=rows[j].match(/^[。，；：、！】）]+/);
-  if(p){rows[j-1]+=p[0];rows[j]=rows[j].slice(p[0].length)}
- }
- if(rows.length>1&&g.measureText(rows.at(-1)+rows.at(-2)).width<=w*1.105){let t=rows.pop();rows[rows.length-1]+=t}
- if(rows.length>1&&rows.at(-1).length<4&&rows.at(-2).length>7){
-  let b=rows.length-2,a=rows[b],o=Math.max(a.lastIndexOf('；'),a.lastIndexOf('，'),a.lastIndexOf('。'));
-  let l=o>=a.length/2&&o<a.length-2?o+1:a.length-3;rows[b+1]=a.slice(l)+rows[b+1];rows[b]=a.slice(0,l)
- }if(measureCache.size>2600)measureCache.clear();measureCache.set(key,rows);return rows
-}
-function wrap(s,x,y,w,size,c,max=2,align='left',b=false,lh=size+5){
- let a=lines(s,w,size,b);for(let j=Math.max(0,Math.floor((-y-size)/lh));j<Math.min(max,a.length,Math.ceil((H+size-y)/lh));j++){let v=a[j];txt(j===max-1&&a.length>max?v.slice(0,-1)+'…':v,x,y+lh*j,size,c,align,b,w)}
- return Math.min(a.length,max)*lh
+ const key=[w,size,b,s].join('|');
+ if(measureCache.has(key))return measureCache.get(key);
+ font(size,b);
+ const rows=PLText.lines(s,w,t=>g.measureText(t).width);
+ if(measureCache.size>2600)measureCache.clear();
+ measureCache.set(key,rows);return rows
 }
 const paths={};
 function icon(k,x,y,n,c,stroke=1.9){
@@ -3730,7 +3816,7 @@ const ui={
   }
   if(pointerMoved)this.hoverArmed=true;
   this.over=n;
-  const cursor=this.pointerDown?.moved?'grabbing':n?.panel?'grab':n&&(n.doc||n.click||n.card||n.destinations?.length||n.refs?.some(r=>input.has(r)))?'pointer':'default';
+  const cursor=this.pointerDown?.moved?'grabbing':n?.panel||n?.scrub?'grab':n&&(n.doc||n.click||n.card||n.destinations?.length||n.refs?.some(r=>input.has(r)))?'pointer':'default';
   if(surface.style.cursor!==cursor)surface.style.cursor=cursor
  },
  pin(doc,from){
@@ -3779,20 +3865,8 @@ function statusText(c,k){
 function notes(name,text,i=0){return {key:'info/'+i+'/'+name,name,rows:[{text}],i}}
 
 
-function caption(row,w){
- let result=[],current=[],len=0,flush=()=>{if(current.length)result.push(current);current=[];len=0};
- for(let word of String(row||'').match(/【[^】]*】|[+\-×]?\d+(?:\.\d+)?%?|[A-Za-z]+|./gu)||[]){
-  let tag=word.startsWith('【'),num=/\d/.test(word)&&!tag;
-  let value=tag?word.slice(1,-1):word;
-  font(16,tag||num);
-  let size=g.measureText(value).width+(tag?8:0);
-  if(len+size>w&&!/[，。；！？、）】]/.test(value))flush();
-  current.push({value,len,tag,num});len+=size
- }
- flush();return result
-}
-function scriptLine(row,x,y,muted=false){
- for(let part of row)txt(part.value,x+part.len+(part.tag?2:0),y,16,muted?'#6a778a':part.tag?'#2458ad':part.num?'#112f58':'#263d56','left',part.tag||part.num)
+function scriptLine(row,x,y){
+ for(const p of row)txt(p.word,x+p.x+(p.mark?3:0),y,p.fs,p.mark?'#2458ad':p.num?'#112f58':'#263d56','left',p.bold)
 }
 function sheetFor(c,i){
  const key='skill/'+i+'/'+(c.instance_id??uid(c));
@@ -3800,26 +3874,40 @@ function sheetFor(c,i){
 }
 const readCache=new WeakMap();
 function sheetLayout(doc,focus){
+ const sheet=sheetBody(doc,focus);
+ if(!doc.extra)return sheet;
+ const rows=doc.extra.flatMap(s=>lines(s,sheet.w-34,15,true));
+ const height=rows.length*22+14;
+ return {w:sheet.w,h:sheet.h+height,zones:sheet.zones.map(z=>({...z,y:z.y+height})),paint(){
+  cut(0,0,sheet.w,height,DARK,7);
+  rows.forEach((s,j)=>txt(s,17,18+j*22,15,WHITE,'left',true));
+  g.save();g.translate(0,height);sheet.paint();g.restore()
+ }}
+}
+function sheetBody(doc,focus){
  if(doc.card)return appearance.full(doc.card,doc.i,focus);
  if(readCache.has(doc))return readCache.get(doc);
- const width=426,rows=[];
- let top=60;
+ const width=426,rows=[],title=lines(doc.name,width-42,20,true);
+ const header=50;
+ let top=header+10;
+ for(const v of title.slice(1)){rows.push({title:v,y:top+13});top+=25}
  for(const row of doc.rows){
   if(!row.text&&!row.title)continue;
-  if(row.title){rows.push({title:row.title,y:top+14});top+=32}
-  for(const text of String(row.text??'').split('\n')){
-   for(const part of caption(text,width-48)){rows.push({part,y:top+12});top+=24}
+  for(const v of lines(row.title,width-40,17,true)){rows.push({title:v,y:top+13});top+=25}
+  if(row.title)top+=7;
+  for(const part of PLParts.compose(String(row.text??''),width-48,16)){
+   rows.push({part,y:top+12});top+=24
   }
   top+=9
  }
  const height=top+9,ink=colors[doc.i];
  const sheet={w:width,h:height,zones:[],paint(){
   cut(0,0,width,height,'#fbfdff',11,'#aabdce');
-  cut(0,0,width,50,gradient(0,0,width,0,'#122541','#243f60'),11);
-  line(12,50,width-8,50,ink,2);
-  txt(doc.name,20,25,20,WHITE,'left',true,width-42);
+  cut(0,0,width,header,gradient(0,0,width,0,'#122541','#243f60'),11);
+  line(12,header,width-8,header,ink,2);
+  txt(title[0],20,25,20,WHITE,'left',true);
   for(const row of rows){
-   if(row.title)txt(row.title,20,row.y,17,ink,'left',true,width-40);
+   if(row.title!=null)txt(row.title,20,row.y,17,ink,'left',true);
    else scriptLine(row.part,21,row.y)
   }
  }};
@@ -3993,9 +4081,12 @@ function units(){
    }
    if(hot)line(l,foot+5,l+w,foot+5,hue,2);
    let shield=Object.values(c.shields||{}).reduce((s,v)=>s+Number(v),0);
-   txt(c.name,l,foot+16,15,INK,'left',true,w-67);
-   digit(c.hp+'/'+c.max_hp,l+w,foot+16,15,INK,'right');
-   if(shield)digit('+'+shield,l+w+5,foot+16,14,BLUE);
+   const hp=c.hp+'/'+c.max_hp,guard=shield?'+'+shield:'';
+   const guardWidth=guard?labelWidth(guard,14,true,true)+6:0;
+   const space=w-guardWidth-labelWidth(hp,15,true,true)-8;
+   txt(c.name,l,foot+16,15,INK,'left',true,space);
+   digit(hp,l+w-guardWidth,foot+16,15,INK,'right');
+   if(guard)digit(guard,l+w,foot+16,14,BLUE,'right');
    const resource=(y,v,max,color,h)=>{box(l,y,w,h,'#b4b6b9');box(l,y,w*clip(v/Math.max(max,1),0,1),h,color)};
    resource(foot+28,c.hp,c.max_hp,'#18846a',6);
    if(c.max_lightcore_hp)resource(foot+36,c.lightcore_hp,c.max_lightcore_hp,'#c08735',3);
@@ -4003,7 +4094,7 @@ function units(){
    let offset=l;
    for(let [k,n] of conditions){
     let sp=pic.get('@'+k+'@'+n)||pic.get('@'+k);
-    let len=n>=10?48:40;
+    const len=32+Math.ceil(labelWidth(n,14,true,true));
     if(offset+len>l+w-((conditions.at(-1)[0]===k)?0:20)){
      const more=conditions.length-conditions.findIndex(a=>a[0]===k);
      txt('+'+more,l+w,foot+55,14,MUTED,'right',true);
@@ -4015,7 +4106,7 @@ function units(){
      g.save();g.globalAlpha=pulse*1.7;ellipse(px+11,py,13+(1-pulse/.42)*10,13+(1-pulse/.42)*10,null,hue,1.6);g.restore()
     }
     if(sp)g.drawImage(sp,px,py-12,23,23);else stage.drawStatus(statusBrush,k,px+11,py,11,0x314967);
-    digit(n,offset+len-3,py+3,14,INK,'right',18);
+    digit(n,offset+len-3,py+3,14,INK,'right');
     ui.region(a.key+'/status/'+k,px,py-13,len,26,{doc:notes(k+'  '+n,statusText(c,k),i)});
     offset+=len
    }
@@ -4079,7 +4170,8 @@ const cardTitle=(id,i)=>fromBook(id,i)?.name||person(id,i)?.name||'';
 function quoteText(q){
  if(!q)return '';
  const unit=q.resource;
- return [(q.uncertain?'约 ':'')+[q.personal&&'个人 '+q.personal,q.common&&'通用 '+q.common].filter(Boolean).join(' + '),
+ const paid=[q.personal&&'个人 '+q.personal,q.common&&'通用 '+q.common].filter(Boolean).join(' + ');
+ return [paid&&(q.uncertain?'约 ':'')+paid,
   unit&&unit.status+' '+unit.amount+(unit.shortfall?'（缺 '+unit.shortfall+'）':''),q.shortfall&&'通用缺 '+q.shortfall].filter(Boolean).join(' · ')||'无需费用'
 }
 function budgetNotes(i){
@@ -4188,7 +4280,7 @@ function band(){
   const width=clip(C-259,82,205),left=i?U-69-width:69;
   const control=ui.region('cost/'+i,left-(i?2:67),1,width+69,62,{doc:cached('cost'+i,()=>budgetNotes(i))});
   const read=activeBudget?balance:'—';
-  digit(read,x(35),26,31,hover?.shortfall?RED:ink,'center',55);
+  digit(read,x(35),26,31,hover?.shortfall?RED:ink,'center');
   txt('通用',x(35),49,13,MUTED,'center',true);
   if(activeBudget){
    const {waiting,owner,amount}=funds(i,p,x,width,balance,total,hover);
@@ -4203,7 +4295,7 @@ function band(){
   for(const [j,[k,value]] of [['deck',p.draw_count],['hand',p.hand_count],['speed',p.speed==null?'—':Number(Number(p.speed).toFixed(2))]].entries()){
    let mid=info+distance*(j+.5);
    icon(k,x(mid)-12,31,17,MUTED);
-   digit(value,x(mid)+10,30,16,INK,'center',distance-17)
+   digit(value,x(mid)+10,30,16,INK,'center')
   }
   const a=x(info),z=x(C-49);
   ui.region('team/'+i,Math.min(a,z),3,Math.abs(z-a),55,{doc:cached('team'+i,()=>teamInfo(i))});
@@ -4219,7 +4311,7 @@ function band(){
   }
  }
  polyline([C-45,0,C+45,0,C+36,53,C,66,C-36,53],tone.navy);
- digit(pad(f.turn),C,21,26,WHITE,'center',66);txt('回合',C,44,12,'#c3d5ee','center',true);
+ digit(pad(f.turn),C,21,26,WHITE,'center');txt('回合',C,44,12,'#c3d5ee','center',true);
  const headline=end?(f.winner_side==null?'平局':state.seat_role==='spectator'?groups.find(p=>p.side===f.winner_side)?.name+' 获胜':f.winner_side===state.side?'胜利':'败北'):state.paused_by?'暂停':view.picking?'':f.timing||modeName[f.mode]||'';
  if(headline){
   const y=end?H*.69:99;
@@ -4239,8 +4331,10 @@ function cardAt(c,i,x,y,w,h,id,props={}){
   const name=c?.hidden?'扣置':props.label||'';
   if(name){
    line(x+17,y,x+w-17,y,linked?'#dbba73':'#415674',1.3);
-   box(x+w/2-28,y-10,56,20,props.bg||'#192d47');
-   txt(name,x+w/2,y,14,hot||linked?GOLD:'#a1b6d0','center',true)
+   const full=labelWidth(name,14,true),space=Math.min(w-48,full);
+   box(x+(w-space)/2-9,y-10,space+18,20,props.bg||'#192d47');
+   txt(name,x+w/2,y,14,hot||linked?GOLD:'#a1b6d0','center',true,space);
+   if(full>space)props.doc=notes(name,'',i)
   }
   if(!props.item)ui.region(id,x,y-h/2,w,h,props);
   return
@@ -4274,43 +4368,52 @@ function cardAt(c,i,x,y,w,h,id,props={}){
 // determines angular clearance, the outer corner determines clearance to the next arc.
 function planHand(n,width,height,cardWidth,cardHeight){
  if(!n)return {slots:[],lines:[],depth:0};
- const gap=9,stride=cardWidth+gap,margin=17;
- const limit=width-margin*2,room=height*.45-margin;
- const maxRows=Math.min(n,Math.max(2,Math.floor(room/48)));
- const maxColumns=Math.max(2,Math.floor(limit/132));
- const count=Math.min(n,maxColumns*maxRows);
- let best=null;
- for(let rows=Math.max(1,Math.ceil(count/maxColumns));rows<=maxRows&&rows<=count;rows++){
-  const columns=Math.ceil(count/rows);
-  const radius=Math.max(stride*4.8,stride*(columns-1)/(rows>1?.5:.54));
-  const lengths=Array.from({length:rows},(_,r)=>Math.floor(count/rows)+Number(r<count%rows));
-  const coords=[],lines=[];
-  let top=Infinity,bottom=-Infinity,extent=0,inner=radius;
-  for(let line=rows-1;line>=0;line--){
-   const size=lengths[line],start=lengths.slice(0,line).reduce((a,b)=>a+b,0);
-   const pitch=2*Math.atan(stride/(2*inner)),r=inner+cardHeight/2;
-   // Alternating tracks put the centre of a skill above the gap between two others.
-   const shift=size>1&&rows>1&&(size===lengths[line+1]||size===lengths[line-1])?(line%2?.20:-.20):0;
-   lines[line]={start,size};
-   for(let j=0;j<size;j++){
-    const angle=(j-(size-1)/2+shift)*pitch,cs=Math.cos(angle),sn=Math.sin(angle);
-    const x=r*sn,y=-r*cs,hy=(cardWidth*Math.abs(sn)+cardHeight*cs)/2;
-    top=Math.min(top,y-hy);bottom=Math.max(bottom,y+hy);
-    extent=Math.max(extent,Math.abs(x)+(cardWidth*cs+cardHeight*Math.abs(sn))/2);
-    coords[start+j]={x,y,angle,line}
+ const gap=9,stride=cardWidth+gap;
+ // Stop adding tracks when the natural type would no longer be legible.
+ // Whole rows make up the moving window so the columns stay predictable.
+ const minScale=Math.min(.87,142/cardWidth,54/cardHeight);
+ const limit=width-34;
+ const maxRows=Math.min(n,Math.max(1,Math.floor((height*.45-17+gap)/((cardHeight+gap)*minScale))));
+ const maxColumns=Math.min(n,Math.max(1,Math.floor((limit+gap)/(stride*minScale))));
+ function arrange(target){
+  let best=null;
+  for(let rows=1;rows<=maxRows;rows++)for(let columns=Math.min(maxColumns,Math.ceil(target/rows));columns>=1;columns--){
+   const count=Math.min(target,columns*rows);
+   if(best&&best.slots.length>count)break;
+   const margin=count<target?30:17,room=height*.45-margin;
+   const radius=Math.max(stride*4.8,stride*(columns-1)/(rows>1?.5:.54));
+   const lengths=Array.from({length:rows},(_,r)=>Math.floor(count/rows)+Number(r<count%rows));
+   const coords=[],lines=[];
+   let top=Infinity,bottom=-Infinity,extent=0,inner=radius;
+   for(let line=rows-1;line>=0;line--){
+    const size=lengths[line],start=lengths.slice(0,line).reduce((a,b)=>a+b,0);
+    const pitch=2*Math.atan(stride/(2*inner)),r=inner+cardHeight/2;
+    // Alternating tracks put the centre of a skill above the gap between two others.
+    const shift=size>1&&rows>1&&(size===lengths[line+1]||size===lengths[line-1])?(line%2?.20:-.20):0;
+    lines[line]={start,size};
+    for(let j=0;j<size;j++){
+     const angle=(j-(size-1)/2+shift)*pitch,cs=Math.cos(angle),sn=Math.sin(angle);
+     const x=r*sn,y=-r*cs,hy=(cardWidth*Math.abs(sn)+cardHeight*cs)/2;
+     top=Math.min(top,y-hy);bottom=Math.max(bottom,y+hy);
+     extent=Math.max(extent,Math.abs(x)+(cardWidth*cs+cardHeight*Math.abs(sn))/2);
+     coords[start+j]={x,y,angle,line}
+    }
+    inner=Math.hypot(inner+cardHeight,cardWidth/2)+gap
    }
-   inner=Math.hypot(inner+cardHeight,cardWidth/2)+gap
+   const zoom=Math.min(1,limit/(extent*2),room/(bottom-top));
+   if(zoom<minScale&&count>1)continue;
+   const score=zoom-.081*(rows-1);
+   if(best&&best.slots.length===count&&best.score>=score)continue;
+   const w=cardWidth*zoom,h=cardHeight*zoom;
+   const slots=coords.map(({x,y,angle,line})=>({
+    x:width/2+x*zoom,y:height-margin+(y-bottom)*zoom,w,h,angle,line
+   }));
+   best={slots,lines,score,depth:margin+(bottom-top)*zoom,w,h}
   }
-  const zoom=Math.min(1,limit/(extent*2),room/(bottom-top));
-  const score=zoom-.081*(rows-1);
-  if(best&&best.score>=score)continue;
-  const w=cardWidth*zoom,h=cardHeight*zoom;
-  const slots=coords.map(({x,y,angle,line})=>({
-   x:width/2+x*zoom,y:height-margin+(y-bottom)*zoom,w,h,angle,line
-  }));
-  best={slots,lines,score,depth:margin+(bottom-top)*zoom,w,h}
+  return best
  }
- return best
+ const capacity=arrange(Infinity);
+ return capacity.slots.length<n?capacity:arrange(n)
 }
 
 const handId=c=>'hand/'+(c.instance_id??uid(c));
@@ -4322,14 +4425,42 @@ const palm={
  bank(shift){return this.first+(shift&&this.extent>10?10:0)},
  get reserve(){return Math.max(this.depth,ui.fan?this.layout?.depth||0:0)},
  aim(index){
-  if(index<this.first)this.first=index;
-  if(index>=this.first+this.extent)this.first=Math.max(0,index-this.extent+1);
-  this.first=clip(this.first,0,this.last)
+  if(index>=this.first&&index<this.first+this.extent)return;
+  const stride=this.layout?.lines[0]?.size||1;
+  const from=index<this.first?index:index-this.extent+stride;
+  this.jump(Math.floor(from/stride)*stride)
+ },
+ jump(index){
+  const next=clip(Math.round(index),0,this.last);
+  if(next===this.first)return;
+  this.first=next;ui.over=null;ui.hoverArmed=false;ui.preview=null;
+  this.tracks.clear()
  },
  scroll(steps){
   if(!this.last)return;
-  const next=clip(this.first+steps*this.layout.lines[0].size,0,this.last);
-  if(next!==this.first){this.first=next;ui.over=null;ui.hoverArmed=false}
+  this.jump(this.first+steps*this.layout.lines[0].size)
+ },
+ edges(chosen){
+  const width=Math.min(U-64,hand.length*16),start=C-width/2;
+  const bins=Math.min(hand.length,Math.floor(width/2)),step=width/bins;
+  const focus=ui.over?.hand?ui.over.index:ui.selected;
+  const y=H+26*(1-ui.fanOpen);
+  // Project every card onto the bottom edge in backend order. Multiple
+  // entries share a paint sample only when closer than two pixels.
+  for(let j=0;j<bins;j++){
+   const i=Math.floor(j*hand.length/bins),c=hand[i];
+   const shown=i>=this.first&&i<this.first+this.extent;
+   const marked=i===focus||chosen.has(c.instance_id);
+   const x=start+j*step,crest=1-(2*(j+.5)/bins-1)**2;
+   const top=y-5-crest*6-(shown?7:0)-(marked?5:0);
+   const tilt=Math.min(3,step*.28),edge=Math.max(1,step-Math.min(1.5,step*.12));
+   g.save();g.globalAlpha=marked||shown?1:.33;
+   polyline([x,y,x+tilt,top,x+edge+tilt,top,x+edge,y],characterInk(c.character_id,0));
+   if(marked||shown)line(x+tilt,top,x+edge+tilt,top,marked?GOLD:WHITE,marked?3:1);
+   g.restore()
+  }
+  const scrub=x=>this.jump((x-start)*hand.length/width-this.extent/2);
+  ui.region('handEdges',start-6,H-27,width+12,27,{scrub})
  },
  prepare(dt){
   const visible=hand.length&&!state.hotseat_handoff_side;
@@ -4339,11 +4470,12 @@ const palm={
   const key=[U,H,hand.length,appearance.width].join('/');
   if(key!==this.signature||this.source!==hand){
    const w=clip(appearance.width,160,210);
-   const aspects=hand.map(c=>{const item=appearance.mini(c,0);return item.h/item.w}).sort((a,b)=>a-b);
-   const h=clip(w*aspects[Math.floor(aspects.length*.75)],56,84);
+   // The slot comes from the template, never from wrapping a particular title.
+   const h=Math.round(w*.365);
+   const lead=this.source?.[this.first]?.instance_id,tail=this.last&&this.first===this.last;
    this.layout=planHand(hand.length,U,H,w,h);
-   this.first=clip(this.first,0,this.last);
-   if(ui.selected>=0)this.aim(ui.selected);
+   const keep=this.first&&lead!=null?hand.findIndex(c=>c.instance_id===lead):-1;
+   this.first=clip(tail?this.last:keep<0?this.first:keep,0,this.last);
    this.signature=key;this.source=hand
   }
   ui.fanOpen=blend(ui.fanOpen,open?1:0,1-Math.exp(-dt*19));
@@ -4378,15 +4510,7 @@ const palm={
   // The last card drawn wins a hit when faces overlap.
   visible.sort((a,b)=>a.lift-b.lift);
   for(const p of visible)this.face(p);
-  if(this.last){
-   const y=H-this.depth-8;
-   for(const side of [-1,1]){
-    if(side<0?this.first===0:this.first===this.last)continue;
-    const x=side<0?25:U-25;
-    const hot=ui.region('track/'+side,x-20,y-8,40,40,{click:()=>this.scroll(side)});
-    icon(side<0?'up':'down',x,y+12,22,hot?BLUE:INK)
-   }
-  }
+  if(this.last&&open>.5)this.edges(chosen)
  },
  face(p){
   const {c,index,id,x,y,angle,w,h,selected,lift}=p;
@@ -4448,7 +4572,7 @@ function railRow(q,y,depth){
  const middle=U+R/2;
  const num=q.n;
  if(pos)txt(pos,middle,y-9,13,hi?GOLD:'#a9bbd1','center',true,27);
- digit(num,middle,y+(pos?10:0),15,hi?GOLD:'#a8bbd2','center',27);
+ digit(num,middle,y+(pos?10:0),15,hi?GOLD:'#a8bbd2','center');
  ui.region('slot/'+q.idx,U+8,y-depth/2,R-16,depth,{refs:slots,destinations:q.destinations,pair:q});
  const width=R/2-32;
  for(const i of [0,1]){
@@ -4478,15 +4602,25 @@ function debitText(o){
 function methodName(o){
  return o.method?.name||(o.kind.startsWith('special_')?'即时':'常规')
 }
+// A compact row always has its allotted height. Route any missing text
+// through the same inspection as the skill, never a second action target.
+function rowLabel(node,value,...style){
+ if(!txt(value,...style))return;
+ const doc=node.doc;
+ if(!doc){node.doc=notes(value,'');return}
+ if(doc.name===value||doc.rows?.some(r=>r.text===value))return;
+ node.doc={...doc,extra:[...(doc.extra||[]),value]}
+}
 function subjectHeader(o,cy){
  const c=view.sourceCard(o),w=202;
  const id='subject/'+c.instance_id,doc=sheetFor(c,0);
  cardAt(c,0,U+23,cy,w,63,id,{item:o});
- ui.region(id,U+18,cy-36,R-36,72,{doc,inspection:doc.key,card:c,click:()=>ui.pin(doc,ui.preview)});
+ ui.region(id,U+18,cy-36,R-36,72,{doc,inspection:doc.key,card:c,click:()=>ui.pin(node.doc,ui.preview)});
+ const node=ui.nodes.at(-1);
  const title=input.method?o.verb:cardTitle(c.character_id,0);
  const sub=input.method?addressOf(o):quoteText(costFocus()??view.quote(c));
- txt(title,W-24,cy-11,17,WHITE,'right',true,R-w-54);
- txt(sub,W-24,cy+12,14,tone.quiet,'right',false,R-w-54)
+ rowLabel(node,title,W-24,cy-11,17,WHITE,'right',true,R-w-54);
+ rowLabel(node,sub,W-24,cy+12,14,tone.quiet,'right',false,R-w-54)
 }
 function choiceRow(o,y,j,h){
  const x=U+14,k=input.chosen.indexOf(o.id),selected=k>=0,active=input.cursor===j;
@@ -4495,23 +4629,25 @@ function choiceRow(o,y,j,h){
  const doc=c?sheetFor(c,i):ref?actorSheet(ref):o.description?notes(o.label,o.description):null;
  const id='offer/'+o.id;
  const hot=ui.region(id,x,y-h*.5,R-28,h,{item:o,doc,choice:true,click:()=>input.choose(o),inspection:input.subject?doc?.key:null});
+ const node=ui.nodes.at(-1);
  if(selected||active||hot){
   box(x,y-h*.5+1,R-28,h-2,selected?'#464337':'#2a435f');
   box(x,y-h*.5+1,3,h-2,selected?GOLD:'#7bc3ff')
  }
  const tint=selected?GOLD:hot||active?WHITE:'#b1c4dc';
- if(input.menuKeys)digit(j-input.offset+1,x+20,y,16,tone.quiet,'center',32);
+ if(input.menuKeys)digit(j-input.offset+1,x+20,y,16,tone.quiet,'center');
  if(input.method){
   const text=debitText(o);
   const name=methodName(o);
-  txt(text||name+' · '+o.verb,x+47,y,16,hot||active?GOLD:WHITE,'left',true,R-98)
+  rowLabel(node,text||name+' · '+o.verb,x+47,y,16,hot||active?GOLD:WHITE,'left',true,R-98)
  }else if(input.subject){
   const many=o.methods?.length>1;
   const action=o.card?[o.verb,o.card.name,addressOf(o)]:[o.verb,addressOf(o)];
   const text=action.filter(Boolean).join(' · ');
   const cost=many?'选择消耗':debitText(o);
-  txt(text,x+47,y,16,hot||active?GOLD:WHITE,'left',true,cost?(R-97)*.5:R-97);
-  if(cost)txt(cost,W-23,y,14,tint,'right',true,(R-97)*.49)
+  const space=R-97,costWidth=cost?Math.min(space-100,labelWidth(cost,14,true)+1):0;
+  rowLabel(node,text,x+47,y,16,hot||active?GOLD:WHITE,'left',true,space-costWidth);
+  if(cost)rowLabel(node,cost,W-23,y,14,tint,'right',true,costWidth)
  }else if(c){
   const w=196;
   cardAt(c,i,x+41,y,w,h-9,id,{item:o,selected});
@@ -4524,12 +4660,12 @@ function choiceRow(o,y,j,h){
    view.picking?address||o.verb:o.methods?.length>1?'选择消耗':debitText(o)||(
     source&&o.card||o.source?.ability_id?address:cardTitle(c.character_id,i));
   const right=W-23;
-  txt(title,right,y-(detail?10:0),16,selected?GOLD:WHITE,'right',true,R-w-89);
-  if(detail)txt(detail,right,y+13,14,tint,'right',false,R-w-89);
+  rowLabel(node,title,right,y-(detail?10:0),16,selected?GOLD:WHITE,'right',true,R-w-89);
+  if(detail)rowLabel(node,detail,right,y+13,14,tint,'right',false,R-w-89);
  }else{
   const detail=debitText(o)||o.description;
-  txt(o.label,x+44,y-(detail?10:0),16,selected?GOLD:WHITE,'left',true,R-85);
-  if(detail)wrap(detail,x+44,y+13,R-85,14,tint,1)
+  rowLabel(node,o.label,x+44,y-(detail?10:0),16,selected?GOLD:WHITE,'left',true,R-85);
+  if(detail)rowLabel(node,detail,x+44,y+13,14,tint,'left',false,R-85)
  }
 }
 
@@ -4566,7 +4702,7 @@ function footer(){
   if(good)cue('confirm','Enter',term,x+202,y,w-202,()=>input.confirm(),true);
   else txt(term,W-50,y,16,'#8199b4','right',true);
   if(input.chosen.length)cue('undo','Esc','撤回',x,y,136,()=>input.back());
-  digit(input.chosen.length+' / '+d.max,x+166,y,18,good?GOLD:'#9cacc4','center',70);
+  digit(input.chosen.length+' / '+d.max,x+166,y,18,good?GOLD:'#9cacc4','center');
   return
  }
  const candidate=input.menu[input.cursor]||(!input.scope?input.main:null);
@@ -4585,6 +4721,7 @@ function sidebar(){
  const x=U+16;
  const lead=!pairs.length&&view.picking&&!!d.title;
  txt(lead?d.title:'交锋',x+6,31,23,WHITE,'left',true,R-92);
+ if(lead&&labelWidth(d.title,23,true)>R-92)ui.region('prompt',x,0,R-92,60,{doc:notes(d.title,d.description)})
  const entry=ui.region('journal',W-60,4,52,54,{click:()=>ui.pin(journal())});
  icon('log',W-34,31,22,entry?WHITE:tone.quiet);
  line(x,62,W-16,62,'#3c5571');
@@ -4595,7 +4732,8 @@ function sidebar(){
  const bottom=H-74-controls;
  const title=input.subject?'':lead?'':d.title||shortcutNames[input.filter]||(input.scope?'行动':'');
  const desc=d.description||'';
- const infoHeight=(input.subject?76:title?37:0)+(desc?Math.min(lines(desc,R-52,15).length,3)*21+7:0);
+ const offset=input.subject?76:title?37:0;
+ const infoHeight=offset+(desc?28:0);
  const cardRows=items.some(o=>view.cardFor(o));
  const itemH=input.subject?43:cardRows?72:items.some(o=>o.description||o.method?.costs.length)?60:44;
  const railH=pairs.length?Math.min(overview(),Math.max(100,(bottom-80-infoHeight)*.46)):0;
@@ -4613,17 +4751,18 @@ function sidebar(){
   for(let j=0;j<ui.rowCount&&ui.rail+j<pairs.length;j++)railRow(pairs[ui.rail+j],96+(j+.5)*rowH,rowH);
   if(pairs.length>ui.rowCount)scrollMark(96,rowH*ui.rowCount,ui.rail,ui.rowCount,pairs.length)
  }
- if((title||shown)&&!state.hotseat_handoff_side){
+ if((title||shown||desc)&&!state.hotseat_handoff_side){
   box(U+5,start-5,R-5,bottom-start+5,'#10223a');
   if(!lead)line(x,start-4,W-16,start-4,'#5b758d');
   if(input.subject)subjectHeader(input.subject,start+36);
   if(title){
-   txt(title,x+6,start+18,19,WHITE,'left',true,R-125);
+   const span=R-(d.prompt?.die_position?125:48);
+   txt(title,x+6,start+18,19,WHITE,'left',true,span);
+   if(labelWidth(title,19,true)>span)ui.region('title',x,start,R-32,offset,{doc:notes(title,desc)})
    if(d.prompt?.die_position)txt('第 '+d.prompt.die_position+' 骰',W-24,start+18,14,GOLD,'right',true);
   }
   if(desc){
-   const offset=title?37:0;
-   wrap(desc,x+6,start+offset+9,R-52,15,'#c2d3e7',3,'left',false,21);
+   txt(desc,x+6,start+offset+11,15,'#c2d3e7','left',false,R-52);
    ui.region('description',x,start+offset,R-32,infoHeight-offset,{doc:notes(d.title,desc)})
   }
   input.offset=clip(input.offset,0,Math.max(0,items.length-shown));
@@ -4654,6 +4793,7 @@ function pointer(e){
  if(down){
   const dx=p.x-down.x,dy=p.y-down.y;
   if(Math.hypot(dx,dy)>6)down.moved=true;
+  if(down.n?.scrub)down.n.scrub(p.x);
   if(down.moved&&down.n?.panel){
    down.n.panel.x=down.left+dx;down.n.panel.y=down.top+dy
   }
@@ -4669,6 +4809,7 @@ surface.onpointerdown=e=>{
  pointer(e);
  const n=ui.find(),p=n?.panel;
  if(p)ui.raise(p);
+ if(n?.scrub)n.scrub(ui.mouse.x);
  const preview=n?.doc&&n.doc.key===ui.preview?.doc.key?ui.preview:null;
  ui.pointerDown={...point(e),id:e.pointerId,n,preview,moved:false,left:p?.x,top:p?.y,version:state.position};
  surface.setPointerCapture(e.pointerId)
@@ -4680,7 +4821,7 @@ surface.onpointerup=e=>{
  ui.pointerDown=null;
  if(d.version!==state.position||busy)return;
  const n=ui.find(point(e));
- if(d.n?.panel)return;
+ if(d.n?.panel||d.n?.scrub)return;
  if(d.moved){
   if(d.n?.refs&&!view.picking&&n?.refs)input.drop(d.n,n)
  }else if(d.n?.id===n?.id){
@@ -4707,7 +4848,8 @@ surface.addEventListener('wheel',e=>{
  const p=point(e),n=ui.find(p),step=Math.sign(e.deltaY||e.deltaX);
  if(n?.panel)n.panel.scroll=clip(n.panel.scroll+step*88,0,n.panel.max);
  else if(n?.relic)ui.relic+=step;
- else if(ui.preview?.max&&!e.shiftKey&&n?.doc){
+ else if(palm.last&&ui.fan&&!e.shiftKey&&(n?.hand||n?.scrub||!n&&palm.inReach(p.x,p.y)))palm.scroll(step);
+ else if(ui.preview?.max&&n?.doc&&(!e.shiftKey||n.hand&&palm.last)){
   ui.follow=false;ui.peek=clip(ui.peek+step*95,0,ui.preview.max)
  }else if(p.x>=U){
   if(p.y>=ui.choiceY&&p.y<ui.choiceEnd&&input.menu.length>input.visible){
@@ -4744,9 +4886,13 @@ window.onkeydown=e=>{
    const c=hand[ui.selected],id=handId(c),moves=Array.from(view.matches(handRef(c))||[]);
    if(moves.length)input.show(moves,id);else {const at=ui.selected;input.clear();ui.selected=at}
   }else if(delta>0&&state.can_advance&&!state.next_voted)send('next')
+ }else if((k==='Home'||k==='End')&&ui.fan&&palm.last){
+  palm.jump(k==='Home'?0:palm.last)
  }else if(k==='PageDown'||k==='PageUp'){
   const p=ui.panels.at(-1),d=k==='PageDown'?1:-1;
-  if(p)p.scroll+=p.h*.72*d;else ui.rail+=d*ui.rowCount
+  if(p)p.scroll+=p.h*.72*d;
+  else if(ui.fan&&palm.last&&ui.mouse.x<U)palm.jump(palm.first+d*palm.extent);
+  else ui.rail+=d*ui.rowCount
  }else if(k==='KeyL')ui.pin(journal());
  else if(/^Digit[0-9]$/.test(k)){
   const j=(Number(k.at(-1))||10)-1;
