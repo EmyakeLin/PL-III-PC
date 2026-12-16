@@ -29,7 +29,7 @@ PAGE=r"""-->
 <html lang="zh-Hans"><head><meta charset="utf-8"><title>光点计划 III · 交锋</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><link rel="icon" href="data:,">
-<style>html,body{margin:0;background:#f7f3ec;overflow:hidden;width:100%;height:100%;overscroll-behavior:none}canvas{display:block;width:100%;height:100%;touch-action:none;user-select:none}</style></head>
+<style>html,body{margin:0;background:#101a2a;overflow:hidden;width:100%;height:100%;overscroll-behavior:none}body{display:flex;align-items:center;justify-content:center}canvas{display:block;flex:none;touch-action:none;user-select:none}</style></head>
 <body><script>if(location.protocol==='file:')location.replace('http://127.0.0.1:18789/lobby/arena.html')</script><canvas tabindex="0"></canvas>
 <script id="pl-parts">
 'use strict';
@@ -117,6 +117,11 @@ globalThis.PLText=(()=>{
  }
  return Object.freeze({graphemes,fit,lines,label})
 })();
+// Invert the actual presented rectangle, including the letterbox offset.
+function canvasPoint(canvas,ev,width,height){
+ const box=canvas.getBoundingClientRect();
+ return {x:(ev.clientX-box.left)*width/box.width,y:(ev.clientY-box.top)*height/box.height}
+}
 globalThis.PLParts=(()=>{
 let g=document.createElement('canvas').getContext('2d');
 let zonePaint=null;
@@ -2616,7 +2621,7 @@ const atelier=(()=>{
 
 
   function pointer(ev){
-   const x=ev.clientX/S,y=ev.clientY/S;
+   const {x,y}=canvasPoint(canvas,ev,W,H);
    return {x,y,spot:locate(x,y)}
   }
   function finish(){
@@ -2847,7 +2852,18 @@ const diceOf=c=>c?.dice||[],activePrint=new WeakMap();
 
 const INK='#182843',MUTED='#546981',DARK='#142035',GOLD='#f2c171',WHITE='#fff',BLUE='#205fde',RED='#cd4937',colors=[BLUE,RED],light=['#82c2ff','#ff9c86'],pale=['#e2edff','#ffebe5'];
 
-let W,H,R,U,C,S,px,frameDue=0,tickAt=0,state,f,cat,groups,battle,active,pairs=[],view,hand=[],relics=[],end,token='',route='',notice='',busy=false,held=false,serial=0;
+// Build one logical scene from the game's standard miniature and lanes.
+// Neither live card contents nor browser pixels participate in layout.
+const arenaMetrics=(()=>{
+ const template=PLParts.atelier.preset();
+ const mini=PLParts.atelier.miniWidth(template,{id:'',source:{id:'*'}});
+ const gutter=16,slotWidth=mini+gutter,slotHeight=70,rowHeight=slotHeight+10;
+ const rail=2*(slotWidth+gutter*2),field=6*mini;
+ const height=64+8*rowHeight+88;
+ return Object.freeze({slotWidth,slotHeight,gutter,rowHeight,rail,field,height})
+})();
+const R=arenaMetrics.rail,U=arenaMetrics.field,C=U/2,W=U+R,H=arenaMetrics.height;
+let px=1,frameDue=0,tickAt=0,state,f,cat,groups,battle,active,pairs=[],view,hand=[],relics=[],end,token='',route='',notice='',busy=false,held=false,serial=0;
 const bySide=s=>s===groups[0].side?0:1;
 const person=(id,i)=>groups[i]?.characters.find(c=>c.id===id),fromBook=(id,i)=>cat?.players?.find(p=>p.side===groups[i].side)?.characters?.find(c=>c.id===id);
 const uid=c=>c?.action_key||c?.id;
@@ -2995,9 +3011,9 @@ const appearance=(()=>{
   tickAt=performance.now();redraw()
  }
  function render(){
-  const scale=Math.min(innerWidth/1360,innerHeight/822);
+  const h=828,w=h*W/H;
   g.save();
-  try{PLParts.drawIn(g,()=>editor.render(innerWidth/scale,innerHeight/scale,scale))}
+  try{PLParts.drawIn(g,()=>editor.render(w,h,surface.getBoundingClientRect().width/w))}
   finally{g.restore()}
  }
  function info(){
@@ -3089,11 +3105,12 @@ function miniBounds(c,i,w,h){
 function miniDecorations(c,i,quote,focus){
  const layers={};
  if(quote?.price>0&&view.budget.active){
-  const fraction=clip(quote.personal/quote.price,0,1);
-  layers.miniCost=({w,h})=>{
-   const split=w*fraction;
-   if(split>0)line(0,h,split,h,characterInk(c.character_id,i),3);
-   if(split<w)line(split,h,w,h,quote.affordable?'#8ebaff':'#ff896c',3)
+  const fee=feeShare(quote);
+  if(fee)layers.miniCost=({w,h})=>{
+   const own=w*fee.personal/fee.price,covered=w*(fee.price-fee.missing)/fee.price;
+   if(own>0)line(0,h,own,h,characterInk(c.character_id,i),3);
+   if(covered>own)line(own,h,covered,h,'#8ebaff',3);
+   if(fee.missing>0)line(covered,h,w,h,'#ff896c',3)
   }
  }
  if(focus){
@@ -3123,12 +3140,20 @@ function skillMini(c,i,x,y,w,{dim=false,keyIndex=null,focus=0,selected=false,hot
 }
 
 function resize(){
- S=Math.min(innerWidth/(innerWidth<innerHeight?1170:1400),innerHeight/794);px=Math.min(devicePixelRatio,2);
- W=innerWidth/S;H=innerHeight/S;R=426;U=W-R;C=U/2;
- surface.width=Math.round(innerWidth*px);surface.height=Math.round(innerHeight*px);g.setTransform(px*S,0,0,px*S,0,0);
- stage.resize();redraw()
+ // Resizing a window changes the output transform, never the simulation.
+ const scale=Math.min(innerWidth/W,innerHeight/H);
+ surface.style.width=W*scale+'px';surface.style.height=H*scale+'px';
+ px=clip(Math.ceil(scale*(devicePixelRatio||1)),1,2);
+ if(surface.width!==W*px||surface.height!==H*px){
+  surface.width=W*px;surface.height=H*px
+ }
+ g.setTransform(px,0,0,px,0,0);
+ if(state){
+  ui.over=null;ui.hoverArmed=false;ui.preview=null;
+  ui.mouse={x:-1,y:-1};ui.pointerDown=null
+ }
+ redraw()
 }
-
 
 // Mount the engine's own renderers as render passes. Only the compositor owns the screen.
 const stage={
@@ -3224,6 +3249,35 @@ function intents(items,picking){
  for(const row of rows)if(row.methods?.length>1)row.command=null;
  return {rows,route}
 }
+// The two fee pools are independent of permission to use a card and
+// independent of any additional status cost.
+function feeShare(q){
+ if(!q)return null;
+ const {price,personal,common,shortfall:missing}=q;
+ if(![price,personal,common,missing].every(v=>Number.isFinite(v)&&v>=0)||
+    price!==personal+common||missing>common)return null;
+ return {price,personal,common,missing}
+}
+function sameBalances(a,b){
+ return a===b||!!(a&&b&&Object.keys(a).length===Object.keys(b).length&&
+  Object.keys(a).every(key=>Object.hasOwn(b,key)&&a[key]===b[key]))
+}
+// An unresolved branch can only display facts shared by every offer.
+// Equality of prices alone does not imply equality of outcomes.
+function commonQuote(card,quotes){
+ const q=quotes[0];
+ if(!card||card.instance_id==null||!q||quotes.some(v=>!v||v.instance_id!==card.instance_id||v.character_id!==q.character_id))return null;
+ if(quotes.length===1)return q;
+ const equal=(fields,get=v=>v)=>quotes.every(v=>fields.every(k=>get(v)?.[k]===get(q)?.[k]));
+ const result={instance_id:q.instance_id,character_id:q.character_id,plan_remaining:null};
+ if(equal(['price','personal','common','shortfall'])){
+  for(const key of ['price','personal','common','shortfall'])result[key]=q[key]
+ }
+ if(equal(['status','amount','available','shortfall'],v=>v.resource))result.resource=q.resource;
+ if(equal(['plan_remaining'])&&q.plan_remaining!=null)result.plan_remaining=q.plan_remaining;
+ if(quotes.every(v=>sameBalances(v.plan_personal_remaining,q.plan_personal_remaining)))result.plan_personal_remaining=q.plan_personal_remaining;
+ return result
+}
 class BattleView{
  constructor(s){
   const {arena,frame}=s;
@@ -3265,12 +3319,11 @@ class BattleView{
    const cards=this.groups.map(p=>draft?(s.side===p.side?this.handIndex.get(slot.card_id):null):
      slot.sides.find(v=>v.side===p.side)?.[lane==='front'?'cards':'rear_cards']?.[position-1]);
    const now=row.active&&cards.some((c,i)=>c?.instance_id!=null&&c.instance_id===(lane==='rear'?this.active[i]?.rear:this.active[i])?.card_instance_id);
-   return {slot,draft,kind,n,lane,position,cards,now,idx,destinations,tag:lane+'/'+position};
+   return {slot,draft,kind,n,lane,position,cards,now,activeGroup:row.active,idx,destinations,tag:lane+'/'+position};
   });
-  if(!this.rows.some(q=>q.now)){
-   const q=this.rows.find(q=>q.kind===frame.combat?.kind&&q.n===frame.combat?.duel_number);
-   if(q)q.now=true
-  }
+  // A group number cannot identify which card or lane is resolving.
+  const current=this.rows.filter(row=>row.activeGroup);
+  if(current.length===1)current[0].now=true;
   const remember=c=>{if(c&&!c.hidden&&c.instance_id!=null)this.cards.set(c.instance_id,c)};
   for(const c of this.hand)remember(c);
   for(const q of this.rows)q.cards.forEach(remember);
@@ -3285,20 +3338,25 @@ class BattleView{
   return r?.type==='card'&&r.zone==='hand'?this.handIndex.get(r.id):null
  }
  cardFor(o){return this.sourceCard(o)??o.card}
- quote(c,item){
-  const b=this.budget;
-  if(item?.methods?.length>1){
-   const [one,...rest]=item.methods.map(o=>b.by_option?.[o.id]);
-   return one&&rest.every(q=>q?.price===one.price&&q.personal===one.personal&&q.plan_remaining===one.plan_remaining)?one:null
+ quoteOptions(c,items){
+  const quotes=[];
+  for(const o of items)for(const method of o.methods?.length?o.methods:[o]){
+   quotes.push(this.budget.by_option?.[method.id])
   }
-  if(item)return b.by_option?.[item.id]??(item.source?.zone==='hand'&&item.group==='place'?b.offers?.[item.source.id]:null);
-  const paid=this.uses.get(c?.instance_id);
-  if(paid)return paid;
-  if(!c||this.handIndex.get(uid(c))!==c)return null;
+  return commonQuote(c,quotes)
+ }
+ quote(c,item){
+  if(!c)return null;
+  if(item)return this.quoteOptions(c,[item]);
+  const planned=this.uses.get(c.instance_id);
+  if(planned)return planned;
+  if(this.handIndex.get(uid(c))!==c)return null;
   const options=Array.from(this.matches(handRef(c))||[]).filter(o=>input.allowed.has(o));
-  if(options.length===1&&b.by_option?.[options[0].id])return b.by_option[options[0].id];
-  if(this.picking&&!options.some(o=>o.preview))return null;
-  return b.offers?.[uid(c)]
+  if(this.picking||input.scope&&options.length){
+   return this.quoteOptions(c,options)
+  }
+  const offer=this.budget.offers?.[uid(c)];
+  return offer?.instance_id===c.instance_id?offer:null
  }
  sideFor(o){return this.sourceCard(o)?0:o.card?bySide(o.target?.side??this.seat):0}
 }
@@ -3472,7 +3530,7 @@ const input={
   this.refresh()
  },
  clear(){
-  this.chosen=[];this.scope=null;this.method=null;this.filter='';this.anchor='';this.fromTarget=false;this.cursor=-1;this.offset=0;
+  this.chosen=[];this.scope=null;this.method=null;this.filter='';this.anchor='';this.origin=null;this.cursor=-1;this.offset=0;
   ui.selected=-1;ui.spotlight=null;ui.filter='';this.refresh()
  },
  refresh(){
@@ -3497,8 +3555,28 @@ const input={
   ui.filter=this.filter||this.scope&&'focus'||'';
   this.focused=new Set();
   for(const item of this.list)for(const ref of [item.target,item.source])if(ref)this.focused.add(subjectKey(ref))
+  this.targetKeys=new Set();
+  this.targetsHand=false;
+  if(view.picking)for(const {target} of view.items){
+   if(!target)continue;
+   this.targetKeys.add(this.targetKey(target));
+   if(this.inHand(target))this.targetsHand=true
+  }
  },
- has(ref){return this.focused.has(subjectKey(ref))},
+ inHand(r){return r?.type==='card'&&r.zone==='hand'&&r.side===view.seat},
+ targetKey(r){return r.type==='card'?subjectKey(r)+'/'+r.zone:subjectKey(r)},
+ targets(ref){return !!ref&&this.targetKeys.has(this.targetKey(ref))},
+ has(ref){return view.picking?this.targets(ref):this.focused.has(subjectKey(ref))},
+ // A board cell can represent both a slot and an occupying card. Preserve
+ // the direction of each relation, including on a reverse drag.
+ endpoint(n){
+  const refs=new Set((n.refs||[]).map(r=>this.targetKey(r)));
+  const destinations=new Set((n.destinations||[]).map(o=>o.id));
+  return {
+   starts:o=>!!o.source&&refs.has(this.targetKey(o.source)),
+   ends:o=>!!o.target&&(refs.has(this.targetKey(o.target))||destinations.has(o.id))
+  }
+ },
  matches(n,within=this.allowed){
   const out=new Set();
   for(const ref of n?.refs||[]){
@@ -3507,19 +3585,22 @@ const input={
   for(const o of n?.destinations||[])if(within.has(o))out.add(o);
   return [...out]
  },
- show(items,anchor='',filter=''){
+ show(items,anchor='',filter='',origin=null){
   if(!items.length)return;
   this.scope=items.map(o=>o.id);this.anchor=anchor;this.filter=filter;
+  const selected=hand[ui.selected];
+  this.origin=origin||((selected&&anchor===handId(selected))?this.endpoint({refs:[handRef(selected)]}):null);
   this.cursor=items.length===1&&!(items[0].methods?.length>1)?0:-1;this.offset=0;this.refresh()
  },
  choose(o){
-  if(!o||busy||!view.grants.has(o.id))return;
+  if(!o||busy||notice||!view.grants.has(o.id))return;
+  if(view.byId.get(o.id)!==o&&view.grants.get(o.id)!==o)return;
   if(o.methods?.length>1){
    const card=view.sourceCard(o);
    if(card)ui.selected=hand.indexOf(card);
-   this.show([o],this.anchor||'intent/'+o.id);return
+   this.show([o],this.anchor||'intent/'+o.id,'',this.origin);return
   }
-  if(!view.picking){issue(o.command);return}
+  if(!view.picking){issue(view.grants.get(o.id).command);return}
   const {max}=view.decision;
   const k=this.chosen.indexOf(o.id);
   if(k>=0)this.chosen.splice(k,1);
@@ -3536,12 +3617,10 @@ const input={
   const all=new Set(view.items);
   const within=from?new Set(this.matches(from,all)):this.allowed;
   const overlap=this.matches(n,within);
-  const anchored=!!from||!!this.anchor;
-  if(anchored&&overlap.length===1){
-   const o=overlap[0],keys=new Set((n.refs||[]).map(subjectKey));
-   const isEnd=keys.has(subjectKey(o.target))||n.destinations?.includes(o);
-   const isStart=keys.has(subjectKey(o.source));
-   if(isEnd||isStart&&this.fromTarget){
+  const start=from?this.endpoint(from):this.origin,finish=this.endpoint(n);
+  if(start&&overlap.length===1){
+   const o=overlap[0];
+   if(start.starts(o)&&finish.ends(o)||start.ends(o)&&finish.starts(o)){
     this.choose(o);return
    }
   }
@@ -3551,9 +3630,7 @@ const input={
   if(origin.actor)ui.selected=-1;
   if(origin.hand)ui.selected=hand.indexOf(origin.card);
   if(next.length){
-   this.show(next,origin.id);
-   const refs=new Set((origin.refs||[]).map(subjectKey));
-   this.fromTarget=next.every(o=>o.target&&(refs.has(subjectKey(o.target))||origin.destinations?.includes(o)))
+   this.show(next,origin.id,'',from?start:finish);
    if(!from&&n.card&&!n.hand&&n.doc)ui.pin(n.doc,ui.preview)
   }else if(!from&&n.doc){this.clear();ui.pin(n.doc,ui.preview)}
  },
@@ -3561,7 +3638,7 @@ const input={
   if(n?.click){n.click();return}
   if(!n)return this.back();
   if(view.picking){
-   const matches=this.matches(n,new Set(view.items));
+   const matches=this.matches(n,new Set(view.items)).filter(this.endpoint(n).ends);
    if(matches.length===1)this.choose(matches[0]);
    else if(matches.length)this.show(matches,n.id);
    else if(n.doc)ui.pin(n.doc,ui.preview);
@@ -3573,21 +3650,27 @@ const input={
  drop(origin,dest){
   if(origin.id!==dest.id)this.resolve(dest,origin)
  },
- canAnswer(){
-  const d=view.decision;
-  return this.chosen.length>=d.min&&this.chosen.length<=d.max&&this.chosen.every(id=>view.byId.has(id))
+ answer(){
+  const d=view.decision,ids=this.chosen;
+  if(!view.picking||ids.length<d.min||ids.length>d.max||new Set(ids).size!==ids.length)return null;
+  const picks=ids.map(id=>view.grants.get(id));
+  if(picks.some(o=>!o))return null;
+  if(d.command)return {...d.command,card_ids:[...ids]};
+  return picks.length===1?picks[0].command:null
+ },
+ get candidate(){
+  return this.menu[this.cursor]||(!this.scope?this.main:null)||(this.menu.length===1?this.menu[0]:null)
  },
  confirm(){
   if(notice){held=false;return send('state')}
   if(state.hotseat_handoff_side)return send('hotseat_ready',{side:state.hotseat_handoff_side});
   if(end){if(state.can_rematch||state.can_restart)send('rematch');return}
   if(view.picking){
-   if((!this.chosen.length||!this.canAnswer())&&this.cursor>=0)return this.choose(this.menu[this.cursor]);
-   if(!this.canAnswer())return;
-   const batch=view.decision.command;
-   return issue(batch?{...batch,card_ids:[...this.chosen]}:view.byId.get(this.chosen[0])?.command)
+   const command=this.answer();
+   if(command)return issue(command);
+   return this.choose(this.menu[this.cursor])
   }
-  const o=this.menu[this.cursor]||(!this.scope?this.main:null)||(this.menu.length===1?this.menu[0]:null);
+  const o=this.candidate;
   if(o)return this.choose(o);
   if(!this.scope&&state.paused_by===state.side&&state.paused_by!=null)this.pause()
  },
@@ -3625,6 +3708,20 @@ const input={
 
 // World model. Coordinates survive snapshots. An encounter is a set of participants plus directed contacts.
 const blend=(a,b,t)=>a+(b-a)*t,curve=t=>t*t*(3-2*t);
+function currentLane(q,i){
+ const id=q.cards[i]?.instance_id;
+ if(!q.now||id==null)return null;
+ const lane=q.lane==='rear'?active[i]?.rear:active[i];
+ return lane?.card_instance_id===id?lane:null
+}
+function dieLane(e,i){
+ if(e.die_id==null)return null;
+ return [active[i],active[i]?.rear].find(s=>s?.fact?.die_id===e.die_id&&(e.lane==null||s.lane===e.lane))
+}
+function laneTarget(lane,i,slot){
+ const id=lane.target_id??slot?.resolved_target_id??lane.focus_target_id;
+ return id==null?null:{id,side:lane.target_side??groups[1-i].side}
+}
 class Battlefield{
  units=new Map();present=new Set();leads=[];camera=null;travel=0;
  get(id,side){return this.units.get(side+'/'+id)}
@@ -3640,14 +3737,17 @@ class Battlefield{
    }
    a.c=c;
   }
-  let set=new Set(),take=(id,side)=>{let a=this.get(id,side);if(a)set.add(a);return a};
+  let set=new Set(),take=(id,side)=>{let a=id==null?null:this.get(id,side);if(a)set.add(a);return a};
   let mains=active.map((s,i)=>take(s?.character_id,groups[i].side));
-  const targets=active.map((s,i)=>take(s?.target_id??s?.focus_target_id,s?.target_side??groups[1-i].side));
-  for(let [i,s] of active.entries()){
-   mains[i]??=targets[1-i];const rear=take(s?.rear?.character_id,groups[i].side);
-   const victim=take(s?.rear?.target_id??s?.rear?.focus_target_id,s?.rear?.target_side??groups[1-i].side);
-   if(rear)mains[i]??=rear;
-   if(victim)mains[1-i]??=victim
+  const include=(id,side)=>{const a=take(id,side);if(a)mains[a.i]??=a};
+  for(const [i,s] of active.entries()){
+   for(const lane of [s,s?.rear]){
+    if(!lane)continue;
+    if(lane!==s)include(lane.character_id,groups[i].side);
+    const slot=pairs.find(q=>currentLane(q,i)===lane)?.slot;
+    const target=laneTarget(lane,i,slot);
+    if(target)include(target.id,target.side)
+   }
   }
   if(battle)for(let q of pairs)if(q.now)
    q.cards.forEach((card,i)=>take(card?.character_id,groups[i].side));
@@ -3659,20 +3759,9 @@ class Battlefield{
     }
    }
    if(e.kind==='dice_roll'||e.kind==='dice_clash')for(const d of e.sides||[]){
-    const i=bySide(d.side),u=take(d.character_id,d.side),v=take(d.target_id,groups[1-i].side);
-    if(u)mains[i]??=u;
-    if(v)mains[1-i]??=v
-   }
-  }
-  for(const i of [0,1]){
-   const other=active[1-i];
-   if(!mains[i]&&other?.card_id){
-    const slot=pairs.find(q=>q.now)?.slot;
-    const targetId=other.target_id??slot?.resolved_target_id??other.focus_target_id;
-    const living=groups[i].characters.filter(x=>x.alive);
-    const target=take(targetId,groups[i].side);
-    if(!target)for(const c of living)take(c.id,groups[i].side);
-    if(target)mains[i]=target
+    const i=bySide(d.side),lane=dieLane(d,i);
+    const side=d.target_side??(lane&&lane.target_id===d.target_id?lane.target_side:null)??groups[1-i].side;
+    include(d.character_id,d.side);include(d.target_id,side)
    }
   }
   this.present=set;this.leads=mains.filter(Boolean);
@@ -3813,7 +3902,7 @@ const sequence={
    else{
     if(e.kind==='dice_clash')for(const side of e.sides||[]){
      const a=field.get(side.character_id,side.side);if(!a)continue;
-     const type=side.die_type||side.type||active[a.i]?.die?.type;
+     const type=side.die_type||side.type||dieLane(side,a.i)?.die?.type;
      if(type==='evade')a.pose.evade=1;
      else if(type==='block')a.pose.guard=1
     }
@@ -3823,8 +3912,7 @@ const sequence={
   if(e.kind==='combat_strike'){
    let a=field.get(e.attacker_id,e.attacker_side),b=field.get(e.target_id,e.target_side);
    if(!a||!b)return;
-   let s=active[a.i];if(e.lane==='rear')s=s?.rear;
-   let position=e.position??(e.die_id!=null&&e.die_id===s?.fact?.die_id?s.fact.position:null);
+   const position=e.position??dieLane(e,a.i)?.fact?.position;
    let key=e.card_id+'#'+position,fx=position?attackRegistry.get(key):null;
    this.strike={a,b,fx,key,age:0,length:fx?fx.duration/1000:.61,event:Object.freeze({...e,position})};
    this.wait=this.strike.length;
@@ -3876,7 +3964,7 @@ const sequence={
  },
  numbers(){
   for(let {age,delay,e} of this.labels){
-   const target=field.get(e.target_id||e.character_id,e.target_side||e.side);
+   const target=field.get(e.target_id??e.character_id,e.target_side??e.side);
    if(!target||age<delay)continue;
    const {x,y,size}=field.project(target);let t=(age-delay)/.78;
    g.save();g.globalAlpha=clip((1-t)*3,0,1);
@@ -4167,7 +4255,7 @@ function inspections(){
  }
  if(ui.drag){
   const w=fanPitch()-15;
-  skillMini(ui.drag,0,ui.mouse.x-w/2,ui.mouse.y,w,{selected:true,height:100})
+  skillMini(ui.drag,0,ui.mouse.x-w/2,ui.mouse.y,w,{selected:true,height:100,quote:ui.paymentFocus?.quote})
  }
 }
 
@@ -4386,10 +4474,12 @@ function pileInfo(i){
 // reference sheet or at an already placed skill never spends it again.
 function resourceFocus(){
  const n=ui.over,selected=ui.drag||hand[ui.selected];
- const cardFocus=(card,i,quote)=>({i,owner:quote?.character_id??card?.character_id,quote});
- if(ui.drag&&n?.refs){
-  const moves=input.matches(n,new Set(view.matches(handRef(ui.drag))||[]));
-  if(moves.length===1)return cardFocus(ui.drag,0,view.quote(ui.drag,moves[0]))
+ const cardFocus=(card,i,quote)=>({i,owner:quote?.character_id??card?.character_id,card,quote});
+ if(selected&&n?.refs&&!view.picking){
+  const endpoint=input.endpoint(n);
+  const moves=input.matches(n,new Set(view.matches(handRef(selected))||[]))
+   .filter(o=>view.sourceCard(o)===selected&&endpoint.ends(o));
+  if(moves.length)return cardFocus(selected,0,view.quoteOptions(selected,moves))
  }
  if(ui.drag)return cardFocus(ui.drag,0,view.quote(ui.drag));
  if(n?.hand)return cardFocus(n.card,0,view.quote(n.card));
@@ -4398,32 +4488,44 @@ function resourceFocus(){
   const c=view.cardFor(option),q=view.quote(c,option);
   return cardFocus(c,q?0:view.sideFor(option),q)
  }
- if(n?.pair&&n.card)return cardFocus(n.card,n.doc?.i,null);
+ if(n?.pair&&n.card){
+  const i=n.doc?.i;
+  return cardFocus(n.card,i,i===0?view.uses.get(n.card.instance_id):null)
+ }
  if(n?.actor&&ui.hoverArmed)return {i:n.actor.i,owner:n.actor.id};
  if(selected)return cardFocus(selected,0,view.quote(selected));
+ if(input.subject){
+  const c=view.sourceCard(input.subject);
+  return cardFocus(c,0,view.quoteOptions(c,input.menu))
+ }
  const a=ui.spotlight;
  return a?{i:a.i,owner:a.id}:null
 }
 function ownerFocus(i,focus=resourceFocus()){
  return focus?.i===i?focus.owner:null
 }
-function personPlan(i){
- return cached('funds/'+i,()=>{
-  const plan=new Map();
-  if(!i)for(const u of view.budget.uses||[])if(u.affordable&&u.personal)plan.set(u.character_id,(plan.get(u.character_id)||0)+u.personal);
-  return plan
- })
+// Existing rooms may predate the per-character balance projection. Their
+// committed queue still identifies which quoted debits reduced the balance.
+function personalBalance(b,a){
+ const cash=a.cost.available;
+ if(!b)return cash;
+ if(b.personal_remaining)return b.personal_remaining[a.id]??cash;
+ return cash-(b.uses||[]).reduce((sum,u)=>sum+(u.character_id===a.id&&u.affordable?u.personal:0),0)
 }
-// Project balances into runs of units. No labels, move descriptions or
-// receipts are part of the resource meter's input.
+function queuedBalance(base,quote){
+ if(!quote)return base;
+ if(Object.hasOwn(quote,'plan_remaining'))return quote.plan_remaining??base;
+ return quote.remaining??base
+}
 function meterState(i,focus){
  const p=groups[i],b=!i&&view.budget.side===p.side?view.budget:null;
  const active=b?.active??view.budget.active??!!(p.cost.refill||p.cost.available||p.cost.spent);
  if(!active)return {balance:'—',capacity:0,runs:[]};
- const owner=ownerFocus(i,focus),q=!i&&focus?.i===i?focus.quote:null;
+ const owner=ownerFocus(i,focus),quote=b&&focus?.i===i?focus.quote:null;
+ const fee=feeShare(quote);
+ const q=quote&&view.uses.get(quote.instance_id)!==quote?quote:null;
  const pool=p.cost.available,remaining=b?.remaining??pool;
- const balance=q?.plan_remaining??(q?.plan_remaining===null?remaining:q?.remaining??remaining);
- const plan=personPlan(i),runs=[];
+ const balance=queuedBalance(remaining,q),runs=[];
  let capacity=0;
  const append=(count,ink,mark=null,alpha=1)=>{
   if(!(count>0))return;
@@ -4431,25 +4533,40 @@ function meterState(i,focus){
   capacity+=count
  };
  const pending='#ffda92',preview='#e1fbff';
- const left=Math.min(remaining,balance),right=Math.max(remaining,balance);
- append(left,colors[i]);
- append(right-left,balance>remaining?'#73d1c5':'#64bdda',preview);
- append(pool-right,'#e4aa4f',pending);
+ // The same span model handles reservation, release and unchanged units.
+ function poolRuns(amount,base,next,ink,alpha,shared=false){
+  const left=Math.min(base,next),right=Math.max(base,next);
+  append(left,ink,null,alpha);
+  append(right-left,shared?(next>base?'#73d1c5':'#64bdda'):ink,preview,alpha);
+  append(amount-right,shared?'#e4aa4f':ink,pending,alpha)
+ }
+ poolRuns(pool,remaining,balance,colors[i],1,true);
  for(const a of p.characters){
   const cash=a.cost?.available;
   if(!a.alive||!cash)continue;
-  const used=Math.min(cash,plan.get(a.id)||0);
-  const forecast=q?.affordable&&q.character_id===a.id?Math.min(cash-used,q.personal||0):0;
-  const ink=characterInk(a.id,i),alpha=owner==null||owner===a.id?1:.16;
-  append(cash-used-forecast,ink,null,alpha);
-  append(forecast,ink,preview,alpha);
-  append(used,ink,pending,alpha)
+  const base=personalBalance(b,a);
+  let next=base;
+  if(q?.plan_personal_remaining)next=q.plan_personal_remaining[a.id]??cash;
+  else if(q?.character_id===a.id&&!Object.hasOwn(q,'plan_remaining')){
+   next=q.personal_after??(q.affordable?base-q.personal:base)
+  }
+  poolRuns(cash,base,next,characterInk(a.id,i),owner==null||owner===a.id?1:.16)
  }
- return {balance,capacity,runs,shortfall:q?.shortfall}
+ return {balance,capacity,runs,fee,personalInk:fee?characterInk(quote.character_id,i):null}
 }
-function funds(x,width,ink,{balance,capacity,runs,shortfall}){
- digit(balance,x(35),26,31,shortfall?RED:ink,'center');
+function funds(x,width,ink,{balance,capacity,runs,fee,personalInk}){
+ digit(balance,x(35),26,31,ink,'center');
  txt('通用',x(35),49,13,MUTED,'center',true);
+ // A split is a single skill's requirement. No cross-actor total or
+ // condition on other resources belongs on this line.
+ if(fee?.price>0){
+  const own='个人 '+fee.personal,common='通用 '+fee.common;
+  const gap=16,limit=(width-gap)/2;
+  const a=Math.min(limit,labelWidth(own,13,true)),b=Math.min(limit,labelWidth(common,13,true));
+  const start=x(69+width/2)-(a+gap+b)/2;
+  txt(own,start,51,13,personalInk,'left',true,a);
+  txt(common,start+a+gap,51,13,fee.missing?RED:ink,'left',true,b)
+ }
  const step=Math.min(22,(width-8)/Math.max(1,capacity)),gap=Math.min(3,step*.19);
  for(const {from,count,ink:color,mark,alpha} of runs){
   g.save();g.globalAlpha*=alpha;
@@ -4463,7 +4580,7 @@ function funds(x,width,ink,{balance,capacity,runs,shortfall}){
  }
 }
 function band(){
- const focus=resourceFocus();
+ const focus=ui.paymentFocus=resourceFocus();
  box(0,0,U,64,'#f9fbfe');line(0,64,U,64,tone.fine,1.4);
  for(let i=0;i<2;i++){
   const p=groups[i],x=t=>i?U-t:t,width=clip(C-259,82,205);
@@ -4517,7 +4634,10 @@ function cardAt(c,i,x,y,w,h,id,props={}){
   if(!props.item)ui.region(id,x,y-h/2,w,h,props);
   return
  }
- const focus=props.focus||0,quote=i?null:view.quote(c,props.item);
+ const focus=props.focus||0,payment=ui.paymentFocus;
+ const related=payment?.i===i&&same(c.instance_id,payment.card?.instance_id);
+ const quote=i?null:related&&(props.hand||props.subject)?payment.quote:
+  props.subject?view.quoteOptions(c,input.menu):view.quote(c,props.item);
  const from=sequence.arrivals.get(c.instance_id);
  const k=from&&props.pair?curve(clip(from.age/from.duration,0,1)):1;
  const paint=(l,cy,span,high)=>skillMini(c,i,l,cy,span,{
@@ -4646,8 +4766,8 @@ const palm={
   const end=Math.min(hand.length,(Math.ceil(this.angle/pitch)+cols+1)*rows);
   const approach=1-Math.exp(-dt*24);
   const owner=!view.picking&&!input.scope&&ui.hoverArmed&&ui.over?.actor&&ui.selected<0&&!ui.drag?ownerFocus(0):null;
-  const inHand=r=>r?.type==='card'&&r.zone==='hand'&&r.side===groups[0].side;
-  const choosing=(view.picking||view.decision.required)&&input.list.some(o=>inHand(o.target)||!view.picking&&inHand(o.source));
+  const inHand=input.inHand;
+  const choosing=view.picking?input.targetsHand:view.decision.required&&input.list.some(o=>inHand(o.target)||inHand(o.source));
   const chosen=new Set(input.chosen.map(k=>view.byId.get(k)?.target).filter(inHand).map(subjectKey));
   for(let index=from;index<end;index++){
    const c=hand[index],id=handId(c),row=index%rows,col=Math.floor(index/rows);
@@ -4659,13 +4779,15 @@ const palm={
    if(!edge)continue;
    seen.add(id);
    const ref=handRef(c),selected=view.picking?chosen.has(subjectKey(ref)):ui.selected===index;
-   const dim=choosing&&!input.has(ref)&&!selected;
+   const eligible=view.picking?input.targets(ref):input.has(ref);
+   const dim=choosing&&!eligible&&!selected;
    const raised=!this.rearm&&ui.over?.id===id&&!ui.drag||selected;
    let p=this.tracks.get(id);
    if(!p){p={lift:0,fade:0};this.tracks.set(id,p)}
    p.lift=blend(p.lift,raised?1:0,approach);
    p.fade=blend(p.fade,owner&&c.character_id!==owner&&!selected ? .47 : 0,approach);
-   visible.push({c,index,x,y,id,ref,selected,dim,angle:theta,w,h,lift:p.lift,fade:1-(1-p.fade)*edge})
+   const refs=view.picking&&!eligible?[]:[ref];
+   visible.push({c,index,x,y,id,refs,selected,dim,angle:theta,w,h,lift:p.lift,fade:1-(1-p.fade)*edge})
   }
   for(const id of this.tracks.keys())if(!seen.has(id))this.tracks.delete(id);
   visible.sort((a,b)=>a.lift-b.lift);
@@ -4675,7 +4797,7 @@ const palm={
   g.restore()
  },
  face(p){
-  const {c,index,id,x,y,angle,w,h,ref,selected,dim,lift}=p;
+  const {c,index,id,x,y,angle,w,h,refs,selected,dim,lift}=p;
   const cs=Math.cos(angle),sn=Math.sin(angle);
   const bounds=miniBounds(c,0,w,h),cw=bounds.width,ch=bounds.height;
   const l=x-cw/2,t=y-ch/2;
@@ -4686,7 +4808,7 @@ const palm={
   g.shadowColor=lift>.3?'#15253954':'#1c344329';
   g.shadowOffsetY=(3+lift*4)*px;g.shadowBlur=(6+lift*7)*px;
   cut(l+2,t+2,cw-4,ch-4,'#c5d2df',9);g.restore();
-  cardAt(c,0,l,y,cw,ch,id,{hand:true,index,refs:[ref],selected,dim,bounds});
+  cardAt(c,0,l,y,cw,ch,id,{hand:true,index,refs,selected,dim,bounds});
   const node=ui.nodes.at(-1);
   // Project the lifted, rotated face rather than reserving the entire hand.
   node.edge={x:x+sn*rise,y:y-cs*rise-(Math.abs(sn)*cw+cs*ch)/2};
@@ -4726,13 +4848,9 @@ function accessories(){
 }
 function railTarget(q,i){
  if(q.draft)return i?q.draft.target_label:'';
- const other=1-i,slot=q.slot;
- const lane=q.lane==='rear'?active[other]?.rear:active[other];
- if(q.now&&lane?.card_instance_id!=null&&lane.card_instance_id===q.cards[other]?.instance_id){
-  if(lane.target_side!=null&&lane.target_side!==groups[i].side)return '';
-  const id=lane.target_id??slot?.resolved_target_id??lane.focus_target_id;
-  if(id!=null)return field.get(id,groups[i].side)?.c?.name||''
- }
+ const other=1-i,slot=q.slot,lane=currentLane(q,other);
+ const target=lane&&laneTarget(lane,other,slot);
+ if(target)return target.side===groups[i].side?field.get(target.id,target.side)?.c?.name||'':'';
  return slot?.attacking_side===groups[other].side?slot.target?.name:''
 }
 function railRow(q,y,depth){
@@ -4748,16 +4866,18 @@ function railRow(q,y,depth){
  if(pos)txt(pos,middle,y-9,13,hi?GOLD:'#a9bbd1','center',true,27);
  digit(num,middle,y+(pos?10:0),15,hi?GOLD:'#a8bbd2','center');
  ui.region('slot/'+q.idx,U+8,y-depth/2,R-16,depth,{refs:slots,destinations:q.destinations,pair:q});
- const width=R/2-32;
+ const {slotWidth:width,slotHeight,gutter}=arenaMetrics;
  for(const i of [0,1]){
-  const c=q.cards[i],x=i?middle+16:U+16,refs=[slotRef(q,groups[i].side),slotRef(q)];
+  const c=q.cards[i],x=(i?middle:U)+gutter,refs=[slotRef(q,groups[i].side),slotRef(q)];
   if(c)refs.unshift(q.draft?handRef(c):boardRef(q,i));
   const destinations=q.destinations.filter(o=>o.target?.side===groups[i].side);
-  const s=q.lane==='rear'?active[i]?.rear:active[i];
-  const focus=q.now&&s?.card_instance_id===c?.instance_id?s?.die?.position:0;
-  const chosen=input.chosen.some(key=>refs.some(r=>subjectKey(view.byId.get(key)?.target)===subjectKey(r)));
+  const focus=currentLane(q,i)?.die?.position??0;
+  const chosen=input.chosen.some(key=>{
+   const target=view.grants.get(key)?.target;
+   return target&&refs.some(ref=>input.targetKey(ref)===input.targetKey(target))
+  });
   const label=c?'':railTarget(q,i);
-  cardAt(c,i,x,y,width,depth-10,'pair/'+q.idx+'/'+i,{refs,pair:q,selected:chosen,focus,bg,destinations,label,dim:!!(c?.used||c?.destroyed||c?.skipped)})
+  cardAt(c,i,x,y,width,slotHeight,'pair/'+q.idx+'/'+i,{refs,pair:q,selected:chosen,focus,bg,destinations,label,dim:!!(c?.used||c?.destroyed||c?.skipped)})
  }
 }
 const zoneName={draw:'牌顶',hand:'手牌',delayed_discard:'延迟弃牌',out_of_combat:'场外'};
@@ -4777,8 +4897,9 @@ function paymentLimit(o){
  if(!c)return '';
  const q=view.quote(c,o);
  if(!q||q.instance_id!==c.instance_id)return '';
- const r=q.resource;
- return [r&&r.status+' '+r.amount+(r.shortfall?'（缺 '+r.shortfall+'）':''),q.shortfall&&'通用缺 '+q.shortfall].filter(Boolean).join(' · ')
+ const r=q.resource,fee=feeShare(q);
+ const name=r&&(view.budget.resource_names?.[r.status]||r.status);
+ return [r&&name+' '+r.amount+(r.shortfall?'（缺 '+r.shortfall+'）':''),fee?.missing&&'通用缺 '+fee.missing].filter(Boolean).join(' · ')
 }
 // Only the facts shared by every alternative belong to the subject.
 // A declaration spends its own permissions. A skill's price applies at use.
@@ -4813,7 +4934,7 @@ function rowLabel(node,value,...style){
 function subjectHeader(o,cy,context){
  const c=view.sourceCard(o),w=202;
  const id='subject/'+c.instance_id,doc=sheetFor(c,0);
- cardAt(c,0,U+23,cy,w,63,id,{item:o});
+ cardAt(c,0,U+23,cy,w,63,id,{item:o,subject:true});
  ui.region(id,U+18,cy-36,R-36,72,{doc,inspection:doc.key,card:c,click:()=>ui.pin(node.doc,ui.preview)});
  const node=ui.nodes.at(-1);
  const title=input.method?[o.verb,o.card?.name,addressOf(o)]:[cardTitle(c.character_id,0),context.verb];
@@ -4896,8 +5017,8 @@ function footer(){
  }
  if(view.picking){
   const cursor=input.menu[input.cursor];
-  const good=input.canAnswer();
-  const selecting=cursor&&(!input.chosen.length||!good);
+  const good=!!input.answer();
+  const selecting=cursor&&!good;
   const term=selecting?(input.chosen.includes(cursor.id)?'取消选中':'选中'):
    view.byId.get(input.chosen[0])?.group==='decline'?'放弃':'确认';
   if(good||selecting)cue('confirm','Enter',term,x+202,y,w-202,()=>input.confirm(),true);
@@ -4906,7 +5027,7 @@ function footer(){
   if(d.max>1)digit(input.chosen.length+' / '+d.max,x+166,y,18,good?GOLD:'#9cacc4','center');
   return
  }
- const candidate=input.menu[input.cursor]||(!input.scope?input.main:null)||(input.menu.length===1?input.menu[0]:null);
+ const candidate=input.candidate;
  if(candidate){
   const action=candidate.methods?.length>1?'选择途径':!candidate.source&&!candidate.target?candidate.label:candidate.verb;
   cue('confirm','Enter',action,x+w-174,y,174,()=>input.confirm(),true)
@@ -4914,8 +5035,10 @@ function footer(){
  if(input.scope)cue('back','Esc','返回',x,y,136,()=>input.clear());
  else if(input.pass)cue('pass','P',input.pass.verb,x,y,196,()=>input.choose(input.pass));
  else if(state.can_pause||state.paused_by&&state.paused_by===state.side)cue('pause','Space',state.paused_by?'继续':'暂停',x,y,160,()=>input.pause());
- else if(!candidate&&!d.required&&state.seat_role!=='spectator'&&!state.can_advance&&!state.paused_by)txt('等待对方',x+6,y,15,tone.quiet);
- if(!state.client_paced&&state.can_advance&&!state.next_voted&&!candidate)cue('advance','→','继续',x+w-160,y,160,()=>send('next'),true);
+ if(!state.client_paced&&state.can_advance&&!state.next_voted&&!candidate){
+  const handNavigation=(ui.fan||f.mode==='placement')&&hand.length;
+  cue('advance',handNavigation?'':'→','继续',x+w-160,y,160,()=>send('next'),true)
+ }
  if(state.pause_remaining_ms!=null)digit(Math.ceil(state.pause_remaining_ms/1000)+' s',x+170,y,16,GOLD)
 }
 function sidebar(){
@@ -4942,7 +5065,7 @@ function sidebar(){
  const cardRows=items.some(o=>view.cardFor(o));
  const itemH=input.subject?43:cardRows?72:items.some(o=>o.description||o.method?.costs.length)?60:44;
  const railH=pairs.length?Math.min(overview(),Math.max(100,(bottom-80-infoHeight)*.46)):0;
- function overview(){return 26+pairs.length*80}
+ function overview(){return 26+pairs.length*arenaMetrics.rowHeight}
  const room=bottom-90-railH-infoHeight;
  const overflow=items.length>Math.max(1,Math.min(9,Math.floor(room/itemH)));
  const reserve=overflow?30:0;
@@ -4951,7 +5074,7 @@ function sidebar(){
  const shown=input.visible=Math.min(items.length-input.offset,capacity);
  const start=lead?75:bottom-Math.min(capacity,items.length)*itemH-infoHeight-reserve;
  ui.choiceY=start;ui.choiceEnd=bottom;
- const rowH=80,allHeight=start-101;
+ const rowH=arenaMetrics.rowHeight,allHeight=start-101;
  const turn=pairs.length*rowH>allHeight;
  ui.rowCount=Math.max(1,Math.floor((allHeight-(turn?30:0))/rowH));
  ui.rail=groupStart(ui.rail,ui.rowCount,pairs.length);
@@ -4991,7 +5114,7 @@ function sidebar(){
 
 
 
-const point=e=>({x:e.clientX/S,y:e.clientY/S});
+const point=e=>canvasPoint(surface,e,W,H);
 function pointer(e){
  if(appearance.opened||!state)return;
  const p=ui.mouse=point(e),down=ui.pointerDown;

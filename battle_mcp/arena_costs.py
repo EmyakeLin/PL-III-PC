@@ -129,7 +129,13 @@ def _action_quotes(options, hand, balance, side, positions):
     return by_option, previews, branches
 
 
-def _project_change(balance, plan, start, change, tails):
+def _personal_remaining(balance, initial):
+    """Only this seat's changed balances. Zero is meaningful, absence means unchanged."""
+    return {str(actor.id): amount for actor, amount in balance.personal.items()
+            if actor in initial and amount != initial[actor]}
+
+
+def _project_change(balance, plan, start, change, tails, initial):
     """The common prefix has already been paid by the main projection."""
     branch = balance.fork()
     for i in range(start, change.position):
@@ -144,9 +150,10 @@ def _project_change(balance, plan, start, change, tails):
         for i in range(change.position, len(plan)):
             if i not in change.remove:
                 branch.quote(plan[i].card, conditional=plan[i].uncertain, commit=True)
-        tails[key] = branch.remaining, branch.uncertain
-    remaining, conditional = tails[key]
-    return dict(quote, plan_remaining=remaining, uncertain=quote["uncertain"] or conditional)
+        tails[key] = branch.remaining, _personal_remaining(branch, initial), branch.uncertain
+    remaining, personal, conditional = tails[key]
+    return dict(quote, plan_remaining=remaining, plan_personal_remaining=personal,
+                uncertain=quote["uncertain"] or conditional)
 
 
 def budget_view(engine, side, frame, options, extras):
@@ -155,6 +162,8 @@ def budget_view(engine, side, frame, options, extras):
     Shares are requested amounts. A failed payment leaves the projection unchanged.
     A hand offer assumes an independent use at the end of the queue. Concrete moves
     use by_option: remaining is local to that use, plan_remaining includes later uses.
+    An ordinary offer only changes one actor's personal_after. An ordered branch
+    instead supplies its own sparse snapshot relative to the live seat, not the plan.
     """
     seat = next((p for p in frame["players"] if p["side"] == side), None)
     if type(side) is not int or seat is None or seat.get("hand") is None:
@@ -166,7 +175,9 @@ def budget_view(engine, side, frame, options, extras):
     hand = {key: card for card in game.pre_reveal.playable_hand(player, for_use=False)
             if (key := hand_key(card)) in visible}
     uses, offers, by_option = [], {}, {}
+    personal_remaining = {}
     if not game.is_over:
+        initial = {actor: actor.available_cost for actor in player.characters}
         staged = tuple(_stage(engine, player, extras, hand))
         plan = tuple(pending_uses(player, staged))
         positions = _Positions(player, plan)
@@ -174,17 +185,41 @@ def budget_view(engine, side, frame, options, extras):
         for i, use in enumerate(plan):
             tails = {}
             for change, ids in branches.get(i, {}).items():
-                quote = _project_change(balance, plan, i, change, tails)
+                quote = _project_change(balance, plan, i, change, tails, initial)
                 by_option.update(dict.fromkeys(ids, quote))
             quote = balance.quote(use.card, conditional=use.uncertain, commit=True)
             uses.append(dict(quote, series=use.series, number=use.number, lane=use.lane))
-        offers = {key: balance.quote(card) for key, card in hand.items() if card not in positions.staged}
+        personal_remaining = _personal_remaining(balance, initial)
+        for key, card in hand.items():
+            if card in positions.staged:
+                continue
+            quote = offers[key] = balance.quote(card)
+            actor = card.character
+            if actor in initial:
+                left = balance.personal.get(actor, initial[actor])
+                quote["personal_after"] = left - (quote["personal"] if quote["affordable"] else 0)
+        appended = {}
         for change, ids in branches.get(len(plan), {}).items():
             quote = offers[hand_key(change.card)]
+            personal = personal_remaining
+            if quote["affordable"] and quote["personal"] and "personal_after" in quote:
+                actor_id, left = str(quote["character_id"]), quote["personal_after"]
+                if (actor_id, left) not in appended:
+                    appended[actor_id, left] = {**personal_remaining, actor_id: left}
+                personal = appended[actor_id, left]
             result = dict(quote, plan_remaining=quote["remaining"],
+                          plan_personal_remaining=personal,
                           uncertain=quote["uncertain"] or change.conditional)
             by_option.update(dict.fromkeys(ids, result))
         offers.update(previews)
+    resource_names = {}
+    for rows in (uses, offers.values(), by_option.values()):
+        for row in rows:
+            if resource := row.get("resource"):
+                name = resource["status"]
+                if name not in resource_names:
+                    label = game.status_rules.get(name, {}).get("display_name")
+                    resource_names[name] = label if isinstance(label, str) and label else name
     pipe = game.pipeline
     issued = any(step.id == "logic_turn_start" for step in pipe.step_list[:pipe.current_step_index + 1])
     active = bool(player.max_cost or player.available_cost or player.used_cost
@@ -192,6 +227,7 @@ def budget_view(engine, side, frame, options, extras):
                   or (issued and game.turn_number > game.turn_count))
     return dict(side=side, active=active, available=player.available_cost, spent=player.used_cost,
                 planned=player.available_cost - balance.remaining, remaining=balance.remaining,
+                personal_remaining=personal_remaining, resource_names=resource_names,
                 shortfall=sum(row["shortfall"] for row in uses),
                 failed_count=sum(not row["affordable"] for row in uses),
                 uncertain=balance.uncertain, uses=uses, offers=offers, by_option=by_option)
