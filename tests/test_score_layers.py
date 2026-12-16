@@ -46,10 +46,11 @@ class ScoreLayers(unittest.TestCase):
     def test_clash_floor_is_independent_of_final_score_and_runs_once_per_comparison(self):
         card, opposing = self.cards
         actor = card.character
-        actor.add_status("强壮", 1)
-        actor.add_status("试验层数", 14)
+        actor.add_status("Strength", 1)
+        actor.game.status_rules["TestStacks"] = {}
+        actor.add_status("TestStacks", 14)
         self.listen(actor, "BEFORE RESOLVE_CLASH_SCORE",
-                    ["$value_ref", "$self", "试验层数", "STATUS_COUNT", 10, "MIN", "VALUE_FLOOR"])
+                    ["$value_ref", "$self", "TestStacks", "STATUS_COUNT", 10, "MIN", "VALUE_FLOOR"])
         self.listen(actor, "BEFORE RESOLVE_CLASH_SCORE", [1, "SUB"])
         self.listen(actor, "AFTER RESOLVE_CLASH_SCORE", ["$self", "求值次数", 1, "STATUS"])
         self.listen(actor, "on_clash_win", ["$card", "最终", "$final_score", "SET_SKILL_STATE",

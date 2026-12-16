@@ -6,6 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from context.context import Context
+from tests.effect_fixture import empty_status_rules
 from entry.entry import Entry
 from models.card import Card
 from models.character import Character
@@ -36,10 +37,9 @@ class CharacterFixture:
         self.is_alive = True
         self.player = SimpleNamespace(side=1)
         self.statuses = {}
+        self.status_rules = empty_status_rules()
         self.ability_rules = {}
 
-    def canonical_status_name(self, name):
-        return name
 
 
 def make_use(ident, pos):
@@ -102,9 +102,9 @@ class PrintedCountingTests(unittest.TestCase):
 
         for flag in ("restrict_highest_hand_cost", "overflow_batch"):
             with self.subTest(flag=flag), self.assertRaisesRegex(ValueError, flag):
-                _add_effects(EffectDefinitions(), {"status_rules": {"例": {flag: True}}})
+                _add_effects(EffectDefinitions(), {"status_rules": {"Example": {flag: True}}})
         action = {"requires_draw_pile": True}
-        for pack in ({"characters": [{"actions": [action]}]}, {"ability_rules": {"例": {"action": action}}}):
+        for pack in ({"characters": [{"actions": [action]}]}, {"ability_rules": {"Example": {"action": action}}}):
             with self.assertRaisesRegex(ValueError, "when"):
                 _add_effects(EffectDefinitions(), pack)
 
@@ -117,12 +117,12 @@ class PrintedCountingTests(unittest.TestCase):
         for keyword in ("damage", "cancel", "program"):
             ctx = TraceContext()
             actor = actor_for(ctx, 1)
-            actor.statuses["样本"] = 1
-            actor.game.status_rules["样本"] = {"activation": {"keywords": [keyword],
-                "operation": {"op": "program", "code": ["$event.target", "已发动", 1, "STATUS"]}}}
+            actor.statuses["Sample"] = 1
+            actor.game.status_rules["Sample"] = {"activation": {"keywords": [keyword],
+                "operation": {"op": "program", "code": ["$event.target", "Triggered", 1, "STATUS"]}}}
             with ctx.binding(source=actor, target=actor):
                 ctx._invoke(Entry.from_spec(actor, {"trigger": "on_dice_hit", "operation": {"keyword": keyword}}))
-            self.assertEqual(actor.statuses["已发动"], 1)
+            self.assertEqual(actor.statuses["Triggered"], 1)
             self.assertEqual(ctx.operations, [OpCode.ACTIVATE_STATUS, OpCode.STATUS])
 
     def test_victories_are_read_from_this_use_even_if_win_effects_were_suppressed(self):
@@ -144,7 +144,7 @@ class PrintedCountingTests(unittest.TestCase):
         for limit, used, repeated in itertools.product((0, 1, 3, 10**12), (0, 1, 2), (False, True)):
             with self.subTest(limit=limit, used=used, repeated=repeated):
                 actor, card, die = make_use("heck_decisive_thrust", 0)
-                actor.statuses["能源"] = 1
+                actor.statuses["Energy"] = 1
                 card.use_state.update(repeat_limit=limit, 首骰已重复=used)
                 card.instantiated_dice = [SimpleNamespace(repeat_requested=True)] * 8 + [die]
                 die.is_repeat = repeated
@@ -158,7 +158,9 @@ class PrintedCountingTests(unittest.TestCase):
 
 
 def actor_for(ctx, side):
-    game = SimpleNamespace(context=ctx, card_serial=0, status_entries={}, status_rules={}, ability_rules={},
+    game = SimpleNamespace(context=ctx, card_serial=0, status_entries={},
+                           status_rules=empty_status_rules("Triggered"),
+                           ability_rules={},
                            turn_end_statuses=set(), resolving_duel=None)
     seat = SimpleNamespace(side=side, name=str(side), game=game, register_faction_passives=lambda actor: None)
     actor = Character({"id": str(side), "name": str(side), "rank": "NORMAL", "max_hp": 9, "skills": []}, seat)
@@ -199,7 +201,7 @@ class HitOriginTests(unittest.TestCase):
         passive = next(p for p in pack["characters"][0]["passive_skills"] if p["name"] == "羽流·林秋")
         ctx = TraceContext()
         actor = actor_for(ctx, 1)
-        actor.statuses["羽流·林秋"] = 6
+        actor.statuses["AutumnPlume"] = 6
         _, card, die = make_use("heck_flame_lunge", 3)
         card.character = actor
         die.clash_result = "win"
@@ -210,7 +212,7 @@ class HitOriginTests(unittest.TestCase):
                           die=die, hit_index=index, clash_result="win")
         self.assertEqual(list(die.queued_hits), [("full", "羽流")])
         self.assertEqual(ctx.operations.count(OpCode.RANDOM_INT), 2)
-        self.assertEqual(actor.statuses["本回合羽流判定成功"], 1)
+        self.assertEqual(actor.statuses["PlumeSuccessThisTurn"], 1)
 
     def test_resident_penalty_only_follows_its_own_queued_hit(self):
         pack = json.loads((PACKS / "xinxing_lin_qiu.json").read_text(encoding="utf-8"))
@@ -239,18 +241,18 @@ class HitOriginTests(unittest.TestCase):
             with self.subTest(active=active, available=available, marks=marks, uses=uses):
                 ctx = TraceContext()
                 actor, target = actor_for(ctx, 1), actor_for(ctx, 2)
-                actor.statuses.update({"隧道": available, "隧道开启": int(active)})
-                target.statuses["星结"] = marks
+                actor.statuses.update({"Tunnel": available, "TunnelOpen": int(active)})
+                target.statuses["StarKnot"] = marks
                 card = Card(None, spec, actor)
                 card.use_state["duel_penalties"] = uses
                 die = Dice(spec["dice"][1])
                 die.card = card
                 event = dict(source=actor, target=target, die=die, card=card)
                 resolve_entry(ctx, die, entries[1], **event)
-                self.assertEqual(actor.statuses.get("隧道", 0), max(0, available - 2) if active else available)
+                self.assertEqual(actor.statuses.get("Tunnel", 0), max(0, available - 2) if active else available)
                 self.assertEqual(card.use_state.get("sever_die") is die, active)
                 resolve_entry(ctx, die, entries[3], **event)
-                self.assertEqual(target.statuses.get("星结", 0), max(0, marks - 2))
+                self.assertEqual(target.statuses.get("StarKnot", 0), max(0, marks - 2))
                 self.assertEqual(target.next_turn_duels, -(marks // 5) if active and uses < 2 else 0)
                 self.assertEqual(ctx.operations.count(OpCode.STATUS), 1)
 
@@ -330,14 +332,14 @@ class CollectionAndTargetTests(unittest.TestCase):
                 choose = Mock(return_value=chosen)
                 ctx.game = SimpleNamespace(pipeline=SimpleNamespace(resolve_skill_target=choose))
                 ctx.register_entries(card, skill["entries"])
-                chosen.statuses["涡流"] = initial
+                chosen.statuses["Vortex"] = initial
                 ctx.dispatch_pipeline("on_skill_use", source=actor, card=card, target=None)
-                chosen.statuses["涡流"], later.statuses["涡流"] = left, 9
+                chosen.statuses["Vortex"], later.statuses["Vortex"] = left, 9
                 ctx.dispatch_pipeline("after_skill_use", source=actor, card=card, target=later)
                 self.assertEqual(choose.call_count, 1)
                 self.assertEqual(ctx.operations.count(OpCode.SPEND_STATUS), int(initial > 0))
-                self.assertEqual(chosen.statuses.get("涡流", 0), max(0, left - int(initial > 0)))
-                self.assertEqual(later.statuses["涡流"], 9)
+                self.assertEqual(chosen.statuses.get("Vortex", 0), max(0, left - int(initial > 0)))
+                self.assertEqual(later.statuses["Vortex"], 9)
 
     def test_discard_settles_the_selected_physical_card_at_any_hand_position(self):
         from player.card_space import CardSpace
@@ -364,7 +366,7 @@ class CollectionAndTargetTests(unittest.TestCase):
         for known, selectable, stacks in itertools.product((False, True), (False, True), (0, 5, 6, 12, 10**9)):
             ctx = TraceContext()
             actor, enemy = actor_for(ctx, 1), actor_for(ctx, 2)
-            enemy.statuses["星结"] = stacks
+            enemy.statuses["StarKnot"] = stacks
             card = Card(None, printed, actor)
             select = Mock(return_value=enemy if selectable else None)
             ctx.game = SimpleNamespace(pipeline=SimpleNamespace(resolve_skill_target=select))
@@ -398,7 +400,7 @@ class CollectionAndTargetTests(unittest.TestCase):
                 self.assertIn(OpCode.FILTER, ctx.operations)
                 self.assertIn(OpCode.SIZE, ctx.operations)
                 if pack.startswith("xinxing"):
-                    self.assertEqual(actor.statuses["隧道"], 1+int(count >= needed))
+                    self.assertEqual(actor.statuses["Tunnel"], 1+int(count >= needed))
                 else:
                     self.assertEqual(actor.turn_duel_bonus, int(count >= needed))
 
@@ -419,7 +421,7 @@ class CollectionAndTargetTests(unittest.TestCase):
             opposing = enemies[0].player
             opposing.characters = enemies
             ctx.game = SimpleNamespace(players=[actor.player, opposing])
-            actor.statuses["涡流"] = 6
+            actor.statuses["Vortex"] = 6
             card = Card(None, printed, actor)
             die = Dice(printed["dice"][1])
             die.card = card
@@ -440,15 +442,15 @@ class DamageAndPaymentTests(unittest.TestCase):
             with self.subTest(opened=opened, printed=printed, shift=shift):
                 ctx = TraceContext()
                 actor = actor_for(ctx, 1)
-                actor.statuses["隧道开启"] = opened
+                actor.statuses["TunnelOpen"] = opened
                 ctx.register_entries(actor, [
                     {"trigger": "BEFORE STATUS", "operation": {"op": "program", "code": [shift, "ADD"]}},
                     listener,
                 ])
-                ctx.eval_block([actor, "隧道", printed, OpCode.STATUS])
+                ctx.eval_block([actor, "Tunnel", printed, OpCode.STATUS])
                 reduction = int(opened and printed + shift >= 1)
                 self.assertEqual(ctx.operations.count(OpCode.SUB), reduction)
-                self.assertEqual(actor.statuses.get("隧道", 0), max(0, printed + shift - reduction))
+                self.assertEqual(actor.statuses.get("Tunnel", 0), max(0, printed + shift - reduction))
 
     def test_star_lock_snapshot_selects_once_in_seat_order_and_settles_after_publication(self):
         pack = json.loads((PACKS / "xinxing_lin_qiu.json").read_text(encoding="utf-8"))
@@ -456,24 +458,24 @@ class DamageAndPaymentTests(unittest.TestCase):
             class PublicationTrace(TraceContext):
                 def publish(self, name, fields):
                     publications.append((name, list(fields["targets"])))
-                    late.status_overflow["星结"] = threshold + 1
+                    late.status_overflow["StarKnot"] = threshold + 1
                     super().publish(name, fields)
             ctx = PublicationTrace()
             a, b, late = [actor_for(ctx, n) for n in (1, 2, 1)]
             a.player.characters.append(late)
             rules = pack["status_rules"].copy()
-            rules["星结"] = dict(rules["星结"], overflow_threshold=threshold)
+            rules["StarKnot"] = dict(rules["StarKnot"], overflow_threshold=threshold)
             ctx.game = SimpleNamespace(players=[a.player, b.player], first_player=b.player, status_rules=rules)
             for character in (a, b, late):
-                character.statuses["星结"] = 10
-                character.status_overflow["星结"] = threshold - int(character is late)
+                character.statuses["StarKnot"] = 10
+                character.status_overflow["StarKnot"] = threshold - int(character is late)
             publications = []
             ctx.register_status_programs(rules)
             ctx.register_status_programs(rules)
             ctx.dispatch_pipeline("before_turn_end")
             ctx.dispatch_pipeline("before_turn_end")
             self.assertEqual(publications, [("on_star_lock", [b, a])])
-            self.assertEqual([c.statuses["星结"] for c in (a, b, late)], [6, 6, 10])
+            self.assertEqual([c.statuses["StarKnot"] for c in (a, b, late)], [6, 6, 10])
             self.assertEqual(ctx.operations.count(OpCode.SET_STATUS_OVERFLOW), 2)
             self.assertEqual(ctx.operations.count(OpCode.PUBLISH), 1)
 
@@ -487,7 +489,7 @@ class DamageAndPaymentTests(unittest.TestCase):
             die.card = card
             card.instantiated_dice = [SimpleNamespace(clash_result="win", win_branch_skipped=True)
                                       for _ in range(wins)] + [die]
-            target.game.status_rules["烧伤"] = {"activation":{"keywords":["ignite"],"operation":{"op":"program","code":[]}}}
+            target.game.status_rules["Burn"] = {"activation":{"keywords":["ignite"],"operation":{"op":"program","code":[]}}}
             event = dict(source=actor, target=target, card=card, die=die, damage_die=die,
                          damage_part=True, opponent_card=opponent, modifiers=[], hit_modifiers=[])
             fire(ctx, die, "before_dice_use", **event)
@@ -503,12 +505,12 @@ class DamageAndPaymentTests(unittest.TestCase):
         for price, balance, doubled in itertools.product((1, 4, 11), (0, 3, 20), (False, True)):
             ctx = TraceContext()
             actor = actor_for(ctx, 1)
-            actor.statuses.update({"能源": balance, "凝聚": price, "全开": int(doubled)})
+            actor.statuses.update({"Energy": balance, "Concentration": price, "FullPower": int(doubled)})
             card = Card(None, printed, actor)
             die = Dice(printed["dice"][1])
             die.card = card
             nested = {"trigger":"AFTER SPEND_STATUS","subject":"source","operation":{"op":"program","code":[
-                "$self", "能源", 2, {"call":"SPEND_STATUS"}]}}
+                "$self", "Energy", 2, {"call":"SPEND_STATUS"}]}}
             ctx.register_entries(actor, [nested])
             segment, hit = [], []
             resolve_entry(ctx, die, listener, source=actor, target=actor, card=card, die=die, damage_die=die,
@@ -517,29 +519,29 @@ class DamageAndPaymentTests(unittest.TestCase):
             self.assertEqual(die.use_state["analysis_burn"], bonus)
             self.assertEqual(segment, [("damage_add", bonus, "normal")] if balance >= price else [])
             self.assertEqual(hit, [])
-            self.assertEqual(actor.statuses.get("能源", 0), max(0, balance-price-2) if balance >= price else balance)
+            self.assertEqual(actor.statuses.get("Energy", 0), max(0, balance-price-2) if balance >= price else balance)
             self.assertNotIn("spent_statuses", card.use_state)
             follow = next(e for e in printed["dice"][1]["entries"] if isinstance(e, dict) and e["trigger"] == "on_dice_hit")
             resolve_entry(ctx, die, follow, source=actor, target=actor, card=card, die=die)
-            self.assertEqual(actor.statuses.get("烧伤", 0), bonus)
+            self.assertEqual(actor.statuses.get("Burn", 0), bonus)
 
     def test_ignite_reward_only_counts_the_status_change_issued_by_the_activation(self):
         printed = printed_skill("plan_b_heris.json", "heris_crush")
         reward = next(e for e in printed["dice"][0]["entries"] if isinstance(e, dict) and e["trigger"] == "AFTER STATUS")
         ctx = TraceContext()
         actor, target = actor_for(ctx, 1), actor_for(ctx, 2)
-        target.statuses["烧伤"] = 9
-        target.game.status_rules["烧伤"] = {"activation":{"keywords":["ignite","引燃"],
-            "operation":{"op":"program","code":["$event.target","烧伤",-2,"STATUS"]}}}
+        target.statuses["Burn"] = 9
+        target.game.status_rules["Burn"] = {"activation":{"keywords":["ignite","引燃"],
+            "operation":{"op":"program","code":["$event.target","Burn",-2,"STATUS"]}}}
         card = Card(None, printed, actor)
         die = Dice(printed["dice"][0])
         die.card = card
         ctx.register_entries(die, [reward])
         ctx.register_entries(actor, [{"trigger":"AFTER STATUS","subject":"source",
-            "when":[{"left":"$event.status","op":"eq","right":"烧伤"}],
-            "operation":{"op":"program","code":["$event.target","烧伤",-1,"STATUS"]}}])
+            "when":[{"left":"$event.status","op":"eq","right":"Burn"}],
+            "operation":{"op":"program","code":["$event.target","Burn",-1,"STATUS"]}}])
         with ctx.binding(source=actor, target=target, card=card, die=die):
             ctx._invoke(Entry.from_spec(actor, {"trigger":"on_dice_hit","operation":{"keyword":"ignite","credit":"die"}}))
-        self.assertEqual(target.statuses["烧伤"], 6)
-        self.assertEqual(actor.statuses["能源"], 2)
+        self.assertEqual(target.statuses["Burn"], 6)
+        self.assertEqual(actor.statuses["Energy"], 2)
         self.assertEqual(ctx.operations.count(OpCode.STATUS), 3)

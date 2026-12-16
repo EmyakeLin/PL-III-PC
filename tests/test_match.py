@@ -144,41 +144,41 @@ class MatchTests(unittest.TestCase):
         self.assertEqual((actor.shield, actor.reinforced_shield, actor.concept_shield), (0, 0, 1))
         self.assertEqual(actor.take_damage(2, "concept"), 2)
         self.assertEqual(actor.hp, actor.max_hp - 2)
-        actor.add_status("致命失衡", 2)
+        actor.add_status("FatalStagger", 2)
         self.assertEqual(self.game.context.deal_damage(source, actor, 1, damage_die=die), 2)
         self.assertEqual(self.game.context.deal_damage(source, actor, 1, damage_die=die), 2)
-        self.assertEqual(actor.statuses["致命失衡"], 1)
+        self.assertEqual(actor.statuses["FatalStagger"], 1)
         actor.begin_dice_round()
         self.assertEqual(self.game.context.deal_damage(source, actor, 1, damage_die=die), 2)
-        self.assertNotIn("致命失衡", actor.statuses)
+        self.assertNotIn("FatalStagger", actor.statuses)
 
     def test_burn_bleed_breath_and_stagger(self):
         self.roster(1)
         actor = self.game.players[0].characters[0]
         target = self.game.players[1].characters[0]
-        actor.add_status("烧伤", 20)
+        actor.add_status("Burn", 20)
         actor.on_turn_end()
-        self.assertEqual((actor.hp, actor.statuses["烧伤"]), (actor.max_hp - 3, 13))
-        actor.add_status("裂血", 10)
-        self.assertEqual(actor.statuses["裂血"], 9)
+        self.assertEqual((actor.hp, actor.statuses["Burn"]), (actor.max_hp - 3, 13))
+        actor.add_status("Bleed", 10)
+        self.assertEqual(actor.statuses["Bleed"], 9)
         actor.on_duel_start()
         self.game.context.deal_damage(target, actor, 1, damage_part=True)
-        self.assertEqual((actor.hp, actor.statuses["裂血"]), (actor.max_hp - 6, 7))
-        actor.add_status("呼吸", 7)
+        self.assertEqual((actor.hp, actor.statuses["Bleed"]), (actor.max_hp - 6, 7))
+        actor.add_status("Breath", 7)
         die = actor.skills[0].get_current_die(self.game)
         self.assertTrue(actor.on_attack_hit(die, target))
-        actor.add_status("失衡", 20)
+        actor.add_status("Stagger", 20)
         self.assertTrue(actor.trigger_stagger())
-        self.assertEqual((actor.statuses["失衡"],actor.statuses["致命失衡"]), (15, 1))
+        self.assertEqual((actor.statuses["Stagger"],actor.statuses["FatalStagger"]), (15, 1))
 
     def test_burn_loses_stacks_without_triggering_fatal_stagger(self):
         _, actor = self.damage_pair()
-        actor.add_status("烧伤", 20)
-        actor.add_status("致命失衡", 2)
+        actor.add_status("Burn", 20)
+        actor.add_status("FatalStagger", 2)
         actor.add_shield("normal", 6)
         actor.on_turn_end()
         self.assertEqual((actor.hp, actor.shield), (actor.max_hp, 3))
-        self.assertEqual((actor.statuses["烧伤"], actor.statuses["致命失衡"]), (13, 2))
+        self.assertEqual((actor.statuses["Burn"], actor.statuses["FatalStagger"]), (13, 2))
 
         actor.begin_dice_round()
         self.game.context.register_entries(actor, [{"trigger": "BEFORE DAMAGE", "subject": "target",
@@ -186,7 +186,7 @@ class MatchTests(unittest.TestCase):
                 "$self", "$event.incoming_modifiers", "armor", 6, "normal", "ADD_DAMAGE_MODIFIER"]}}])
         actor.on_turn_end()
         self.assertEqual((actor.hp, actor.shield), (actor.max_hp, 3))
-        self.assertEqual((actor.statuses["烧伤"], actor.statuses["致命失衡"]), (8, 2))
+        self.assertEqual((actor.statuses["Burn"], actor.statuses["FatalStagger"]), (8, 2))
 
     def test_pack_levels_formula_and_guard_alias(self):
         known_roster = {"铁壁先锋", "绯红决斗者", "演练斥候", "演练医护", "演练队长", "演练重装机",
@@ -209,17 +209,17 @@ class MatchTests(unittest.TestCase):
     def test_bleed_burst_spends_stacks_after_its_damage(self):
         self.roster(1)
         actor = self.game.players[0].characters[0]
-        actor.add_status("裂血", 6)
+        actor.add_status("Bleed", 6)
         observed = []
         self.game.context.register_entries(actor, [{
             "trigger": "AFTER DAMAGE", "when": {"damage_cause": "裂血爆发"},
-            "operation": lambda ctx: observed.append(actor.statuses["裂血"]),
+            "operation": lambda ctx: observed.append(actor.statuses["Bleed"]),
         }])
         actor.add_shield("reinforced", 1)
         self.game.context.deal_damage(self.game.players[1].characters[0], actor, 0, damage_part=True)
         self.assertEqual(observed, [6])
         self.assertEqual((actor.hp, actor.reinforced_shield), (actor.max_hp, 0))
-        self.assertEqual(actor.statuses["裂血"], 4)
+        self.assertEqual(actor.statuses["Bleed"], 4)
 
 
 if __name__ == "__main__":

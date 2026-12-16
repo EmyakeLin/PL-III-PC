@@ -18,7 +18,7 @@ OUTPUT = Path(__file__).resolve().parents[1] / "battle_ui/static/rehearsal/repla
 def record(branch):
     match = test_emyake.EmyakeTests()
     match.setUp()
-    match.status(match.actor, "羽流·终", 2)
+    match.status(match.actor, "PlumeFinale", 2)
     second = {"loss": 18, "break": 18, "draw": 14}.get(branch, 10)
     opponent = match.opposition([8, second, 9, 7])
     if branch == "break":

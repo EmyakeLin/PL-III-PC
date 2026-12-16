@@ -9,10 +9,10 @@ from battle_mcp.bot import avoid_restricted_plays
 from loader import load_characters_from_packs
 
 
-DANCE = "电叉·回环舞·活化"
-SPIKE = "电叉·极锐刺·活化"
-LEAF = "深秋·风卷残叶·活化"
-LIGHT = "残雪·幽蓝流光·活化"
+DANCE = "ArcLoopDanceActive"
+SPIKE = "ArcNeedleThrustActive"
+LEAF = "AutumnGaleActive"
+LIGHT = "SnowBlueGlimmerActive"
 FAMILIES = {DANCE, SPIKE, LEAF}
 STARTERS = {"lan_open": DANCE, "lan_turn": SPIKE, "lan_close": LEAF, "lan_end": LIGHT}
 PAIRS = {"lan_dance_2": DANCE, "lan_dance_3": DANCE, "lan_spike_2": SPIKE,
@@ -109,8 +109,8 @@ class _Turn:
         active = {s for s in FAMILIES | {LIGHT} if status.get(s, 0)}
         hp = self.actor["hp"]
         budget = self.budget
-        shock = {key: e["statuses"].get("电击", 0) for key, e in self.enemies.items()}
-        stagger = sum(e["statuses"].get("失衡", 0) + 4 * e["statuses"].get("致命失衡", 0)
+        shock = {key: e["statuses"].get("Shock", 0) for key, e in self.enemies.items()}
+        stagger = sum(e["statuses"].get("Stagger", 0) + 4 * e["statuses"].get("FatalStagger", 0)
                       for e in self.enemies.values())
         strength = self.actor["passive_values"].get("涌流灌注", 0)
         played = 0
@@ -150,7 +150,7 @@ class _Turn:
                     value += min(8, stagger // 8) * 0.45
                 heavy_hit = (key in ("lan_light", "lan_leaf_3", "lan_leaf_4")
                              or enhanced and (key == "lan_dance_3" or key == "lan_spike_3" and contested))
-                if heavy_hit and self.enemies[enemy_id]["statuses"].get("致命失衡"):
+                if heavy_hit and self.enemies[enemy_id]["statuses"].get("FatalStagger"):
                     value += 1.5
                 if key == "lan_light" or (enhanced and key in ("lan_leaf_4", "lan_dance_3")):
                     value += 1.3 * (len(self.enemies) - 1)

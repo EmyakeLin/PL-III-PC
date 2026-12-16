@@ -81,8 +81,8 @@ class LinQiuTests(unittest.TestCase):
         return card
 
     def open_tunnel(self, amount=20):
-        self.lin.add_status("隧道", amount)
-        self.lin.add_status("隧道开启", 1)
+        self.lin.add_status("Tunnel", amount)
+        self.lin.add_status("TunnelOpen", 1)
 
     def fight(self, choice=None):
         self.game.reveal_cards()
@@ -104,17 +104,17 @@ class LinQiuTests(unittest.TestCase):
         self.assertEqual((self.lin.max_hp, self.lin.lightcore_hp, self.lin.max_duels), (15, 24, 3))
         self.assertEqual([c.cost for c in self.lin.skills], [1, 1, 2, 3, 3, 4, 4])
         self.left.draw_card(7)
-        self.lin.add_status("隧道", 6)
-        self.lin.add_status("强壮", 1)
+        self.lin.add_status("Tunnel", 6)
+        self.lin.add_status("Strength", 1)
         self.game.context.dispatch_pipeline("on_turn_start")
-        self.assertEqual((self.lin.statuses["隧道"], self.lin.statuses["强壮"]), (8, 3))
+        self.assertEqual((self.lin.statuses["Tunnel"], self.lin.statuses["Strength"]), (8, 3))
         self.game.context.dispatch_pipeline("on_turn_start")
-        self.assertEqual(self.lin.statuses["隧道"], 9)
-        self.lin.add_status("隧道", -8)
-        self.assertEqual(self.lin.statuses["隧道开启"], 1)
-        self.lin.add_status("隧道", -1)
-        self.assertNotIn("隧道开启", self.lin.statuses)
-        self.assertEqual(self.lin.statuses["强壮"], 1)
+        self.assertEqual(self.lin.statuses["Tunnel"], 9)
+        self.lin.add_status("Tunnel", -8)
+        self.assertEqual(self.lin.statuses["TunnelOpen"], 1)
+        self.lin.add_status("Tunnel", -1)
+        self.assertNotIn("TunnelOpen", self.lin.statuses)
+        self.assertEqual(self.lin.statuses["Strength"], 1)
 
     def test_printed_skip_consumes_both_dice_without_a_clash(self):
         card = self.place("机动申请")
@@ -122,22 +122,22 @@ class LinQiuTests(unittest.TestCase):
         self.fight()
         self.assertEqual(card.instantiated_dice[0].clash_result, "skip")
         self.assertEqual(other.instantiated_dice[0].clash_result, "skip")
-        self.assertNotIn("羽流·林秋", self.lin.statuses)
-        self.assertEqual((self.lin.statuses["隧道"], self.enemy.statuses["星结"]), (4, 1))
+        self.assertNotIn("AutumnPlume", self.lin.statuses)
+        self.assertEqual((self.lin.statuses["Tunnel"], self.enemy.statuses["StarKnot"]), (4, 1))
 
     def test_two_lock_targets_one_supply_and_reset_including_supplement_overflow(self):
         ally = self.recruit(self.left, dict(id="ally", name="队友", rank="NORMAL", max_hp=6, skills=[]))
         self.lin.hp, ally.hp = 10, 3
         self.open_tunnel(9)
         for actor in (self.enemy, ally):
-            actor.add_status("星结", 11)
-            actor.add_status("星结", 4)
-            actor.add_status("星结", 4)
+            actor.add_status("StarKnot", 11)
+            actor.add_status("StarKnot", 4)
+            actor.add_status("StarKnot", 4)
         self.game.context.dispatch_pipeline("before_turn_end")
-        self.assertEqual((self.lin.hp, ally.hp, self.lin.statuses["隧道"]), (11, 4, 11))
+        self.assertEqual((self.lin.hp, ally.hp, self.lin.statuses["Tunnel"]), (11, 4, 11))
         for target in (self.enemy, ally):
-            self.assertEqual(target.statuses["星结"], 6)
-            self.assertEqual(target.status_overflow.get("星结", 0), 0)
+            self.assertEqual(target.statuses["StarKnot"], 6)
+            self.assertEqual(target.status_overflow.get("StarKnot", 0), 0)
 
     def test_boundary_protection_only_covers_itself_and_higher_authority_wins(self):
         self.open_tunnel()
@@ -154,8 +154,8 @@ class LinQiuTests(unittest.TestCase):
 
     def test_repeated_counterflow_four_hits_two_clashes_and_only_repeat_deals_extra(self):
         self.open_tunnel()
-        self.lin.add_status("羽流·林秋", 12)
-        self.enemy.add_status("星结", 12)
+        self.lin.add_status("AutumnPlume", 12)
+        self.enemy.add_status("StarKnot", 12)
         card = self.place("铭刻逆流")
         self.oppose(3)
         self.fight()
@@ -166,26 +166,26 @@ class LinQiuTests(unittest.TestCase):
         self.assertEqual(repeat.final_score, tail.final_score + 4)
         self.assertEqual(self.enemy.hp, 90)  # four 0+1 printed hits and two 3 piercing follow-ups
         self.assertEqual(self.log.getvalue().count("追加命中 陪练"), 3)
-        self.assertEqual(self.lin.statuses["本回合羽流判定成功"], 3)
+        self.assertEqual(self.lin.statuses["PlumeSuccessThisTurn"], 3)
         self.game.context.dispatch_pipeline("before_turn_end")
-        self.assertNotIn("羽流·林秋", self.lin.statuses)
+        self.assertNotIn("AutumnPlume", self.lin.statuses)
 
     def test_resident_defeat_is_damage_only_and_keeps_target_skill(self):
-        self.lin.add_status("隧道", 2)
-        self.enemy.add_status("星结", 8)
+        self.lin.add_status("Tunnel", 2)
+        self.enemy.add_status("StarKnot", 8)
         card = self.place("分界")
         enemy_card = self.oppose(base=60)
         self.fight()
         die = card.instantiated_dice[0]
         self.assertEqual((die.clash_result, die.landed_hits, die.base_value), ("lose", 1, 1))
         self.assertEqual((die.value, die.final_score), (20, 42))
-        self.assertEqual((self.enemy.hp, self.enemy.statuses["星结"], enemy_card.destroyed), (98, 8, False))
+        self.assertEqual((self.enemy.hp, self.enemy.statuses["StarKnot"], enemy_card.destroyed), (98, 8, False))
         self.assertIn("命中 陪练，仅结算伤害部分", self.log.getvalue())
 
     def test_solo_does_not_roll_feather_and_each_die_has_its_own_first_hit(self):
         self.open_tunnel()
-        self.lin.add_status("羽流·林秋", 12)
-        self.enemy.add_status("星结", 12)
+        self.lin.add_status("AutumnPlume", 12)
+        self.enemy.add_status("StarKnot", 12)
         card = self.place("羽流剑术")
         self.oppose(1)
         self.fight()
@@ -199,29 +199,29 @@ class LinQiuTests(unittest.TestCase):
         enemy = self.oppose(2, base=60)
         self.fight()
         self.assertEqual([die.clash_result for die in enemy.instantiated_dice], ["skip", "win"])
-        self.assertNotIn("隧道开启", self.lin.statuses)
+        self.assertNotIn("TunnelOpen", self.lin.statuses)
 
     def test_void_cut_costs_once_per_use_and_uses_current_stars_each_hit(self):
         self.open_tunnel()
-        self.lin.add_status("羽流·林秋", 12)
-        self.enemy.add_status("星结", 12)
+        self.lin.add_status("AutumnPlume", 12)
+        self.enemy.add_status("StarKnot", 12)
         card = self.place("空断")
         self.oppose(2, base=-2)
         self.fight()
         self.assertEqual([die.landed_hits for die in card.instantiated_dice], [2, 2])
-        self.assertEqual(card.use_state["spent_statuses"]["隧道"], 8)  # 2 fee, 2 on use, 4 blades
-        self.assertEqual((self.enemy.next_turn_duels, self.enemy.statuses["星结"]), (-4, 8))
+        self.assertEqual(card.use_state["spent_statuses"]["Tunnel"], 8)  # 2 fee, 2 on use, 4 blades
+        self.assertEqual((self.enemy.next_turn_duels, self.enemy.statuses["StarKnot"]), (-4, 8))
         self.assertEqual(self.enemy.hp, 90)
         self.assertEqual(sum(n for _, t, name, n, _ in self.game.next_turn_statuses
-                             if t is self.enemy and name == "限制"), 4)
+                             if t is self.enemy and name == "Restriction"), 4)
 
     def test_paying_last_tunnel_reverses_void_cut_range_advantage(self):
         self.open_tunnel(2)
         card = self.place("空断")
         self.oppose(2).data["range_level"] = 2
         self.fight()
-        self.assertNotIn("隧道开启", self.lin.statuses)
-        self.assertEqual(card.use_state["spent_statuses"]["隧道"], 2)
+        self.assertNotIn("TunnelOpen", self.lin.statuses)
+        self.assertEqual(card.use_state["spent_statuses"]["Tunnel"], 2)
         self.assertTrue(all(die.clash_result == "win" and not die.landed_hits for die in card.instantiated_dice))
         self.assertEqual(self.enemy.hp, 100)
 
@@ -230,13 +230,13 @@ class LinQiuTests(unittest.TestCase):
         card = self.place("分界")
         self.oppose().data["range_level"] = 3
         self.fight()
-        self.assertEqual(card.use_state["spent_statuses"]["隧道"], 2)
+        self.assertEqual(card.use_state["spent_statuses"]["Tunnel"], 2)
         self.assertEqual(card.instantiated_dice[0].type, "blank")
         self.assertEqual(self.enemy.hp, 100)
 
     def test_same_die_opens_one_choice_and_inserts_boundary_with_discount(self):
         self.open_tunnel()
-        self.lin.add_status("羽流·林秋", 12)
+        self.lin.add_status("AutumnPlume", 12)
         self.left.draw_card(7)
         surprise = self.place("出其不意")
         self.oppose(3)
@@ -255,10 +255,10 @@ class LinQiuTests(unittest.TestCase):
         self.assertEqual(choices, ["insert", "destroy"])
         self.assertTrue(later.destroyed)
         self.assertEqual(self.left.available_cost + self.lin.available_cost, 1)
-        self.assertEqual(self.cards["分界"].use_state["spent_statuses"]["隧道"], 3)
+        self.assertEqual(self.cards["分界"].use_state["spent_statuses"]["Tunnel"], 3)
 
     def test_double_hit_destroys_two_waiting_dice_before_any_new_pair(self):
-        self.lin.add_status("羽流·林秋", 12)
+        self.lin.add_status("AutumnPlume", 12)
         self.left.draw_card(7)
         self.place("出其不意")
         enemy = self.oppose(6)

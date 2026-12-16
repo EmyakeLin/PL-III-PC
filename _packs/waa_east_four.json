@@ -1,32 +1,32 @@
 {
   "faction": "WAA东部四科",
   "status_rules": {
-    "充能": {
+    "Charge": {"display_name": "充能",
       "polarity": "positive",
       "description": "WAA东部四科的专用蓄能资源，跨回合保留，可按技能或被动消耗。"
     },
-    "纯能": {
+    "PureEnergy": {"display_name": "纯能",
       "polarity": "positive",
       "description": "高浓度能量状态，可由「纯能电池」安全持有或通过「扩散充能装置」转化扩散。"
     },
-    "能源封印": {
+    "EnergySeal": {"display_name": "能源封印",
       "polarity": "negative",
       "description": "持有能源封印时，无法消耗充能或纯能。充能达到至少8层时解除。"
     }
   },
   "status_entries": {
-    "能源封印": [
+    "EnergySeal": [
       {
         "trigger": "BEFORE SPEND_STATUS",
         "subject": "target",
-        "when": [{"left": "$event.status", "op": "eq", "right": "充能"}],
+        "when": [{"left": "$event.status", "op": "eq", "right": "Charge"}],
         "operation": {"op": "program", "code": ["POP", 0]},
         "description": "持有能源封印时，无法消耗充能。"
       },
       {
         "trigger": "BEFORE SPEND_STATUS",
         "subject": "target",
-        "when": [{"left": "$event.status", "op": "eq", "right": "纯能"}],
+        "when": [{"left": "$event.status", "op": "eq", "right": "PureEnergy"}],
         "operation": {"op": "program", "code": ["POP", 0]},
         "description": "持有能源封印时，无法消耗纯能。"
       },
@@ -34,12 +34,12 @@
         "trigger": "AFTER STATUS",
         "subject": "target",
         "when": [
-          {"left": "$event.status", "op": "eq", "right": "充能"},
+          {"left": "$event.status", "op": "eq", "right": "Charge"},
           {"left": "$event.result", "op": "ge", "right": 8}
         ],
         "operation": {
           "op": "program",
-          "code": ["$self", "能源封印", 0, "$self", "能源封印", "STATUS_COUNT", "SUB", "STATUS"]
+          "code": ["$self", "EnergySeal", 0, "$self", "EnergySeal", "STATUS_COUNT", "SUB", "STATUS"]
         },
         "description": "获得充能后，若达到至少8层，解除自身能源封印。"
       }
@@ -57,7 +57,7 @@
               "$event.previous_count", 3, "LT", "$event.hand_count", 3, "GE", "AND",
               [
                 "$player.characters", ["$event.item.is_alive"], "FILTER",
-                ["$event.item", "充能", 1, "STATUS"], "EACH"
+                ["$event.item", "Charge", 1, "STATUS"], "EACH"
               ],
               "WHEN"
             ]
@@ -84,7 +84,7 @@
                 "op": "program",
                 "code": [
                   0, "DUEL_OFFSET", 1, null, "LOOKUP", 0, "EQ",
-                  ["$event.card", 2, "SKILL_FINAL_ADD", "$self", "充能", 1, "STATUS"],
+                  ["$event.card", 2, "SKILL_FINAL_ADD", "$self", "Charge", 1, "STATUS"],
                   "WHEN"
                 ]
               },
@@ -118,12 +118,12 @@
           "entries": [
             {
               "trigger": "on_skill_use",
-              "operation": "STATUS 充能 1 $self",
+              "operation": "STATUS Charge 1 $self",
               "description": "【使用时】获得1层充能。"
             },
             {
               "trigger": "after_skill_use",
-              "operation": "STATUS 强壮 2 $self",
+              "operation": "STATUS Strength 2 $self",
               "description": "【使用后】获得2层强壮。"
             }
           ],
@@ -135,7 +135,7 @@
                 "1物理",
                 {
                   "trigger": "on_dice_hit",
-                  "operation": "STATUS 充能 1 $self",
+                  "operation": "STATUS Charge 1 $self",
                   "description": "【命中时】获得1层充能。"
                 }
               ]
@@ -149,7 +149,7 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$self", "充能", 1,
+                      "$self", "Charge", 1,
                       {"call": "SPEND_STATUS", "with": {"require_full": true}, "result": "paid_in_full", "default": false},
                       [
                         "$self.hp", "$self.max_hp", "GE",
@@ -179,7 +179,7 @@
               "entries": [
                 {
                   "trigger": "on_clash_win",
-                  "operation": "STATUS 充能 1 $self",
+                  "operation": "STATUS Charge 1 $self",
                   "description": "【拼点胜利】获得1层充能。"
                 }
               ]
@@ -203,7 +203,7 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$self", "充能", 1,
+                      "$self", "Charge", 1,
                       {"call": "SPEND_STATUS", "with": {"require_full": true}, "result": "paid_in_full", "default": false},
                       [{"op": "damage", "amount": 1, "grade": "normal", "damage_part": true}],
                       "WHEN"
@@ -225,7 +225,7 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "充能", "all", {"call": "SPEND_STATUS", "result": "result", "default": 0}, "spent", "STORE",
+                  "$self", "Charge", "all", {"call": "SPEND_STATUS", "result": "result", "default": 0}, "spent", "STORE",
                   "$event.card", {"local": "spent"}, 2, "FLOOR_DIV", 5, "MIN", "SKILL_FINAL_ADD",
                   "$event.card", {"local": "spent"}, 5, "FLOOR_DIV", 2, "MIN", "SKILL_LEVEL_ADD"
                 ]
@@ -251,7 +251,7 @@
                       "uses": 1,
                       "require_source_alive": false,
                       "require_target_alive": true,
-                      "then": ["$event.scheduled.target", "虚弱", 1, "STATUS"]
+                      "then": ["$event.scheduled.target", "Weakness", 1, "STATUS"]
                     }
                   },
                   "description": "【命中时】目标下回合获得1层虚弱。"
@@ -277,7 +277,7 @@
                       "require_target_alive": false,
                       "then": [
                         "$player.characters", ["$event.item.is_alive"], "FILTER",
-                        ["$event.item", "充能", 2, "STATUS"], "EACH"
+                        ["$event.item", "Charge", 2, "STATUS"], "EACH"
                       ]
                     }
                   },
@@ -335,7 +335,7 @@
                 "op": "program",
                 "code": [
                   "$event.card.use_state", "advance_reward", 0, "LOOKUP",
-                  ["$event.card", "advance_reward", 0, "SET_SKILL_STATE", "$self", "充能", 1, "STATUS"],
+                  ["$event.card", "advance_reward", 0, "SET_SKILL_STATE", "$self", "Charge", 1, "STATUS"],
                   "WHEN"
                 ]
               },
@@ -354,7 +354,7 @@
               "trigger": "before_dice_use",
               "operation": {
                 "op": "program",
-                "code": ["$event.die", "$self", "充能", "STATUS_COUNT", 4, "FLOOR_DIV", 2, "MIN", "DIE_FINAL_ADD"]
+                "code": ["$event.die", "$self", "Charge", "STATUS_COUNT", 4, "FLOOR_DIV", 2, "MIN", "DIE_FINAL_ADD"]
               },
               "description": "每持有4层充能，本技能最终点数+1（至多+2）。"
             }
@@ -381,7 +381,7 @@
                       "uses": 1,
                       "require_source_alive": false,
                       "require_target_alive": true,
-                      "then": ["$event.scheduled.target", "迅捷", 1, "STATUS"]
+                      "then": ["$event.scheduled.target", "Haste", 1, "STATUS"]
                     }
                   },
                   "description": "【命中时】下回合获得1层迅捷。"
@@ -399,7 +399,7 @@
               "trigger": "before_dice_use",
               "operation": {
                 "op": "program",
-                "code": ["$event.die", "$self", "充能", "STATUS_COUNT", 4, "FLOOR_DIV", 2, "MIN", "DIE_FINAL_ADD"]
+                "code": ["$event.die", "$self", "Charge", "STATUS_COUNT", 4, "FLOOR_DIV", 2, "MIN", "DIE_FINAL_ADD"]
               },
               "description": "每持有4层充能，本技能最终点数+1（至多+2）。"
             }
@@ -423,7 +423,7 @@
                 },
                 {
                   "trigger": "on_clash_win",
-                  "operation": "STATUS 充能 1 $self",
+                  "operation": "STATUS Charge 1 $self",
                   "description": "【拼点胜利】获得1层充能。"
                 }
               ]
@@ -437,7 +437,7 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$self", "充能", 2, "STATUS",
+                      "$self", "Charge", 2, "STATUS",
                       {
                         "schedule": {
                           "event": "on_turn_prepared",
@@ -449,8 +449,8 @@
                           "require_source_alive": false,
                           "require_target_alive": true,
                           "then": [
-                            "$event.scheduled.target", "束缚", 1, "STATUS",
-                            "$event.scheduled.target", "虚弱", 1, "STATUS"
+                            "$event.scheduled.target", "Bind", 1, "STATUS",
+                            "$event.scheduled.target", "Weakness", 1, "STATUS"
                           ]
                         }
                       }
@@ -471,7 +471,7 @@
               "trigger": "before_dice_use",
               "operation": {
                 "op": "program",
-                "code": ["$event.die", "$self", "充能", "STATUS_COUNT", 4, "FLOOR_DIV", 2, "MIN", "DIE_LEVEL_ADD"]
+                "code": ["$event.die", "$self", "Charge", "STATUS_COUNT", 4, "FLOOR_DIV", 2, "MIN", "DIE_LEVEL_ADD"]
               },
               "description": "每持有4层充能，本技能骰子等级+1（至多+2）。"
             },
@@ -480,9 +480,9 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "充能", "STATUS_COUNT", 4, "LE",
-                  ["$self", "充能", 4, "STATUS"],
-                  ["$self", "充能", "STATUS_COUNT", 12, "GE", ["$event.card", 3, "SKILL_FINAL_ADD"], "WHEN"],
+                  "$self", "Charge", "STATUS_COUNT", 4, "LE",
+                  ["$self", "Charge", 4, "STATUS"],
+                  ["$self", "Charge", "STATUS_COUNT", 12, "GE", ["$event.card", 3, "SKILL_FINAL_ADD"], "WHEN"],
                   "IF_ELSE"
                 ]
               },
@@ -493,12 +493,12 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "充能", "all", {"call": "SPEND_STATUS", "result": "result", "default": 0},
+                  "$self", "Charge", "all", {"call": "SPEND_STATUS", "result": "result", "default": 0},
                   4, "FLOOR_DIV", 3, "MIN", "gain", "STORE",
                   {"local": "gain"}, 0, "GT",
                   [
                     "$player.characters", ["$event.item.is_alive"], "FILTER",
-                    ["$event.item", "充能", {"local": "gain"}, "STATUS"], "EACH"
+                    ["$event.item", "Charge", {"local": "gain"}, "STATUS"], "EACH"
                   ],
                   "WHEN"
                 ]
@@ -540,11 +540,11 @@
                 "1物理",
                 {
                   "trigger": "before_dice_hit",
-                  "when": [{"left": {"field": "$self.statuses", "key": "充能", "default": 0}, "op": "ge", "right": 16}],
+                  "when": [{"left": {"field": "$self.statuses", "key": "Charge", "default": 0}, "op": "ge", "right": 16}],
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$self", "充能", 4, {"call": "SPEND_STATUS", "result": "result", "default": 0}, "POP",
+                      "$self", "Charge", 4, {"call": "SPEND_STATUS", "result": "result", "default": 0}, "POP",
                       "$event.target", "$event.hit_modifiers", "damage_add", 2, "normal", "ADD_DAMAGE_MODIFIER"
                     ]
                   },
@@ -563,7 +563,7 @@
       "rank": "NORMAL",
       "max_hp": 9,
       "resource_rules": {
-        "caps": {"纯能": 5}
+        "caps": {"PureEnergy": 5}
       },
       "passive_skills": [
         {
@@ -578,14 +578,14 @@
               "trigger": "AFTER SPEND_STATUS",
               "subject": "target",
               "when": [
-                {"left": "$event.status", "op": "eq", "right": "纯能"},
+                {"left": "$event.status", "op": "eq", "right": "PureEnergy"},
                 {"left": "$event.result", "op": "ge", "right": 1}
               ],
               "operation": {
                 "op": "program",
                 "code": [
                   "$player.characters", ["$event.item.is_alive"], "FILTER",
-                  ["$event.item", "充能", 1, "STATUS"], "EACH"
+                  ["$event.item", "Charge", 1, "STATUS"], "EACH"
                 ]
               },
               "description": "每次自身消耗纯能，全体存活友方获得1层充能。"
@@ -598,7 +598,7 @@
             {
               "trigger": "BEFORE DAMAGE",
               "subject": "source",
-              "when": [{"left": {"field": "$self.statuses", "key": "纯能", "default": 0}, "op": "ge", "right": 3}],
+              "when": [{"left": {"field": "$self.statuses", "key": "PureEnergy", "default": 0}, "op": "ge", "right": 3}],
               "operation": {
                 "op": "program",
                 "code": [
@@ -613,9 +613,9 @@
               "trigger": "BEFORE STATUS",
               "subject": "target",
               "when": [
-                {"left": "$event.status", "op": "eq", "right": "充能"},
+                {"left": "$event.status", "op": "eq", "right": "Charge"},
                 {"left": "$pending.amount", "op": "ge", "right": 1},
-                {"left": {"field": "$self.statuses", "key": "纯能", "default": 0}, "op": "ge", "right": 3}
+                {"left": {"field": "$self.statuses", "key": "PureEnergy", "default": 0}, "op": "ge", "right": 3}
               ],
               "operation": {"op": "program", "code": ["POP", 0]},
               "description": "纯能不少于3层时，无法获得充能。"
@@ -624,9 +624,9 @@
               "trigger": "BEFORE SPEND_STATUS",
               "subject": "target",
               "when": [
-                {"left": "$event.status", "op": "eq", "right": "充能"},
+                {"left": "$event.status", "op": "eq", "right": "Charge"},
                 {"left": "$pending.amount", "op": "ge", "right": 1},
-                {"left": {"field": "$self.statuses", "key": "纯能", "default": 0}, "op": "ge", "right": 3}
+                {"left": {"field": "$self.statuses", "key": "PureEnergy", "default": 0}, "op": "ge", "right": 3}
               ],
               "operation": {"op": "program", "code": [1, "ADD"]},
               "description": "纯能不少于3层时，定量消耗的充能+1。"
@@ -642,7 +642,7 @@
           "entries": [
             {
               "trigger": "after_skill_use",
-              "operation": "STATUS 纯能 1 $self",
+              "operation": "STATUS PureEnergy 1 $self",
               "description": "【使用后】获得1层纯能。"
             }
           ],
@@ -656,11 +656,11 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$self", "充能", "STATUS_COUNT", 8, "LE",
-                      ["$self", "充能", 2, "STATUS"],
+                      "$self", "Charge", "STATUS_COUNT", 8, "LE",
+                      ["$self", "Charge", 2, "STATUS"],
                       "WHEN",
-                      "$self", "纯能", "STATUS_COUNT", 2, "LE",
-                      ["$self", "纯能", 1, "STATUS"],
+                      "$self", "PureEnergy", "STATUS_COUNT", 2, "LE",
+                      ["$self", "PureEnergy", 1, "STATUS"],
                       "WHEN"
                     ]
                   },
@@ -674,7 +674,7 @@
               "entries": [
                 {
                   "trigger": "on_clash_win",
-                  "operation": "STATUS 充能 1 $self",
+                  "operation": "STATUS Charge 1 $self",
                   "description": "【拼点胜利】获得1层充能。"
                 }
               ]
@@ -691,7 +691,7 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "充能", 4,
+                  "$self", "Charge", 4,
                   {"call": "SPEND_STATUS", "with": {"require_full": true}, "result": "paid_in_full", "default": false},
                   ["$event.card", 2, "SKILL_FINAL_ADD"],
                   "WHEN"
@@ -704,12 +704,12 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "纯能", "STATUS_COUNT", 2, "GE",
-                  "$self", "充能", "STATUS_COUNT", 8, "LE", "AND",
+                  "$self", "PureEnergy", "STATUS_COUNT", 2, "GE",
+                  "$self", "Charge", "STATUS_COUNT", 8, "LE", "AND",
                   [
-                    "$self", "纯能", 1,
+                    "$self", "PureEnergy", 1,
                     {"call": "SPEND_STATUS", "with": {"require_full": true}, "result": "paid_in_full", "default": false},
-                    ["$self", "充能", 3, "STATUS"],
+                    ["$self", "Charge", 3, "STATUS"],
                     "WHEN"
                   ],
                   "WHEN"
@@ -740,11 +740,11 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$self", "纯能", 1,
+                      "$self", "PureEnergy", 1,
                       {"call": "SPEND_STATUS", "with": {"require_full": true}, "result": "paid_in_full", "default": false},
                       [
                         {"op": "damage", "amount": 1, "grade": "normal", "damage_part": true},
-                        "$event.target", "虚弱", 2, "STATUS"
+                        "$event.target", "Weakness", 2, "STATUS"
                       ],
                       "WHEN"
                     ]
@@ -764,7 +764,7 @@
               "trigger": "on_skill_use",
               "operation": {
                 "op": "program",
-                "code": ["$self", "纯能", "STATUS_COUNT", 3, "LT", ["$self", "纯能", 1, "STATUS"], "WHEN"]
+                "code": ["$self", "PureEnergy", "STATUS_COUNT", 3, "LT", ["$self", "PureEnergy", 1, "STATUS"], "WHEN"]
               },
               "description": "【使用时】若纯能少于3层则获得1层纯能。"
             },
@@ -772,7 +772,7 @@
               "trigger": "on_skill_use",
               "operation": {
                 "op": "program",
-                "code": ["$event.card", "$self", "充能", "STATUS_COUNT", 4, "FLOOR_DIV", 2, "MUL", 4, "MIN", "SKILL_FINAL_ADD"]
+                "code": ["$event.card", "$self", "Charge", "STATUS_COUNT", 4, "FLOOR_DIV", 2, "MUL", 4, "MIN", "SKILL_FINAL_ADD"]
               },
               "description": "【使用时】每持有4层充能，本技能最终点数+2（至多+4）。"
             },
@@ -781,10 +781,10 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "充能", "STATUS_COUNT", 8, "LT", "needs_seal", "STORE",
-                  "$self", "充能", "all", {"call": "SPEND_STATUS", "result": "result", "default": 0}, "POP",
+                  "$self", "Charge", "STATUS_COUNT", 8, "LT", "needs_seal", "STORE",
+                  "$self", "Charge", "all", {"call": "SPEND_STATUS", "result": "result", "default": 0}, "POP",
                   {"local": "needs_seal"},
-                  ["$self", "能源封印", 1, "STATUS"],
+                  ["$self", "EnergySeal", 1, "STATUS"],
                   "WHEN"
                 ]
               },
@@ -795,7 +795,7 @@
               "subject": "target",
               "hidden": true,
               "when": [
-                {"left": "$event.status", "op": "eq", "right": "充能"},
+                {"left": "$event.status", "op": "eq", "right": "Charge"},
                 {"left": "$event.result", "op": "gt", "right": 0}
               ],
               "operation": {
@@ -819,7 +819,7 @@
                   "trigger": "on_dice_hit",
                   "operation": {
                     "op": "program",
-                    "code": ["$self", "充能", 2, {"call": "SPEND_STATUS", "result": "result", "default": 0}, "POP"]
+                    "code": ["$self", "Charge", 2, {"call": "SPEND_STATUS", "result": "result", "default": 0}, "POP"]
                   },
                   "description": "【命中时】消耗2层充能。"
                 }
@@ -871,10 +871,10 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$self", "纯能", "STATUS_COUNT", 3, "GE",
+                      "$self", "PureEnergy", "STATUS_COUNT", 3, "GE",
                       "$event.card.use_state", "burst_repeats", 0, "LOOKUP", 3, "LT", "AND",
                       [
-                        "$self", "纯能", 1,
+                        "$self", "PureEnergy", 1,
                         {"call": "SPEND_STATUS", "with": {"require_full": true}, "result": "paid_in_full", "default": false},
                         ["$event.die", "REPEAT_DIE"],
                         "WHEN"

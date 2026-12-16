@@ -39,7 +39,7 @@ class ResidueTests(unittest.TestCase):
         self.assertEqual(self.actor.name, "“目击残差”")
         self.assertEqual((self.actor.rank.name, self.actor.hp, self.actor.lightcore_hp), ("EXTREME", 30, 44))
         self.assertEqual((self.actor.max_duels, self.left.available_cost + self.actor.available_cost,
-                          self.actor.statuses["能源"]), (5, 9, 6))
+                          self.actor.statuses["Energy"]), (5, 9, 6))
         self.assertEqual(len(self.cards), 15)
         self.assertEqual({c.cost for c in self.cards.values()}, {1, 2, 3})
         self.assertEqual(len(self.left.cardspace.hand.content), 4)
@@ -97,23 +97,23 @@ class ResidueTests(unittest.TestCase):
     def test_energy_thresholds_and_future_supply(self):
         self.actor.hp = 8
         self.actor.lightcore_hp = 15
-        self.actor.add_status("能源", 40)
+        self.actor.add_status("Energy", 40)
         for amount, expected in [(5, (8, 5, 0)), (2, (11, 1, 1)), (23, (23, 0, 4)), (6, (26, 0, 4))]:
-            self.ctx.eval_block([self.actor, "能源", amount, OpCode.SPEND_STATUS])
+            self.ctx.eval_block([self.actor, "Energy", amount, OpCode.SPEND_STATUS])
             self.assertEqual((self.actor.hp, self.actor.rule_state["耗能余数"],
                               self.actor.rule_state.get("供能加成", 0)), expected)
         self.assertEqual(self.actor.lightcore_hp, 33)
         self.game.finish_turn()
-        before = self.actor.statuses["能源"]
+        before = self.actor.statuses["Energy"]
         hand = len(self.left.cardspace.hand.content)
         self.game.draw_phase()
         self.game.start_turn()
         self.ctx.dispatch_pipeline("on_turn_start")
-        self.assertEqual((self.actor.statuses["能源"] - before, len(self.left.cardspace.hand.content) - hand), (7, 4))
+        self.assertEqual((self.actor.statuses["Energy"] - before, len(self.left.cardspace.hand.content) - hand), (7, 4))
 
     def test_followup_uses_source_amount_before_target_multipliers_and_armor(self):
         for status, stacks, amount, direct in [
-            ("环境压制", 90, 1, 0), ("环境压制", 90, 5, 2), ("致命失衡", 1, 3, 6)
+            ("EnvironmentalSuppression", 90, 1, 0), ("EnvironmentalSuppression", 90, 5, 2), ("FatalStagger", 1, 3, 6)
         ]:
             with self.subTest(status=status, amount=amount):
                 self.deploy()
@@ -135,8 +135,8 @@ class ResidueTests(unittest.TestCase):
         self.assertEqual([v["amount"] for k,v in facts if k == "lightcore_damage"], [4, 10])
 
     def test_source_debuff_and_cancelled_or_lethal_damage(self):
-        self.actor.add_status("崩析", 3)
-        self.enemy.add_status("环境压制", 90)
+        self.actor.add_status("Breakdown", 3)
+        self.enemy.add_status("EnvironmentalSuppression", 90)
         with self.ctx.collect_facts() as facts:
             self.fight(["倾身"])
         self.assertEqual([(v["outgoing_amount"], v["amount"]) for k,v in facts if k == "direct_damage"],
@@ -179,11 +179,11 @@ class ResidueTests(unittest.TestCase):
         self.fail("交锋未结束")
 
     def test_paid_heavy_then_three_fresh_imprints_at_first_growth_threshold(self):
-        self.actor.add_status("能源", 2)
+        self.actor.add_status("Energy", 2)
         with self.ctx.collect_facts() as facts:
             choices = self.fight(["倾身", "全形"])
         self.assertEqual(choices, ["lean", "unfold"])
-        self.assertEqual([v["amount"] for k,v in facts if k == "status_spent" and v["name"] == "能源"], [4, 4])
+        self.assertEqual([v["amount"] for k,v in facts if k == "status_spent" and v["name"] == "Energy"], [4, 4])
         self.assertEqual([v["amount"] for k,v in facts if k == "direct_damage"], [2, 5, *([3, 5] * 3), 3])
         copies = [die for die in self.cards["全形"].instantiated_dice if not die.is_printed_on_card]
         self.assertEqual([d.final_score - d.value for d in copies], [14] * 3)
@@ -194,12 +194,12 @@ class ResidueTests(unittest.TestCase):
         for balance, choose, expected in ((1, True, []), (6, False, [None, None])):
             with self.subTest(balance=balance):
                 self.setUp()
-                self.actor.add_status("能源", balance - self.actor.statuses["能源"])
+                self.actor.add_status("Energy", balance - self.actor.statuses["Energy"])
                 with self.ctx.collect_facts() as facts:
                     choices = self.fight(["倾身", "折返"], choose=choose)
                 self.assertEqual(choices, expected)
                 self.assertEqual([v["amount"] for k,v in facts if k == "direct_damage"], [2, 3, 2])
-                self.assertEqual(self.actor.statuses["能源"], balance)
+                self.assertEqual(self.actor.statuses["Energy"], balance)
 
     def test_sever_copy_destroys_only_current_opposing_card(self):
         weak = dict(type="slash",level=1,entries=["1物理"])
@@ -234,7 +234,7 @@ class ResidueTests(unittest.TestCase):
     def test_challenge_policy_builds_a_paid_sequence_and_declines_unsafe_healing(self):
         cards = [self.cards["全形"].data, self.cards["贯核"].data]
         actor = dict(max_hp=30, hp=23, max_lightcore_hp=24, cost={"available": 1},
-                     duels={"max": 5, "used": 0}, statuses={"能源": 6})
+                     duels={"max": 5, "used": 0}, statuses={"Energy": 6})
         own = dict(side=2, characters=[actor], hand=cards, cost={"available": 8})
         frame = dict(viewer_side=2, players=[own, dict(side=1, characters=[{"alive": True}])], duels=[])
         moves = [dict(kind="place", card_id=c["id"]) for c in cards]
@@ -306,10 +306,10 @@ class ResidueTests(unittest.TestCase):
         ]:
             with self.subTest(skill=name):
                 self.deploy()
-                self.ctx.eval_block([self.actor, "能源", 5, OpCode.SPEND_STATUS])
+                self.ctx.eval_block([self.actor, "Energy", 5, OpCode.SPEND_STATUS])
                 with self.ctx.collect_facts() as facts:
                     self.fight(["贯核", name])
-                self.assertEqual([v["amount"] for k,v in facts if k == "status_spent" and v["name"] == "能源"], [1])
+                self.assertEqual([v["amount"] for k,v in facts if k == "status_spent" and v["name"] == "Energy"], [1])
                 self.assertEqual([v["amount"] for k,v in facts if k == "direct_damage"], expected_physical)
                 self.assertEqual([v["amount"] for k,v in facts if k == "lightcore_damage"], [7, *expected_light])
                 copy, = [die for die in self.cards[name].instantiated_dice if not die.is_printed_on_card]
@@ -317,11 +317,11 @@ class ResidueTests(unittest.TestCase):
 
     def test_unfold_reads_skill_parameters_and_caps_growth_on_copies_only(self):
         self.cards["探隙"].data = {**self.cards["探隙"].data, "unfold": {"cost": 5, "copies": 1, "label": "试验"}}
-        self.actor.add_status("能源", 30)
-        self.ctx.eval_block([self.actor, "能源", 24, OpCode.SPEND_STATUS])
+        self.actor.add_status("Energy", 30)
+        self.ctx.eval_block([self.actor, "Energy", 24, OpCode.SPEND_STATUS])
         with self.ctx.collect_facts() as facts:
             self.fight(["贯核", "探隙"])
-        self.assertEqual([v["amount"] for k,v in facts if k == "status_spent" and v["name"] == "能源"], [5])
+        self.assertEqual([v["amount"] for k,v in facts if k == "status_spent" and v["name"] == "Energy"], [5])
         self.assertEqual([v["amount"] for k,v in facts if k == "direct_damage"], [14, 1, 1])
         dice = self.cards["探隙"].instantiated_dice
         self.assertEqual([d.final_score - d.value for d in dice], [32, 0, 0])
@@ -345,20 +345,20 @@ class ResidueTests(unittest.TestCase):
         self.enemy.lightcore_hp = 5
         self.actor.hp = 12
         self.fight(["透界"])
-        self.assertEqual((self.actor.statuses["能源"], self.actor.hp), (9, 12))
+        self.assertEqual((self.actor.statuses["Energy"], self.actor.hp), (9, 12))
         self.setUp()
         self.enemy.lightcore_hp = 7
         self.actor.hp = 12
         self.fight(["贯核"])
-        self.assertEqual((self.actor.statuses["能源"], self.actor.hp), (6, 16))
+        self.assertEqual((self.actor.statuses["Energy"], self.actor.hp), (6, 16))
 
     def test_probe_reads_post_damage_integrity_and_regroup_heals_twice(self):
         self.enemy.lightcore_hp = self.enemy.max_lightcore_hp // 2 + 4
         self.fight(["探隙"])
-        self.assertEqual(self.actor.statuses["能源"], 8)
+        self.assertEqual(self.actor.statuses["Energy"], 8)
         self.setUp()
         self.actor.hp, self.actor.lightcore_hp = 10, 10
-        self.ctx.eval_block([self.actor, "能源", 3, OpCode.SPEND_STATUS])
+        self.ctx.eval_block([self.actor, "Energy", 3, OpCode.SPEND_STATUS])
         self.fight(["归拢"])
         self.assertEqual((self.actor.hp, self.actor.lightcore_hp), (18, 18))
 
@@ -372,5 +372,5 @@ class ResidueTests(unittest.TestCase):
                          [(self.enemy.id, 4), (other.id, 4)])
         self.assertEqual((self.enemy.hp, other.hp), (90, 28))
         self.assertEqual(self.cards["横亘"].instantiated_dice[-1].final_bonus, 8)
-        self.assertEqual(self.actor.ability_effects["置卡机会"], 1)
+        self.assertEqual(self.actor.ability_effects["PlaceCard"], 1)
         self.assertTrue(any(k == "cards_drawn" and v["count"] == 1 for k,v in facts))

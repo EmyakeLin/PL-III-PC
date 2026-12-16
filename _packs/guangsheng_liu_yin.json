@@ -12,9 +12,9 @@
             "op": "program",
             "code": [
               "$player.cardspace.hand.content", "SIZE", "hand", "STORE", "$local.hand", 5, "GE",
-              ["$self","领域洞悉",1,"STATUS"],
+              ["$self","DomainInsight",1,"STATUS"],
               "WHEN", "$local.hand", 9, "GE",
-              ["$self","领域洞悉",1,"STATUS"],
+              ["$self","DomainInsight",1,"STATUS"],
               "WHEN"
             ]
           }
@@ -23,30 +23,30 @@
     }
   ],
   "status_rules": {
-    "领域洞悉": {"cap":30,"description":"最大30；每持有15层领域洞悉，骰子等级提升1（最多2）"},
-    "环境压制": {"description":"无层数上限；生命值不高于X时，受到的伤害-50%（强化护甲）"},
-    "环境同调": {"cap":3,"description":"最大3；每一层提升1费用上限；若层数为3，则额外提升1费用上限","sustain_from":2,"sustain":{"强壮":1,"迅捷":1}},
-    "战甲": {"cap":1,"description":"若处于战甲状态，则获得领域洞悉的同时获得等量的能源"},
-    "溯源标记": {
+    "DomainInsight": {"display_name": "领域洞悉", "cap":30,"description":"最大30；每持有15层领域洞悉，骰子等级提升1（最多2）"},
+    "EnvironmentalSuppression": {"display_name": "环境压制", "description":"无层数上限；生命值不高于X时，受到的伤害-50%（强化护甲）"},
+    "EnvironmentalResonance": {"display_name": "环境同调", "cap":3,"description":"最大3；每一层提升1费用上限；若层数为3，则额外提升1费用上限","sustain_from":2,"sustain":{"Strength":1,"Haste":1}},
+    "BattleArmor": {"display_name": "战甲", "cap":1,"description":"若处于战甲状态，则获得领域洞悉的同时获得等量的能源"},
+    "TraceMark": {"display_name": "溯源标记",
       "cap": 1,
       "polarity": "neutral",
       "color": "#38bdf8",
       "description": "逆流溯源标记：当环境压制减少至0时，立即回退至已记录的生命值与状态（保留较高正面与生命、较低负面）。",
       "display_fields": [
         {"label": "已记录生命", "value": {"field": "$self.rule_state", "key": "逆流溯源生命"}},
-        {"label": "已记录状态", "value": {"field": "$self.rule_state", "key": "逆流溯源状态"}, "format": "status_map", "exclude": ["环境压制", "溯源标记"]}
+        {"label": "已记录状态", "value": {"field": "$self.rule_state", "key": "逆流溯源状态"}, "format": "status_map", "exclude": ["EnvironmentalSuppression", "TraceMark"]}
       ]
     }
   },
   "status_entries": {
-    "领域洞悉": [
+    "DomainInsight": [
       {
         "trigger": "BEFORE RESOLVE_DIE_LEVEL",
         "description": "每15层使骰级提升1，最多2级。",
-        "operation": {"op":"program","code":["$self","领域洞悉","STATUS_COUNT",15,"FLOOR_DIV",2,"MIN","ADD"]}
+        "operation": {"op":"program","code":["$self","DomainInsight","STATUS_COUNT",15,"FLOOR_DIV",2,"MIN","ADD"]}
       }
     ],
-    "环境同调": [
+    "EnvironmentalResonance": [
       {
         "trigger": "BEFORE RESET_COST",
         "description": "双方回合回补费用时，每层同调增加1通用费上限，3层时另加1。",
@@ -57,18 +57,18 @@
         "operation": {
           "op": "program",
           "code": [
-            "SWAP", "$self", "环境同调", "STATUS_COUNT", "ADD", "$self", "环境同调", "STATUS_COUNT", 3, "EQ",
+            "SWAP", "$self", "EnvironmentalResonance", "STATUS_COUNT", "ADD", "$self", "EnvironmentalResonance", "STATUS_COUNT", 3, "EQ",
             [1,"ADD"],
             "WHEN", "SWAP"
           ]
         }
       }
     ],
-    "环境压制": [
+    "EnvironmentalSuppression": [
       {
         "trigger": "BEFORE DAMAGE",
         "description": "生命不高于环境压制层数时，受到的普通和穿甲伤害减半。",
-        "when": [{"left":"$self.hp","op":"le","right":{"field":"$self.statuses","key":"环境压制","default":0}}],
+        "when": [{"left":"$self.hp","op":"le","right":{"field":"$self.statuses","key":"EnvironmentalSuppression","default":0}}],
         "operation": {"op":"program","code":["$self","$event.incoming_modifiers","damage_multiply",0.5,"pierce","ADD_DAMAGE_MODIFIER"]},
         "subject": "target"
       }
@@ -80,7 +80,7 @@
       "description": "自身环境压制每次减少的层数翻倍。",
       "entries": [
         {"trigger":"BEFORE STATUS","subject":"target",
-         "when":[{"left":"$event.status","op":"eq","right":"环境压制"},{"left":"$pending.amount","op":"lt","right":0}],
+         "when":[{"left":"$event.status","op":"eq","right":"EnvironmentalSuppression"},{"left":"$pending.amount","op":"lt","right":0}],
          "operation":{"op":"program","code":[2,"MUL"]}}
       ]
     }
@@ -98,7 +98,7 @@
           "variant_passives": ["环境压制", {
             "name": "秒开", "description":"【战斗开始】获得15层领域洞悉。\n【回合开始】额外抽1张牌。",
             "entries": [
-              {"trigger":"on_battle_start","operation":{"op":"program","code":["$self","领域洞悉",15,"STATUS"]}},
+              {"trigger":"on_battle_start","operation":{"op":"program","code":["$self","DomainInsight",15,"STATUS"]}},
               {"trigger":"on_turn_start","operation":"DRAW 1"}
             ]
           }]
@@ -108,11 +108,11 @@
           "variant_passives": ["环境压制", {
             "name": "？？？", "description":"【战斗开始】获得30层领域洞悉。\n【首回合开始】失去9层环境压制。\n【首回合结束】获得10层领域洞悉。\n【回合开始】额外抽1张牌。",
             "entries": [
-              {"trigger":"on_battle_start","operation":{"op":"program","code":["$self","领域洞悉",30,"STATUS"]}},
+              {"trigger":"on_battle_start","operation":{"op":"program","code":["$self","DomainInsight",30,"STATUS"]}},
               {"trigger":"on_turn_start","when":[{"left":"$self.game.turn_number","op":"eq","right":1}],
-               "operation":{"op":"program","code":["$self","环境压制",-9,"STATUS"]}},
+               "operation":{"op":"program","code":["$self","EnvironmentalSuppression",-9,"STATUS"]}},
               {"trigger":"on_turn_end","when":[{"left":"$self.game.turn_number","op":"eq","right":1}],
-               "operation":{"op":"program","code":["$self","领域洞悉",10,"STATUS"]}},
+               "operation":{"op":"program","code":["$self","DomainInsight",10,"STATUS"]}},
               {"trigger":"on_turn_start","operation":"DRAW 1"}
             ]
           }]
@@ -123,16 +123,16 @@
             "name": "真正的执政", "description":"首次获得环境压制时，改为获得30层。费用上限+3，基础交锋数为5。\n【回合开始】额外抽2张牌。\n【领域覆写使用后】获得2层领域洞悉与2层强壮。",
             "entries": [
               {"trigger":"BEFORE STATUS","subject":"target",
-               "when":[{"left":"$event.status","op":"eq","right":"环境压制"},{"left":"$pending.amount","op":"gt","right":0},
+               "when":[{"left":"$event.status","op":"eq","right":"EnvironmentalSuppression"},{"left":"$pending.amount","op":"gt","right":0},
                        {"left":{"field":"$self.rule_state","key":"已获得环境压制","default":false},"op":"eq","right":false}],
                "operation":{"op":"program","code":["POP",30]}},
-              {"trigger":"on_status_changed","when":[{"left":"$event.status","op":"eq","right":"环境压制"},{"left":"$event.actual_delta","op":"gt","right":0}],
+              {"trigger":"on_status_changed","when":[{"left":"$event.status","op":"eq","right":"EnvironmentalSuppression"},{"left":"$event.actual_delta","op":"gt","right":0}],
                "operation":{"op":"program","code":["$self","已获得环境压制",true,"SET_CHARACTER_STATE"]}},
               {"trigger":"BEFORE RESET_COST","when":[{"left":"$event.refill","op":"eq","right":true}],
                "operation":{"op":"program","code":["SWAP",3,"ADD","SWAP"]}},
               {"trigger":"on_turn_start","operation":"DRAW 2"},
               {"trigger":"after_skill_use","subject":"source","when":[{"left":"$event.card.id","op":"eq","right":"liu_overwrite"}],
-               "operation":{"op":"program","code":["$self","领域洞悉",2,"STATUS","$self","强壮",2,"STATUS"]}}
+               "operation":{"op":"program","code":["$self","DomainInsight",2,"STATUS","$self","Strength",2,"STATUS"]}}
             ]
           }]
         }
@@ -145,7 +145,7 @@
             {
               "trigger": "on_battle_start",
               "description": "【战斗开始】获得18环境压制。",
-              "operation": {"op":"program","code":["$self","环境压制",18,"STATUS"]}
+              "operation": {"op":"program","code":["$self","EnvironmentalSuppression",18,"STATUS"]}
             },
             {
               "trigger": "on_turn_limits_reset",
@@ -177,19 +177,19 @@
               "description": "【使用后】首张技能使用后减少1环境压制。",
               "operation": {
                 "op": "program",
-                "code": ["$event.card.use_state","回合首张",false,"LOOKUP",["$self","环境压制",-1,"STATUS"],"WHEN"]
+                "code": ["$event.card.use_state","回合首张",false,"LOOKUP",["$self","EnvironmentalSuppression",-1,"STATUS"],"WHEN"]
               }
             },
             {
               "trigger": "on_status_changed",
               "description": "环境压制首次减少至0时，获得12领域洞悉。",
               "when": [
-                {"left":"$event.status","op":"eq","right":"环境压制"},
+                {"left":"$event.status","op":"eq","right":"EnvironmentalSuppression"},
                 {"left":"$event.previous_stacks","op":"gt","right":0},
                 {"left":"$event.current_stacks","op":"eq","right":0},
                 {"left":{"field":"$self.rule_state","key":"已获归零洞悉","default":false},"op":"eq","right":false}
               ],
-              "operation": {"op":"program","code":["$self","已获归零洞悉",true,"SET_CHARACTER_STATE","$self","领域洞悉",12,"STATUS"]}
+              "operation": {"op":"program","code":["$self","已获归零洞悉",true,"SET_CHARACTER_STATE","$self","DomainInsight",12,"STATUS"]}
             }
           ]
         },
@@ -201,17 +201,17 @@
               "trigger": "on_status_changed",
               "description": "在战甲状态获得领域洞悉时，按实得数量获得能源。",
               "when": [
-                {"left":"$event.status","op":"eq","right":"领域洞悉"},
+                {"left":"$event.status","op":"eq","right":"DomainInsight"},
                 {"left":"$event.actual_delta","op":"gt","right":0},
-                {"left":{"field":"$self.statuses","key":"战甲","default":0},"op":"ge","right":1}
+                {"left":{"field":"$self.statuses","key":"BattleArmor","default":0},"op":"ge","right":1}
               ],
-              "operation": {"op":"program","code":["$self","能源","$event.actual_delta","STATUS"]}
+              "operation": {"op":"program","code":["$self","Energy","$event.actual_delta","STATUS"]}
             },
             {
               "trigger": "on_status_changed",
               "description": "领域洞悉每首次达到10的倍数，下回合开牌前免费使用一次领域覆写，任选一名存活敌方。",
               "when": [
-                {"left":"$event.status","op":"eq","right":"领域洞悉"},
+                {"left":"$event.status","op":"eq","right":"DomainInsight"},
                 {"left":"$event.actual_delta","op":"gt","right":0}
               ],
               "operation": {
@@ -308,7 +308,7 @@
               "trigger": "BEFORE DAMAGE",
               "description": "近战斩击的非百分比物理伤害转为（原伤害×3+1）点光点伤害。",
               "when": [
-                {"left":{"field":"$self.statuses","key":"环境同调","default":0},"op":"ge","right":1},
+                {"left":{"field":"$self.statuses","key":"EnvironmentalResonance","default":0},"op":"ge","right":1},
                 {"left":"$event.penetration","op":"eq","right":"normal"},
                 {"left":"$event.damage_die.type","op":"eq","right":"slash"},
                 {"left":"$event.damage_die.paired_range","op":"eq","right":0},
@@ -328,7 +328,7 @@
               "trigger": "BEFORE DAMAGE",
               "description": "远程突刺的非百分比物理伤害转为（原伤害×3+1）点光点伤害。",
               "when": [
-                {"left":{"field":"$self.statuses","key":"环境同调","default":0},"op":"ge","right":2},
+                {"left":{"field":"$self.statuses","key":"EnvironmentalResonance","default":0},"op":"ge","right":2},
                 {"left":"$event.penetration","op":"eq","right":"normal"},
                 {"left":"$event.damage_die.type","op":"eq","right":"pierce"},
                 {"left":"$event.damage_die.paired_range","op":"gt","right":0},
@@ -348,7 +348,7 @@
               "trigger": "AFTER DAMAGE",
               "description": "三层同调时，每次实际造成物理伤害后追加等量光点伤害。",
               "when": [
-                {"left":{"field":"$self.statuses","key":"环境同调","default":0},"op":"ge","right":3},
+                {"left":{"field":"$self.statuses","key":"EnvironmentalResonance","default":0},"op":"ge","right":3},
                 {"left":"$event.penetration","op":"eq","right":"normal"},
                 {"left":"$event.damage_dealt","op":"eq","right":true}
               ],
@@ -359,7 +359,7 @@
               "trigger": "after_lightcore_collapse",
               "description": "三层同调时，自身造成崩塌即回复3生命。",
               "when": [
-                {"left":{"field":"$self.statuses","key":"环境同调","default":0},"op":"ge","right":3}
+                {"left":{"field":"$self.statuses","key":"EnvironmentalResonance","default":0},"op":"ge","right":3}
               ],
               "operation": {"op":"program","code":["$self",3,"HEAL"]},
               "subject": "source",
@@ -385,8 +385,8 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "环境压制", -4, "STATUS", "$event.target", null, "IS", "NOT",
-                  ["$event.target","劣势次数",1,"ABILITY_EFFECT"],
+                  "$self", "EnvironmentalSuppression", -4, "STATUS", "$event.target", null, "IS", "NOT",
+                  ["$event.target","Disadvantage",1,"ABILITY_EFFECT"],
                   "WHEN"
                 ]
               }
@@ -430,7 +430,7 @@
               "trigger": "on_status_changed",
               "description": "环境压制减少至0时进入天性解放。",
               "when": [
-                {"left":"$event.status","op":"eq","right":"环境压制"},
+                {"left":"$event.status","op":"eq","right":"EnvironmentalSuppression"},
                 {"left":"$event.previous_stacks","op":"gt","right":0},
                 {"left":"$event.current_stacks","op":"eq","right":0}
               ],
@@ -440,7 +440,7 @@
               "trigger": "on_status_changed",
               "description": "环境压制不为0时解除天性解放。",
               "when": [
-                {"left":"$event.status","op":"eq","right":"环境压制"},
+                {"left":"$event.status","op":"eq","right":"EnvironmentalSuppression"},
                 {"left":"$event.current_stacks","op":"gt","right":0},
                 {"left":{"field":"$self.rule_state","key":"天性解放","default":false},"op":"eq","right":true}
               ],
@@ -450,13 +450,13 @@
               "trigger": "BEFORE STATUS",
               "description": "解放后，减少环境压制改为获得相应数量的能源。",
               "when": [
-                {"left":"$event.status","op":"eq","right":"环境压制"},
+                {"left":"$event.status","op":"eq","right":"EnvironmentalSuppression"},
                 {"left":"$pending.amount","op":"lt","right":0},
                 {"left":{"field":"$self.rule_state","key":"天性解放","default":false},"op":"eq","right":true}
               ],
               "operation": {
                 "op": "program",
-                "code": ["DUP",-1,"MUL","gain","STORE","$self","能源","$local.gain","STATUS",{"op":"cancel"}]
+                "code": ["DUP",-1,"MUL","gain","STORE","$self","Energy","$local.gain","STATUS",{"op":"cancel"}]
               },
               "subject": "target"
             },
@@ -482,7 +482,7 @@
               "trigger": "on_skill_disabled",
               "description": "形态灭杀在3同调时被摧毁或无效化，收回手牌并立即结束本场交锋。",
               "when": [
-                {"left":{"field":"$self.statuses","key":"环境同调","default":0},"op":"ge","right":3},
+                {"left":{"field":"$self.statuses","key":"EnvironmentalResonance","default":0},"op":"ge","right":3},
                 {"left":"$event.card.id","op":"eq","right":"liu_annihilate"}
               ],
               "operation": {
@@ -507,7 +507,7 @@
             {
               "trigger": "on_skill_use",
               "description": "【使用时】减少1环境压制，获得1领域洞悉",
-              "operation": {"op":"program","code":["$self","环境压制",-1,"STATUS","$self","领域洞悉",1,"STATUS"]}
+              "operation": {"op":"program","code":["$self","EnvironmentalSuppression",-1,"STATUS","$self","DomainInsight",1,"STATUS"]}
             }
           ],
           "dice": [
@@ -519,7 +519,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "【命中时】减少1环境压制",
-                  "operation": {"op":"program","code":["$self","环境压制",-1,"STATUS"]}
+                  "operation": {"op":"program","code":["$self","EnvironmentalSuppression",-1,"STATUS"]}
                 }
               ]
             },
@@ -534,7 +534,7 @@
                   "description": "【命中时】抽1卡；若环境同调不低于2，则摧毁对方技能",
                   "operation": {
                     "op": "program",
-                    "code": ["DRAW 1","$self","环境同调","STATUS_COUNT",2,"GE",["$event.opponent_card","DESTROY"],"WHEN"]
+                    "code": ["DRAW 1","$self","EnvironmentalResonance","STATUS_COUNT",2,"GE",["$event.opponent_card","DESTROY"],"WHEN"]
                   }
                 }
               ]
@@ -587,7 +587,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "【命中时】减少1环境压制",
-                  "operation": {"op":"program","code":["$self","环境压制",-1,"STATUS"]}
+                  "operation": {"op":"program","code":["$self","EnvironmentalSuppression",-1,"STATUS"]}
                 }
               ]
             },
@@ -602,7 +602,7 @@
                   "description": "【命中时】抽1卡；若环境同调不低于3则追加1光点伤害",
                   "operation": {
                     "op": "program",
-                    "code": ["DRAW 1","$self","环境同调","STATUS_COUNT",3,"GE",["$event.target",1,"LIGHTCORE_DAMAGE"],"WHEN"]
+                    "code": ["DRAW 1","$self","EnvironmentalResonance","STATUS_COUNT",3,"GE",["$event.target",1,"LIGHTCORE_DAMAGE"],"WHEN"]
                   }
                 }
               ]
@@ -619,7 +619,7 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$self", "环境压制", -1, "STATUS", "$event.card.use_state", 1, false, "LOOKUP",
+                      "$self", "EnvironmentalSuppression", -1, "STATUS", "$event.card.use_state", 1, false, "LOOKUP",
                       "$event.card.use_state", 2, false, "LOOKUP", "AND",
                       ["$event.card","末骰解锁",true,"SET_SKILL_STATE"],
                       "WHEN"
@@ -675,7 +675,7 @@
               "description": "【使用时】若能源不低于12，则本技能中的骰子将在【命中时】消耗6能源以重复使用",
               "operation": {
                 "op": "program",
-                "code": ["$self","能源","STATUS_COUNT",12,"GE",["$event.card","可重复",true,"SET_SKILL_STATE"],"WHEN"]
+                "code": ["$self","Energy","STATUS_COUNT",12,"GE",["$event.card","可重复",true,"SET_SKILL_STATE"],"WHEN"]
               }
             }
           ],
@@ -690,7 +690,7 @@
                   "description": "每持有1层环境同调则降低1骰子等级（至多2）",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.die","$self","环境同调","STATUS_COUNT",2,"MIN",-1,"MUL","DIE_LEVEL_ADD"]
+                    "code": ["$event.die","$self","EnvironmentalResonance","STATUS_COUNT",2,"MIN",-1,"MUL","DIE_LEVEL_ADD"]
                   }
                 },
                 {
@@ -701,7 +701,7 @@
                   "operation": {
                     "op": "program",
                     "damage_part": true,
-                    "code": ["$event.target",2,"$self","环境同调","STATUS_COUNT",3,"GE",[1,"ADD"],"WHEN","LIGHTCORE_DAMAGE"]
+                    "code": ["$event.target",2,"$self","EnvironmentalResonance","STATUS_COUNT",3,"GE",[1,"ADD"],"WHEN","LIGHTCORE_DAMAGE"]
                   }
                 },
                 {
@@ -713,7 +713,7 @@
                     "code": [
                       "$event.card.use_state", "可重复", false, "LOOKUP",
                       [
-                        "$self", "能源", 6,
+                        "$self", "Energy", 6,
                         {
                           "call": "SPEND_STATUS",
                           "result": "paid_in_full",
@@ -736,7 +736,7 @@
           "name": "洞穿希望",
           "cost": 2,
           "anytime_replace": true,
-          "range_level_amount": {"value":{"field":"$self.statuses","key":"环境同调","default":0},"description":"获得等同于环境同调层数的远程等级"},
+          "range_level_amount": {"value":{"field":"$self.statuses","key":"EnvironmentalResonance","default":0},"description":"获得等同于环境同调层数的远程等级"},
           "opponent_range_reduction": 1,
           "entries": [
             {
@@ -744,7 +744,7 @@
               "description": "【使用时】若自身能源不低于3，则最终点数+12",
               "operation": {
                 "op": "program",
-                "code": ["$self","能源","STATUS_COUNT",3,"GE",["$event.card",12,"SKILL_FINAL_ADD"],"WHEN"]
+                "code": ["$self","Energy","STATUS_COUNT",3,"GE",["$event.card",12,"SKILL_FINAL_ADD"],"WHEN"]
               }
             }
           ],
@@ -775,7 +775,7 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "能源", 6,
+                  "$self", "Energy", 6,
                   {"call":"SPEND_STATUS","result":"paid_in_full","default":false,"with":{"require_full":true}},
                   ["$event.card",2,"SKILL_FINAL_ADD","$event.card","无视远程",3,"SET_SKILL_STATE"],
                   "WHEN"
@@ -792,7 +792,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "【命中时】获得1领域洞悉",
-                  "operation": {"op":"program","code":["$self","领域洞悉",1,"STATUS"]}
+                  "operation": {"op":"program","code":["$self","DomainInsight",1,"STATUS"]}
                 }
               ],
               "ignore_range_amount": {"value":{"field":"$event.card.use_state","key":"无视远程","default":0}}
@@ -805,7 +805,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "【命中时】获得1领域洞悉",
-                  "operation": {"op":"program","code":["$self","领域洞悉",1,"STATUS"]}
+                  "operation": {"op":"program","code":["$self","DomainInsight",1,"STATUS"]}
                 }
               ],
               "ignore_range_amount": {"value":{"field":"$event.card.use_state","key":"无视远程","default":0}}
@@ -819,7 +819,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "【命中时】减少1环境压制",
-                  "operation": {"op":"program","code":["$self","环境压制",-1,"STATUS"]}
+                  "operation": {"op":"program","code":["$self","EnvironmentalSuppression",-1,"STATUS"]}
                 }
               ],
               "ignore_range_amount": {"value":{"field":"$event.card.use_state","key":"无视远程","default":0}}
@@ -839,7 +839,7 @@
                 "code": [
                   "$self", "逆流溯源生命", "$self.hp", "SET_CHARACTER_STATE",
                   "$self", "逆流溯源状态", "$self.personal_statuses", "SET_CHARACTER_STATE",
-                  "$self", "溯源标记", 1, "STATUS",
+                  "$self", "TraceMark", 1, "STATUS",
                   "$self.rule_state", "逆流溯源待生效", false, "LOOKUP", "NOT",
                   [
                     "$self", "逆流溯源待生效", true, "SET_CHARACTER_STATE",
@@ -856,7 +856,7 @@
                         "capture": {},
                         "when": [
                           {"left":"$event.target","op":"eq","right":"$event.scheduled.target"},
-                          {"left":"$event.status","op":"eq","right":"环境压制"},
+                          {"left":"$event.status","op":"eq","right":"EnvironmentalSuppression"},
                           {"left":"$event.previous_stacks","op":"gt","right":0},
                           {"left":"$event.current_stacks","op":"eq","right":0}
                         ],
@@ -872,43 +872,43 @@
                             {"field":"polarity","default":null},
                             {
                               "literal": {
-                                "强壮": "positive",
-                                "迅捷": "positive",
-                                "骰子等级提升": "positive",
-                                "凝聚": "positive",
-                                "能源": "positive",
-                                "纯能": "positive",
-                                "充能": "positive",
-                                "领域洞悉": "positive",
-                                "环境同调": "positive",
-                                "战甲": "positive",
-                                "涡流": "positive",
-                                "隧道": "positive",
+                                "Strength": "positive",
+                                "Haste": "positive",
+                                "DieLevelUp": "positive",
+                                "Concentration": "positive",
+                                "Energy": "positive",
+                                "PureEnergy": "positive",
+                                "Charge": "positive",
+                                "DomainInsight": "positive",
+                                "EnvironmentalResonance": "positive",
+                                "BattleArmor": "positive",
+                                "Vortex": "positive",
+                                "Tunnel": "positive",
                                 "羽流": "positive",
-                                "呼吸": "positive",
-                                "弹药": "positive",
-                                "全开": "positive",
-                                "隧道开启": "positive",
-                                "羽流·林秋": "positive",
-                                "电叉·回环舞·活化": "positive",
-                                "电叉·极锐刺·活化": "positive",
-                                "深秋·风卷残叶·活化": "positive",
-                                "残雪·幽蓝流光·活化": "positive",
-                                "虚弱": "negative",
-                                "束缚": "negative",
-                                "骰子等级降低": "negative",
-                                "烧伤": "negative",
-                                "裂血": "negative",
-                                "失衡": "negative",
-                                "致命失衡": "negative",
-                                "麻痹": "negative",
-                                "电击": "negative",
-                                "电流": "negative",
-                                "星结": "negative",
-                                "崩析": "negative",
-                                "崩裂": "negative",
-                                "崩离": "negative",
-                                "环境压制": "negative"
+                                "Breath": "positive",
+                                "Ammo": "positive",
+                                "FullPower": "positive",
+                                "TunnelOpen": "positive",
+                                "AutumnPlume": "positive",
+                                "ArcLoopDanceActive": "positive",
+                                "ArcNeedleThrustActive": "positive",
+                                "AutumnGaleActive": "positive",
+                                "SnowBlueGlimmerActive": "positive",
+                                "Weakness": "negative",
+                                "Bind": "negative",
+                                "DieLevelDown": "negative",
+                                "Burn": "negative",
+                                "Bleed": "negative",
+                                "Stagger": "negative",
+                                "FatalStagger": "negative",
+                                "Paralysis": "negative",
+                                "Shock": "negative",
+                                "Current": "negative",
+                                "StarKnot": "negative",
+                                "Breakdown": "negative",
+                                "Rupture": "negative",
+                                "Separation": "negative",
+                                "EnvironmentalSuppression": "negative"
                               }
                             },
                             "$local.name", "neutral", "LOOKUP", "COALESCE", "polarity", "STORE",
@@ -925,13 +925,13 @@
                             "WHEN"
                           ],
                           "EACH", "$self", "$local.desired_hp", "SET_HP",
-                          "$self", "溯源标记", -1, "STATUS"
+                          "$self", "TraceMark", -1, "STATUS"
                         ]
                       }
                     }
                   ],
                   "WHEN",
-                  "$self", "环境压制", 6, "STATUS"
+                  "$self", "EnvironmentalSuppression", 6, "STATUS"
                 ]
               }
             },
@@ -941,8 +941,8 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "环境压制", -2, "STATUS", "$self", "能源", "STATUS_COUNT", 0, "GT",
-                  ["$self","环境压制",-1,"STATUS"],
+                  "$self", "EnvironmentalSuppression", -2, "STATUS", "$self", "Energy", "STATUS_COUNT", 0, "GT",
+                  ["$self","EnvironmentalSuppression",-1,"STATUS"],
                   "WHEN"
                 ]
               }
@@ -957,12 +957,12 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "【命中时】减少1环境压制",
-                  "operation": {"op":"program","code":["$self","环境压制",-1,"STATUS"]}
+                  "operation": {"op":"program","code":["$self","EnvironmentalSuppression",-1,"STATUS"]}
                 },
                 {
                   "trigger": "on_clash_lose",
                   "description": "【拼点失败】增加3环境压制",
-                  "operation": {"op":"program","code":["$self","环境压制",3,"STATUS"]}
+                  "operation": {"op":"program","code":["$self","EnvironmentalSuppression",3,"STATUS"]}
                 }
               ]
             }
@@ -972,7 +972,7 @@
           "id": "liu_armor",
           "name": "战甲塑造",
           "cost": 5,
-          "form_when": {"status":"战甲","op":"ge","value":1,"form":"armored","snapshot":"use"},
+          "form_when": {"status":"BattleArmor","op":"ge","value":1,"form":"armored","snapshot":"use"},
           "forms": {
             "armored": {
               "name": "肃清引信",
@@ -989,7 +989,7 @@
                     {
                       "trigger": "BEFORE RESOLVE_FINAL_SCORE",
                       "description": "本骰子最终点数+领域洞悉",
-                      "operation": {"op":"program","code":["$self","领域洞悉","STATUS_COUNT","ADD"]}
+                      "operation": {"op":"program","code":["$self","DomainInsight","STATUS_COUNT","ADD"]}
                     },
                     {
                       "trigger": "AFTER RESOLVE_HIT",
@@ -1018,9 +1018,9 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "环境同调", "STATUS_COUNT", 3, "GE",
-                  ["$self","战甲",1,"STATUS"],
-                  ["$self","环境压制",-3,"STATUS","$self","领域洞悉",3,"STATUS"],
+                  "$self", "EnvironmentalResonance", "STATUS_COUNT", 3, "GE",
+                  ["$self","BattleArmor",1,"STATUS"],
+                  ["$self","EnvironmentalSuppression",-3,"STATUS","$self","DomainInsight",3,"STATUS"],
                   "IF_ELSE"
                 ]
               }
@@ -1038,7 +1038,7 @@
                   "description": "【命中时】施加等同于（环境同调-1）的环境压制",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target","环境压制","$self","环境同调","STATUS_COUNT",1,"SUB",0,"MAX","STATUS"]
+                    "code": ["$event.target","EnvironmentalSuppression","$self","EnvironmentalResonance","STATUS_COUNT",1,"SUB",0,"MAX","STATUS"]
                   }
                 }
               ]
@@ -1066,7 +1066,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "【命中时】获得2领域洞悉",
-                  "operation": {"op":"program","code":["$self","领域洞悉",2,"STATUS"]}
+                  "operation": {"op":"program","code":["$self","DomainInsight",2,"STATUS"]}
                 }
               ]
             }
@@ -1083,14 +1083,14 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "领域洞悉", "STATUS_COUNT", 15, "LE",
+                  "$self", "DomainInsight", "STATUS_COUNT", 15, "LE",
                   [
-                    15, "$self", "领域洞悉", "STATUS_COUNT", "SUB", "$self.hp", 1, "SUB", 0, "MAX", "MIN", "cost",
+                    15, "$self", "DomainInsight", "STATUS_COUNT", "SUB", "$self.hp", 1, "SUB", 0, "MAX", "MIN", "cost",
                     "STORE", "$self", "$local.cost",
                     {"call":"LOSE_HP","result":"hp_lost","default":0},
-                    "paid", "STORE", "$self", "领域洞悉", "$local.paid", "STATUS"
+                    "paid", "STORE", "$self", "DomainInsight", "$local.paid", "STATUS"
                   ],
-                  ["$self",2,"LOSE_HP","$self","领域洞悉",2,"STATUS"],
+                  ["$self",2,"LOSE_HP","$self","DomainInsight",2,"STATUS"],
                   "IF_ELSE"
                 ]
               }
@@ -1109,7 +1109,7 @@
                 {
                   "trigger": "on_clash_win",
                   "description": "【拼点胜利】回复1；减少1环境压制",
-                  "operation": {"op":"program","code":["$self",1,"HEAL","$self","环境压制",-1,"STATUS"]}
+                  "operation": {"op":"program","code":["$self",1,"HEAL","$self","EnvironmentalSuppression",-1,"STATUS"]}
                 }
               ]
             },
@@ -1127,7 +1127,7 @@
                     "damage_part": true,
                     "code": [
                       "$self.hp", 6, "GT",
-                      ["$self",3,"LOSE_HP","$self","环境压制",-6,"STATUS",9],
+                      ["$self",3,"LOSE_HP","$self","EnvironmentalSuppression",-6,"STATUS",9],
                       [3],
                       "IF_ELSE", "amount", "STORE", "$player", "OPPONENT",
                       {"field":"characters"},
@@ -1146,7 +1146,7 @@
           "id": "liu_prison",
           "name": "画地为牢",
           "cost": 2,
-          "ignore_range_amount": {"value":{"field":"$self.statuses","key":"环境同调","default":0},"description":"无视等同于环境同调层数的远程等级"},
+          "ignore_range_amount": {"value":{"field":"$self.statuses","key":"EnvironmentalResonance","default":0},"description":"无视等同于环境同调层数的远程等级"},
           "entries": [
             {
               "trigger": "after_skill_use",
@@ -1228,7 +1228,7 @@
                   "IF_ELSE", "target", "STORE", "$local.target", null, "IS", "NOT",
                   [
                     "$local.target.lightcore_hp", 2, "MUL", "$local.target.max_lightcore_hp", "LE",
-                    ["$self","骰子等级提升",1,"STATUS"],
+                    ["$self","DieLevelUp",1,"STATUS"],
                     "WHEN"
                   ],
                   "WHEN"
@@ -1258,7 +1258,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "【命中时】获得1领域洞悉",
-                  "operation": {"op":"program","code":["$self","领域洞悉",1,"STATUS"]}
+                  "operation": {"op":"program","code":["$self","DomainInsight",1,"STATUS"]}
                 }
               ]
             }
@@ -1271,7 +1271,7 @@
           "ignore_range_amount": {
             "description": "若环境同调不低于3，则无视一切远程，被摧毁或无效时收回手中并立即结束当前交锋",
             "value": {
-              "if": {"op":"ge","left":{"field":"$self.statuses","key":"环境同调","default":0},"right":3},
+              "if": {"op":"ge","left":{"field":"$self.statuses","key":"EnvironmentalResonance","default":0},"right":3},
               "then": 3,
               "else": 0
             }
@@ -1280,7 +1280,7 @@
             {
               "trigger": "after_skill_use",
               "description": "【使用后】消耗6层能源",
-              "operation": {"op":"program","code":["$self","能源",6,"SPEND_STATUS"]}
+              "operation": {"op":"program","code":["$self","Energy",6,"SPEND_STATUS"]}
             }
           ],
           "dice": [
@@ -1298,7 +1298,7 @@
                     "op": "program",
                     "damage_part": true,
                     "code": [
-                      "$event.target", "$self", "能源", "STATUS_COUNT", 1, "SUB", 0, "MAX",
+                      "$event.target", "$self", "Energy", "STATUS_COUNT", 1, "SUB", 0, "MAX",
                       "LIGHTCORE_DAMAGE"
                     ]
                   }
@@ -1327,7 +1327,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "【命中时】消耗全部能源",
-                  "operation": {"op":"program","code":["$self","能源","all","SPEND_STATUS"]}
+                  "operation": {"op":"program","code":["$self","Energy","all","SPEND_STATUS"]}
                 }
               ],
               "fixed_level": true
@@ -1365,8 +1365,8 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "环境同调", "STATUS_COUNT", 3, "LT",
-                  ["$self","环境同调",1,"STATUS","$self","领域洞悉",-2,"STATUS","$self","环境压制",-2,"STATUS"],
+                  "$self", "EnvironmentalResonance", "STATUS_COUNT", 3, "LT",
+                  ["$self","EnvironmentalResonance",1,"STATUS","$self","DomainInsight",-2,"STATUS","$self","EnvironmentalSuppression",-2,"STATUS"],
                   "WHEN"
                 ]
               }
@@ -1449,14 +1449,14 @@
             {
               "trigger": "on_battle_start",
               "description": "入场获得3能源。",
-              "operation": {"op":"program","code":["$self","能源",3,"STATUS"]}
+              "operation": {"op":"program","code":["$self","Energy",3,"STATUS"]}
             },
             {
               "trigger": "on_turn_start",
               "description": "按当前供能获得能源。",
               "operation": {
                 "op": "program",
-                "code": ["$self","能源",3,"$self.rule_state","供能加成",0,"LOOKUP","ADD","STATUS"]
+                "code": ["$self","Energy",3,"$self.rule_state","供能加成",0,"LOOKUP","ADD","STATUS"]
               }
             },
             {
@@ -1464,7 +1464,7 @@
               "description": "累计实耗能源，每满6层先提高以后供能，再回复3生命。",
               "subject": "target",
               "when": [
-                {"left":"$event.status","op":"eq","right":"能源"},
+                {"left":"$event.status","op":"eq","right":"Energy"},
                 {"left":"$event.result","op":"gt","right":0}
               ],
               "operation": {
@@ -1527,14 +1527,14 @@
               "when": [
                 {"left":"$event.card.data.unfold.cost","op":"ne","right":null},
                 {"left":"$self.rule_state.余形","op":"ne","right":null},
-                {"left":{"field":"$self.statuses","key":"能源","default":0},"op":"ge","right":"$event.card.data.unfold.cost"}
+                {"left":{"field":"$self.statuses","key":"Energy","default":0},"op":"ge","right":"$event.card.data.unfold.cost"}
               ],
               "operation": {"op":"program","code":[
                 {"literal":{
                   "optional":true, "title":{"field":"$event.card.data.unfold","key":"label"},
                   "description":{"field":"$self.rule_state","key":"余形说明"},
                   "options":[{"id":"unfold","label":"展用余形","then":{"op":"program","code":[
-                    "$self","能源","$event.card.data.unfold.cost",
+                    "$self","Energy","$event.card.data.unfold.cost",
                     {"call":"SPEND_STATUS","with":{"require_full":true},"result":"paid_in_full","default":false},
                     [
                       "$event.card","$self.rule_state.余形","$event.card.data.unfold.copies",
@@ -1659,7 +1659,7 @@
             {
               "trigger": "on_skill_use",
               "description": "使用时获得3能源。",
-              "operation": {"op":"program","code":["$self","能源",3,"STATUS"]}
+              "operation": {"op":"program","code":["$self","Energy",3,"STATUS"]}
             }
           ],
           "dice": [{"type":"pierce","level":3,"entries":["1物理"]}]
@@ -1701,7 +1701,7 @@
             {
               "trigger": "after_skill_use",
               "description": "使用后抽1张，获得1次置卡机会。",
-              "operation": {"op":"program","code":["DRAW 1","$self","置卡机会",1,"ABILITY_EFFECT"]}
+              "operation": {"op":"program","code":["DRAW 1","$self","PlaceCard",1,"ABILITY_EFFECT"]}
             }
           ],
           "dice": [{"type":"evade","level":3,"entries":[]}]
@@ -1742,7 +1742,7 @@
                   "subject": "source",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.damage_die","$owner","IS",["$self","能源",3,"STATUS"],"WHEN"]
+                    "code": ["$event.damage_die","$owner","IS",["$self","Energy",3,"STATUS"],"WHEN"]
                   }
                 }
               ]
@@ -1757,7 +1757,7 @@
             {
               "trigger": "on_skill_use",
               "description": "可消耗3能源回复5生命。",
-              "when": [{"left":{"field":"$self.statuses","key":"能源","default":0},"op":"ge","right":3}],
+              "when": [{"left":{"field":"$self.statuses","key":"Energy","default":0},"op":"ge","right":3}],
               "operation": {
                 "op": "program",
                 "code": [
@@ -1773,7 +1773,7 @@
                             "op": "program",
                             "code": [
                               "$self",
-                              "能源",
+                              "Energy",
                               3,
                               {
                                 "call": "SPEND_STATUS",
@@ -1820,7 +1820,7 @@
                       "right": "$event.target.max_lightcore_hp"
                     }
                   ],
-                  "operation": {"op":"program","code":["$self","能源",2,"STATUS"]}
+                  "operation": {"op":"program","code":["$self","Energy",2,"STATUS"]}
                 }
               ]
             }
@@ -1840,7 +1840,7 @@
                 {
                   "trigger": "on_clash_win",
                   "description": "拼赢获得2能源。",
-                  "operation": {"op":"program","code":["$self","能源",2,"STATUS"]}
+                  "operation": {"op":"program","code":["$self","Energy",2,"STATUS"]}
                 }
               ]
             }
@@ -1876,7 +1876,7 @@
             {
               "trigger": "on_skill_use",
               "description": "可消耗4能源，两骰最终点数各+6，末骰伤害+2。",
-              "when": [{"left":{"field":"$self.statuses","key":"能源","default":0},"op":"ge","right":4}],
+              "when": [{"left":{"field":"$self.statuses","key":"Energy","default":0},"op":"ge","right":4}],
               "operation": {
                 "op": "program",
                 "code": [
@@ -1892,7 +1892,7 @@
                             "op": "program",
                             "code": [
                               "$self",
-                              "能源",
+                              "Energy",
                               4,
                               {
                                 "call": "SPEND_STATUS",
@@ -1987,7 +1987,7 @@
             {
               "trigger": "on_skill_use",
               "description": "可消耗3能源，使末骰最终点数+8。",
-              "when": [{"left":{"field":"$self.statuses","key":"能源","default":0},"op":"ge","right":3}],
+              "when": [{"left":{"field":"$self.statuses","key":"Energy","default":0},"op":"ge","right":3}],
               "operation": {
                 "op": "program",
                 "code": [
@@ -2003,7 +2003,7 @@
                             "op": "program",
                             "code": [
                               "$self",
-                              "能源",
+                              "Energy",
                               3,
                               {
                                 "call": "SPEND_STATUS",

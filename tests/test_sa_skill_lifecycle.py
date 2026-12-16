@@ -139,7 +139,7 @@ class SkillLifecycleTests(unittest.TestCase):
 
     def use_yellow_wind(self, stacks):
         cards = self.recruit_sa()
-        self.a.add_status("崩析", stacks)
+        self.a.add_status("Breakdown", stacks)
         wind = cards["黄风漫天"]
         self.place(wind)
         opponent = Card(self.b.player, dict(id="rival", name="对位", cost=0, dice=[
@@ -155,12 +155,12 @@ class SkillLifecycleTests(unittest.TestCase):
     def test_high_wind_repeats_the_printed_level_final_die_twice(self):
         levels = self.use_yellow_wind(6)
         self.assertEqual(levels, [(1, 2), (2, 1), (3, 4), (3, 4), (3, 4)])
-        self.assertEqual(self.a.statuses["崩析"], 6)
+        self.assertEqual(self.a.statuses["Breakdown"], 6)
 
     def test_low_wind_raises_first_dice_and_locks_last_die(self):
         levels = self.use_yellow_wind(5)
         self.assertEqual(levels, [(1, 6), (2, 5), (3, 4)])
-        self.assertEqual(self.a.statuses["崩析"], 1)
+        self.assertEqual(self.a.statuses["Breakdown"], 1)
 
     def test_printed_combo_recovers_wind_after_regular_recycling(self):
         cards = self.recruit_sa()

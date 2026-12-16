@@ -5,8 +5,8 @@
     "edge": "#8a3616"
   },
   "status_auras": {
-    "拔芯": { "color": "#d95724", "style": "pulse", "radius": 54, "period_ms": 1300 },
-    "剑芯过热": { "color": "#c93832", "style": "ring", "radius": 58, "period_ms": 1000 }
+    "CoreExtraction": { "color": "#d95724", "style": "pulse", "radius": 54, "period_ms": 1300 },
+    "BladeCoreOverheat": { "color": "#c93832", "style": "ring", "radius": 58, "period_ms": 1000 }
   },
   "defaults": {
     "slash": "烈焰刀光挥斩与火星飞溅",

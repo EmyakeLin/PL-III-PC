@@ -34,8 +34,8 @@
           {"trigger": "before_speed_roll", "operation": {
             "op": "program",
             "code": [
-              "$event.die", "$self", "能源", "STATUS_COUNT", 4, "FLOOR_DIV", 2, "MIN", "DIE_LEVEL_ADD",
-              "$event.value_ref", "$event.printed_min", "$self", "凝聚", "STATUS_COUNT", "ADD",
+              "$event.die", "$self", "Energy", "STATUS_COUNT", 4, "FLOOR_DIV", 2, "MIN", "DIE_LEVEL_ADD",
+              "$event.value_ref", "$event.printed_min", "$self", "Concentration", "STATUS_COUNT", "ADD",
               "VALUE_FLOOR"
             ]
           }, "description": "每持有4能源，速度骰提升1级（至多2级）。每持有1凝聚，速度骰最小值+1。"},
@@ -55,7 +55,7 @@
           {
             "trigger": "BEFORE STATUS",
             "subject": "source",
-            "when": [{"left":"$event.status","op":"eq","right":"烧伤"},{"left":"$pending.amount","op":"ge","right":1}],
+            "when": [{"left":"$event.status","op":"eq","right":"Burn"},{"left":"$pending.amount","op":"ge","right":1}],
             "operation": {
               "op": "program",
               "code": [
@@ -72,12 +72,12 @@
              "event": "on_turn_prepared", "source": "$self", "target": "$self",
              "after_turns": 1, "through_turns": 1, "uses": 1,
              "require_source_alive": false, "require_target_alive": true,
-             "then": ["$event.scheduled.target","迅捷",1,"STATUS"]
+             "then": ["$event.scheduled.target","Haste",1,"STATUS"]
            }},
            "description": "【命中时】自身骰子单方面攻击命中时，下回合获得1迅捷。"},
           {"trigger": "AFTER ACTIVATE_STATUS", "subject": "source",
            "when": [
-             {"left":"$event.status","op":"eq","right":"烧伤"},
+             {"left":"$event.status","op":"eq","right":"Burn"},
              {"left":"$event.activation_kind","op":"eq","right":"ignite"},
              {"left":"$event.result","op":"eq","right":true}
            ],
@@ -85,7 +85,7 @@
              "event": "on_turn_prepared", "source": "$self", "target": "$event.target",
              "after_turns": 1, "through_turns": 1, "uses": 1,
              "require_source_alive": false, "require_target_alive": true,
-             "then": ["$event.scheduled.target","束缚",1,"STATUS"]
+             "then": ["$event.scheduled.target","Bind",1,"STATUS"]
            }},
            "description": "每次自身触发引燃，下回合对引燃目标施加1束缚。"}
         ]
@@ -96,7 +96,7 @@
           "trigger": "AFTER ACTIVATE_STATUS",
           "subject": "source",
           "when": [
-            {"left":"$event.status","op":"eq","right":"烧伤"},
+            {"left":"$event.status","op":"eq","right":"Burn"},
             {"left":"$event.activation_kind","op":"eq","right":"ignite"},
             {"left":"$event.activation_die_type","op":"eq","right":"pierce"},
             {"left":"$event.result","op":"eq","right":true}
@@ -104,10 +104,10 @@
           "operation": {
             "op": "program",
             "code": [
-              "$self", "凝聚", "STATUS_COUNT",
+              "$self", "Concentration", "STATUS_COUNT",
               [
-                "$event.target.is_alive", "$event.target", "烧伤", "STATUS_COUNT", 0, "GT", "AND",
-                [1,20,"RANDOM_INT","$event.target","烧伤","STATUS_COUNT","LE"], [false], "IF_ELSE"
+                "$event.target.is_alive", "$event.target", "Burn", "STATUS_COUNT", 0, "GT", "AND",
+                [1,20,"RANDOM_INT","$event.target","Burn","STATUS_COUNT","LE"], [false], "IF_ELSE"
               ],
               [{"keyword":"ignite","credit":"activation_die","adjustments":{"final_damage":[2,"CEIL_DIV"]}}],
               "REPEAT_WHILE"
@@ -119,7 +119,7 @@
       {
         "name": "能源聚集",
         "entries": [{
-          "trigger": "on_status_changed", "subject": "target", "when": [{"left":"$event.status","op":"eq","right":"能源"}],
+          "trigger": "on_status_changed", "subject": "target", "when": [{"left":"$event.status","op":"eq","right":"Energy"}],
           "operation": {
             "op": "program",
             "code": [
@@ -128,7 +128,7 @@
                 "$self.rule_state", "能源消耗余量", 0, "LOOKUP", "$event.actual_delta", "SUB", "total",
                 "STORE", "DIVMOD $local.total 8", "remainder", "STORE", "earned", "STORE", "$self",
                 "能源消耗余量", "$local.remainder", "SET_CHARACTER_STATE", {"local":"earned"}, 0, "GT",
-                ["$self","凝聚",{"local":"earned"},"STATUS"], "WHEN"
+                ["$self","Concentration",{"local":"earned"},"STATUS"], "WHEN"
               ],
               "WHEN"
             ]
@@ -140,9 +140,9 @@
       {
         "id": "li_ling_cycle", "name": "能源循环", "cost": 1,
         "entries": [
-          {"trigger":"on_skill_use", "operation":"STATUS 能源 4 $self",
+          {"trigger":"on_skill_use", "operation":"STATUS Energy 4 $self",
            "description":"【使用时】获得4能源。"},
-          {"trigger":"before_dice_use", "operation":{"op":"program","code":["$event.die","$self","凝聚","STATUS_COUNT","DIE_FINAL_ADD"]},
+          {"trigger":"before_dice_use", "operation":{"op":"program","code":["$event.die","$self","Concentration","STATUS_COUNT","DIE_FINAL_ADD"]},
            "description":"每持有1凝聚，本技能最终点数+1。"}
         ],
         "dice": [
@@ -151,12 +151,12 @@
                "event": "on_turn_prepared", "source": "$self", "target": "$self",
                "after_turns": 1, "through_turns": 1, "uses": 1,
                "require_source_alive": false, "require_target_alive": true,
-               "then": ["$event.scheduled.target","迅捷",1,"STATUS"]
+               "then": ["$event.scheduled.target","Haste",1,"STATUS"]
              }},
              "description":"【拼点胜利】下回合获得1迅捷。"}
           ]},
           {"type":"pierce","level":1,"entries":["1穿甲",
-            {"trigger":"on_dice_hit","operation":{"op":"program","code":["$self","能源",2,"$self","凝聚","STATUS_COUNT","ADD","STATUS"]},
+            {"trigger":"on_dice_hit","operation":{"op":"program","code":["$self","Energy",2,"$self","Concentration","STATUS_COUNT","ADD","STATUS"]},
              "description":"【命中时】获得2能源，自己每有1凝聚额外获得1能源。"}
           ]}
         ]
@@ -167,18 +167,18 @@
           {"trigger":"on_skill_use","operation":{
             "op": "program",
             "code": [
-              "$player", "OPPONENT", {"field":"side"}, "烧伤", "PAIR", "$game.resolving_duel.status_lost",
+              "$player", "OPPONENT", {"field":"side"}, "Burn", "PAIR", "$game.resolving_duel.status_lost",
               "SWAP", 0, "LOOKUP", 4, "FLOOR_DIV", "bands", "STORE", "$owner", {"local":"bands"},
               "$owner.use_state", "烧伤档位", 0, "LOOKUP", "SUB", 2, "MUL", "SKILL_FINAL_ADD", "$owner",
               "烧伤档位", {"local":"bands"}, "SET_SKILL_STATE"
             ]
           }, "description":"【使用时】本交锋内对方每失去4烧伤，本技能最终点数+2，计入本技能使用前的消耗。"},
-          {"trigger":"on_status_changed","subject":"enemy","when":[{"left":"$event.status","op":"eq","right":"烧伤"}],"operation":{
+          {"trigger":"on_status_changed","subject":"enemy","when":[{"left":"$event.status","op":"eq","right":"Burn"}],"operation":{
             "op": "program",
             "code": [
               "$event.actual_delta", 0, "LT",
               [
-                "$player", "OPPONENT", {"field":"side"}, "烧伤", "PAIR",
+                "$player", "OPPONENT", {"field":"side"}, "Burn", "PAIR",
                 "$game.resolving_duel.status_lost", "SWAP", 0, "LOOKUP", 4, "FLOOR_DIV", "bands",
                 "STORE", "$owner", {"local":"bands"}, "$owner.use_state", "烧伤档位", 0, "LOOKUP", "SUB", 2,
                 "MUL", "SKILL_FINAL_ADD", "$owner", "烧伤档位", {"local":"bands"}, "SET_SKILL_STATE"
@@ -187,7 +187,7 @@
             ]
           }, "description":"交锋中的烧伤继续减少时，立即更新本技能最终点数。"},
           {"trigger":"AFTER ACTIVATE_STATUS","subject":"source","when":[
-            {"left":"$event.status","op":"eq","right":"烧伤"},
+            {"left":"$event.status","op":"eq","right":"Burn"},
             {"left":"$event.activation_kind","op":"eq","right":"ignite"},
             {"left":"$event.result","op":"eq","right":true}
           ],
@@ -200,20 +200,20 @@
             "op": "program",
             "code": [
               "$owner.use_state", "引燃次数", 0, "LOOKUP", "count", "STORE", {"local":"count"}, 0, "GT",
-              ["$self","能源",{"local":"count"},"STATUS"], "WHEN"
+              ["$self","Energy",{"local":"count"},"STATUS"], "WHEN"
             ]
           },"description":"【使用后】每触发一次引燃，获得1能源。"}
         ],
         "dice":[
-          {"type":"pierce","level":3,"resource_cost":{"status":"能源","amount":4},"entries":["引燃"]},
-          {"type":"pierce","level":2,"entries":[{"trigger":"on_dice_hit","operation":"STATUS 烧伤 3 $event.target","description":"【命中时】施加3烧伤。"}]},
-          {"type":"pierce","level":2,"resource_cost":{"status":"能源","amount":2},"entries":["引燃"]},
-          {"type":"pierce","level":1,"entries":[{"trigger":"on_dice_hit","operation":"STATUS 烧伤 3 $event.target","description":"【命中时】施加3烧伤。"}]}
+          {"type":"pierce","level":3,"resource_cost":{"status":"Energy","amount":4},"entries":["引燃"]},
+          {"type":"pierce","level":2,"entries":[{"trigger":"on_dice_hit","operation":"STATUS Burn 3 $event.target","description":"【命中时】施加3烧伤。"}]},
+          {"type":"pierce","level":2,"resource_cost":{"status":"Energy","amount":2},"entries":["引燃"]},
+          {"type":"pierce","level":1,"entries":[{"trigger":"on_dice_hit","operation":"STATUS Burn 3 $event.target","description":"【命中时】施加3烧伤。"}]}
         ]
       },
       {
         "id":"li_ling_sky", "name":"机动·贯彻长空", "cost":3,
-        "pre_reveal_requires_status":{"凝聚":3},
+        "pre_reveal_requires_status":{"Concentration":3},
         "range_level_amount":{
           "value": {
             "if": {
@@ -249,7 +249,7 @@
           {"trigger":"on_skill_use","operation":{
             "op": "program",
             "code": [
-              "$self", "能源", 8,
+              "$self", "Energy", 8,
               {"call":"SPEND_STATUS","with":{"require_full":true},"result":"paid_in_full","default":false},
               ["$owner","增压",true,"SET_SKILL_STATE"], "WHEN"
             ]
@@ -265,7 +265,7 @@
               "event": "on_turn_prepared", "source": "$self", "target": "$self",
               "after_turns": 1, "through_turns": 1, "uses": 1,
               "require_source_alive": false, "require_target_alive": true,
-              "then": ["$event.scheduled.target","迅捷",2,"STATUS"]
+              "then": ["$event.scheduled.target","Haste",2,"STATUS"]
             }},
             "description":"【命中时】下回合获得2迅捷。"}]},
           {"type":"pierce","level":3,"multiplier":2,"entries":["引燃"]}

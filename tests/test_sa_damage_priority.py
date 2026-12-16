@@ -49,46 +49,46 @@ class SaDamagePriorityTests(unittest.TestCase):
         self.fail(self.log.getvalue())
 
     def test_winning_zero_applies_one_stack_and_neither_propagates_nor_chases(self):
-        self.sa.add_status("崩析", 6)
+        self.sa.add_status("Breakdown", 6)
         self.clash(dict(type="slash", level=3, entries=["1物理"]))
         self.assertEqual(self.damage, [(None, 0)])
-        self.assertEqual(self.target.statuses["崩析"], 1)
+        self.assertEqual(self.target.statuses["Breakdown"], 1)
         self.assertEqual(self.game.next_turn_statuses, [])
 
     def test_finisher_forces_a_single_existing_stack_before_the_passive(self):
         self.sa.hp = 8
-        self.sa.add_status("崩析", 6)
-        self.target.add_status("崩析", 1)
+        self.sa.add_status("Breakdown", 6)
+        self.target.add_status("Breakdown", 1)
         self.clash(self.finisher)
         self.assertEqual(self.damage, [("崩析爆发", 5), (None, 0)])
-        self.assertNotIn("崩析", self.target.statuses)
+        self.assertNotIn("Breakdown", self.target.statuses)
         self.assertEqual(self.sa.hp, 10)
         self.assertEqual([(r[2], r[3]) for r in self.game.next_turn_statuses if r[1] is self.target],
-                         [("虚弱", 1), ("崩离", 1)])
+                         [("Weakness", 1), ("Separation", 1)])
 
     def test_finisher_cannot_create_an_explosion_from_zero_stacks(self):
-        self.sa.add_status("崩析", 6)
+        self.sa.add_status("Breakdown", 6)
         self.clash(self.finisher)
         self.assertEqual(self.damage, [(None, 0)])
-        self.assertEqual(self.target.statuses["崩析"], 1)
+        self.assertEqual(self.target.statuses["Breakdown"], 1)
         self.assertEqual(self.game.next_turn_statuses, [])
 
     def test_cancelled_printed_damage_triggers_finisher_before_the_after_use_chase(self):
         self.game.context.register_entries(self.target, [
             dict(trigger="BEFORE DAMAGE", when={"damage_part": True}, operation="Cancel")])
-        self.target.add_status("崩析", 1)
+        self.target.add_status("Breakdown", 1)
         self.clash(self.finisher)
         self.assertEqual(self.damage, [("崩析爆发", 5)])
 
     def test_suppressed_die_neither_chases_nor_activates_enemy_status(self):
-        self.sa.add_status("崩析", 6)
-        self.target.add_status("崩析", 1)
+        self.sa.add_status("Breakdown", 6)
+        self.target.add_status("Breakdown", 1)
         self.clash(self.finisher, range_level=1)
         self.assertEqual(self.damage, [])
-        self.assertEqual(self.target.statuses["崩析"], 1)
+        self.assertEqual(self.target.statuses["Breakdown"], 1)
 
     def test_losing_an_attack_still_chases_at_the_six_stack_rate(self):
-        self.sa.add_status("崩析", 6)
+        self.sa.add_status("Breakdown", 6)
         self.clash(dict(type="slash", level=3, entries=["0物理"]), enemy_wins=True)
         self.assertEqual(self.damage, [(None, 2)])
-        self.assertEqual([(r[2], r[3]) for r in self.game.next_turn_statuses], [("崩析", 1)])
+        self.assertEqual([(r[2], r[3]) for r in self.game.next_turn_statuses], [("Breakdown", 1)])

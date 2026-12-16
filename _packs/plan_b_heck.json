@@ -1,13 +1,13 @@
 {
   "faction": "PlanB",
-  "turn_end_statuses": ["全开"],
+  "turn_end_statuses": ["FullPower"],
   "status_rules": {
-    "全开": {
+    "FullPower": {"display_name": "全开",
       "cap": 1,
-      "sustain": {"强壮":2},
+      "sustain": {"Strength":2},
       "description": "本回合决战技可用，使用决战形态，持续持有2强壮。"
     },
-    "弹药": {"description":"使用指定的远程骰时逐发消耗；不足时跳过该骰位。"}
+    "Ammo": {"display_name": "弹药", "description":"使用指定的远程骰时逐发消耗；不足时跳过该骰位。"}
   },
   "characters": [
     {
@@ -54,11 +54,11 @@
           "entries": [
             {
               "trigger": "on_turn_start",
-              "when": [{"left":{"field":"$self.statuses","key":"能源","default":0},"op":"ge","right":12}],
+              "when": [{"left":{"field":"$self.statuses","key":"Energy","default":0},"op":"ge","right":12}],
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "全开", 1, "STATUS", "$player", 2, "TURN_COST_ADD", "$self", 1,
+                  "$self", "FullPower", 1, "STATUS", "$player", 2, "TURN_COST_ADD", "$self", 1,
                   "TURN_DUELS_ADD", "$self.rule_state", "首次全开", false, "LOOKUP", "NOT",
                   [
                     "$self", "首次全开", true, "SET_CHARACTER_STATE", "$self", "heck_decisive_thrust",
@@ -112,7 +112,7 @@
                     [
                       "$event.die.effective_range", 0, "EQ",
                       [
-                        "$event.target", "烧伤", 1, "STATUS", "$self", "剑刃近战命中", "$self.rule_state",
+                        "$event.target", "Burn", 1, "STATUS", "$self", "剑刃近战命中", "$self.rule_state",
                         "剑刃近战命中", 0, "LOOKUP", 1, "ADD", "SET_CHARACTER_STATE"
                       ],
                       "WHEN"
@@ -143,9 +143,9 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$event.die.is_attack", "$event.target", "烧伤", "STATUS_COUNT", 4, "GE", "AND",
+                  "$event.die.is_attack", "$event.target", "Burn", "STATUS_COUNT", 4, "GE", "AND",
                   [
-                    "$event.target", "烧伤", "STATUS_COUNT", 4, "FLOOR_DIV", "$event.die", "CHARACTER_OF",
+                    "$event.target", "Burn", "STATUS_COUNT", 4, "FLOOR_DIV", "$event.die", "CHARACTER_OF",
                     "$self", "EQ", [4], [2], "IF_ELSE", "MIN", "$event.die.effective_range", 0, "GT",
                     [2,"MUL"], "WHEN", "ADD", "$event.die", "$self", true, "SET_DIE_STATE"
                   ],
@@ -162,9 +162,9 @@
                 "op": "program",
                 "code": [
                   "$event.die.use_state", "$self", false, "LOOKUP", "$self.rule_state", "信标耗能", 0,
-                  "LOOKUP", 6, "LT", "AND", "$self", "能源", "STATUS_COUNT", 0, "GT", "AND",
+                  "LOOKUP", 6, "LT", "AND", "$self", "Energy", "STATUS_COUNT", 0, "GT", "AND",
                   [
-                    "$self", "信标耗能", "$self.rule_state", "信标耗能", 0, "LOOKUP", "$self", "能源", 1,
+                    "$self", "信标耗能", "$self.rule_state", "信标耗能", 0, "LOOKUP", "$self", "Energy", 1,
                     {"call":"SPEND_STATUS","result":"result","default":0}, "ADD", "SET_CHARACTER_STATE"
                   ],
                   "WHEN"
@@ -180,7 +180,7 @@
             {
               "trigger": "on_status_changed",
               "subject": "target",
-              "when": [{"left":"$event.status","op":"eq","right":"能源"}],
+              "when": [{"left":"$event.status","op":"eq","right":"Energy"}],
               "operation": {
                 "op": "program",
                 "code": [
@@ -189,7 +189,7 @@
                     "$self.rule_state", "能源消耗余量", 0, "LOOKUP", "$event.actual_delta", "SUB", "total",
                     "STORE", "DIVMOD $local.total 8", "remainder", "STORE", "earned", "STORE", "$self",
                     "能源消耗余量", "$local.remainder", "SET_CHARACTER_STATE", {"local":"earned"}, 0, "GT",
-                    ["$self","凝聚",{"local":"earned"},"STATUS"], "WHEN"
+                    ["$self","Concentration",{"local":"earned"},"STATUS"], "WHEN"
                   ],
                   "WHEN"
                 ]
@@ -211,7 +211,7 @@
                 "op": "program",
                 "code": [
                   "$self", "$event.card", 1, "CAPTURE_SKILL_DIE",
-                  "$self", "凝聚", "STATUS_COUNT",
+                  "$self", "Concentration", "STATUS_COUNT",
                   "before_one_sided_attack", "$game.turn_number", "use", 1, "GRANT_DIE_RESPONSE"
                 ]
               },
@@ -228,13 +228,13 @@
                   "trigger": "before_dice_use",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.die","$self","能源","STATUS_COUNT",4,"FLOOR_DIV",2,"MIN","DIE_FINAL_ADD"]
+                    "code": ["$event.die","$self","Energy","STATUS_COUNT",4,"FLOOR_DIV",2,"MIN","DIE_FINAL_ADD"]
                   },
                   "description": "自身每持有4能源，本骰最终点数+1，至多+2。"
                 },
                 {
                   "trigger": "on_dice_hit",
-                  "operation": "STATUS 烧伤 1 $event.target",
+                  "operation": "STATUS Burn 1 $event.target",
                   "description": "【命中时】施加1烧伤。"
                 }
               ]
@@ -251,7 +251,7 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "能源", 4,
+                  "$self", "Energy", 4,
                   {
                     "call": "SPEND_STATUS",
                     "with": {"require_full":true},
@@ -267,7 +267,7 @@
               "trigger": "AFTER ACTIVATE_STATUS",
               "subject": "source",
               "when": [
-                {"left":"$event.status","op":"eq","right":"烧伤"},
+                {"left":"$event.status","op":"eq","right":"Burn"},
                 {"left":"$event.activation_kind","op":"eq","right":"ignite"},
                 {"left":"$event.result","op":"eq","right":true}
               ],
@@ -277,7 +277,7 @@
                   "$event.card.use_state", "extra_ignite", false, "LOOKUP", "NOT",
                   [
                     "$event.card", "extra_ignite", true, "SET_SKILL_STATE", {"keyword":"ignite"}, "$self",
-                    "能源", 2, "STATUS"
+                    "Energy", 2, "STATUS"
                   ],
                   "WHEN"
                 ]
@@ -292,7 +292,7 @@
               "entries": [
                 {
                   "trigger": "on_dice_hit",
-                  "operation": "STATUS 烧伤 2 $event.target",
+                  "operation": "STATUS Burn 2 $event.target",
                   "description": "【命中时】施加2烧伤。"
                 }
               ]
@@ -306,14 +306,14 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "烧伤", 1, "STATUS", "$self", "能源", 2,
+                      "$event.target", "Burn", 1, "STATUS", "$self", "Energy", 2,
                       {
                         "call": "SPEND_STATUS",
                         "with": {"require_full":true},
                         "result": "paid_in_full",
                         "default": false
                       },
-                      ["$event.target","烧伤",3,"STATUS"], "WHEN"
+                      ["$event.target","Burn",3,"STATUS"], "WHEN"
                     ]
                   },
                   "description": "【命中时】施加1烧伤，消耗2能源以施加3烧伤。"
@@ -327,7 +327,7 @@
                 "1穿甲",
                 {
                   "trigger": "on_dice_hit",
-                  "operation": "STATUS 烧伤 1 $event.target",
+                  "operation": "STATUS Burn 1 $event.target",
                   "description": "【命中时】施加1烧伤。"
                 }
               ]
@@ -387,23 +387,23 @@
           "id": "heck_load",
           "name": "装填",
           "cost": 1,
-          "form_when": {"status":"全开","form":"开火"},
+          "form_when": {"status":"FullPower","form":"开火"},
           "forms": {
             "开火": {
               "name": "开火",
               "range_level": 2,
-              "requires_status": {"弹药":2},
+              "requires_status": {"Ammo":2},
               "entries": [],
               "dice": [
                 {
                   "type": "pierce",
                   "level": 4,
-                  "resource_cost": {"status":"弹药","amount":1},
+                  "resource_cost": {"status":"Ammo","amount":1},
                   "entries": [
                     "1穿甲",
                     {
                       "trigger": "on_dice_hit",
-                      "operation": "STATUS 烧伤 1 $event.target",
+                      "operation": "STATUS Burn 1 $event.target",
                       "description": "【命中时】施加1烧伤。"
                     }
                   ]
@@ -411,12 +411,12 @@
                 {
                   "type": "pierce",
                   "level": 4,
-                  "resource_cost": {"status":"弹药","amount":1},
+                  "resource_cost": {"status":"Ammo","amount":1},
                   "entries": [
                     "1穿甲",
                     {
                       "trigger": "on_dice_hit",
-                      "operation": "STATUS 烧伤 1 $event.target",
+                      "operation": "STATUS Burn 1 $event.target",
                       "description": "【命中时】施加1烧伤。"
                     }
                   ]
@@ -427,14 +427,14 @@
           "entries": [
             {
               "trigger": "on_skill_use",
-              "operation": "STATUS 弹药 2 $self",
+              "operation": "STATUS Ammo 2 $self",
               "description": "【使用时】获得2弹药。"
             },
             {
               "trigger": "on_skill_use",
               "operation": {
                 "op": "program",
-                "code": ["$self", "能源", "STATUS_COUNT", 12, "LE", ["$self", "能源", 4, "STATUS"], "WHEN"]
+                "code": ["$self", "Energy", "STATUS_COUNT", 12, "LE", ["$self", "Energy", 4, "STATUS"], "WHEN"]
               },
               "description": "【使用时】能源不高于12时，获得4能源。全开时必须改用「开火」。"
             }
@@ -446,7 +446,7 @@
               "entries": [
                 {
                   "trigger": "on_clash_win",
-                  "operation": "STATUS 能源 1 $self",
+                  "operation": "STATUS Energy 1 $self",
                   "description": "【拼点胜利】获得1能源。"
                 }
               ]
@@ -457,7 +457,7 @@
               "entries": [
                 {
                   "trigger": "on_clash_win",
-                  "operation": "STATUS 能源 1 $self",
+                  "operation": "STATUS Energy 1 $self",
                   "description": "【拼点胜利】获得1能源。"
                 }
               ]
@@ -474,8 +474,8 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "能源", "$self", "凝聚", "STATUS_COUNT", 0, "GT",
-                  ["$self", "凝聚", "STATUS_COUNT", 2, "MUL", 8, "MIN"], [1], "IF_ELSE", "STATUS"
+                  "$self", "Energy", "$self", "Concentration", "STATUS_COUNT", 0, "GT",
+                  ["$self", "Concentration", "STATUS_COUNT", 2, "MUL", 8, "MIN"], [1], "IF_ELSE", "STATUS"
                 ]
               },
               "description": "【使用时】每持有1凝聚获得2能源，至多8；无凝聚则获得1能源。"
@@ -488,7 +488,7 @@
               "entries": [
                 {
                   "trigger": "on_dice_hit",
-                  "operation": "STATUS 能源 3 $self",
+                  "operation": "STATUS Energy 3 $self",
                   "description": "【命中时】获得3能源。"
                 }
               ]
@@ -497,7 +497,7 @@
               "type": "pierce",
               "level": 2,
               "ignore_range_amount": {
-                "value": {"left": {"field": "$self.statuses", "key": "凝聚", "default": 0}, "op": "min", "right": 3},
+                "value": {"left": {"field": "$self.statuses", "key": "Concentration", "default": 0}, "op": "min", "right": 3},
                 "description": "按当前凝聚层数无视等量远程，至多3级。"
               },
               "entries": [
@@ -506,7 +506,7 @@
                   "trigger": "BEFORE RESOLVE_DIE_LEVEL",
                   "operation": {
                     "op": "program",
-                    "code": ["$self", "凝聚", "STATUS_COUNT", "ADD"]
+                    "code": ["$self", "Concentration", "STATUS_COUNT", "ADD"]
                   },
                   "description": "本骰等级提升等同于凝聚层数，并无视等量远程等级。"
                 },
@@ -519,14 +519,14 @@
                     "code": [
                       "$event.damage_die", "$owner", "IS",
                       [
-                        "$event.die", "analysis_burn", 0, "SET_DIE_STATE", "$self", "凝聚", "STATUS_COUNT",
+                        "$event.die", "analysis_burn", 0, "SET_DIE_STATE", "$self", "Concentration", "STATUS_COUNT",
                         "price", "STORE", "$local.price", 0, "GT",
                         [
-                          "$self", "能源", "$local.price",
+                          "$self", "Energy", "$local.price",
                           {"call":"SPEND_STATUS","with":{"require_full":true},"result":"result","default":0},
                           "paid", "STORE", "$local.paid", 0, "GT",
                           [
-                            "$local.paid", 2, "FLOOR_DIV", "$self", "全开", "STATUS_COUNT", [2,"MUL"],
+                            "$local.paid", 2, "FLOOR_DIV", "$self", "FullPower", "STATUS_COUNT", [2,"MUL"],
                             "WHEN", "bonus", "STORE", "$event.die", "analysis_burn", "$local.bonus",
                             "SET_DIE_STATE", "$event.target", "$event.modifiers", "damage_add",
                             "$local.bonus", "normal", "ADD_DAMAGE_MODIFIER"
@@ -546,7 +546,7 @@
                     "op": "program",
                     "code": [
                       "$event.die.use_state", "analysis_burn", 0, "LOOKUP", "bonus", "STORE",
-                      {"local":"bonus"}, 0, "GT", ["$event.target","烧伤",{"local":"bonus"},"STATUS"],
+                      {"local":"bonus"}, 0, "GT", ["$event.target","Burn",{"local":"bonus"},"STATUS"],
                       "WHEN"
                     ]
                   },
@@ -566,9 +566,9 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "能源", "STATUS_COUNT", 16, "GT",
+                  "$self", "Energy", "STATUS_COUNT", 16, "GT",
                   [
-                    "$event.card", "base_bonus", "$self", "能源", "$self", "能源", "STATUS_COUNT", 16, "SUB",
+                    "$event.card", "base_bonus", "$self", "Energy", "$self", "Energy", "STATUS_COUNT", 16, "SUB",
                     {"call":"SPEND_STATUS","result":"result","default":0}, 2, "FLOOR_DIV",
                     "SET_SKILL_STATE"
                   ],
@@ -596,7 +596,7 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$self", "能源", 2,
+                      "$self", "Energy", 2,
                       {
                         "call": "SPEND_STATUS",
                         "with": {"require_full":true},
@@ -631,7 +631,7 @@
                     "op": "program",
                     "code": [
                       "$player", 1, "DRAW", "$event.die", "DIE_VALUE", 4, "FLOOR_DIV", "burn", "STORE",
-                      {"local":"burn"}, 0, "GT", ["$event.target","烧伤",{"local":"burn"},"STATUS"],
+                      {"local":"burn"}, 0, "GT", ["$event.target","Burn",{"local":"burn"},"STATUS"],
                       "WHEN", "$event.opponent_card", "DESTROY"
                     ]
                   },
@@ -646,13 +646,13 @@
           "name": "贯彻之刺",
           "cost": 3,
           "out_of_combat": true,
-          "requires_status": {"全开":1},
+          "requires_status": {"FullPower":1},
           "entries": [
             {
               "trigger": "on_skill_use",
               "operation": {
                 "op": "program",
-                "code": ["$event.card","repeat_limit","$self","凝聚","STATUS_COUNT","SET_SKILL_STATE"]
+                "code": ["$event.card","repeat_limit","$self","Concentration","STATUS_COUNT","SET_SKILL_STATE"]
               },
               "description": "【使用时】决战技。本技能首骰的重复上限等于使用时的凝聚层数。"
             }
@@ -678,7 +678,7 @@
                     "code": [
                       "$event.damage_die", "$owner", "EQ",
                       [
-                        "$self", "能源", "$event.damage_amount",
+                        "$self", "Energy", "$event.damage_amount",
                         {"call":"SPEND_STATUS","result":"result","default":0}, "POP"
                       ],
                       "WHEN"
@@ -701,7 +701,7 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$self", "能源", "STATUS_COUNT", 0, "GT",
+                      "$self", "Energy", "STATUS_COUNT", 0, "GT",
                       "$event.card.use_state", "首骰已重复", 0, "LOOKUP", "$event.card.use_state", "repeat_limit", 0, "LOOKUP",
                       "LT", "AND", ["$event.die", "REPEAT_DIE"], "WHEN"
                     ]
@@ -717,25 +717,25 @@
           "name": "枪刃迸射",
           "cost": 5,
           "out_of_combat": true,
-          "requires_status": {"全开":1,"弹药":1},
+          "requires_status": {"FullPower":1,"Ammo":1},
           "range_level": 2,
           "dice": [
             {
               "type": "pierce",
               "level": 6,
               "base_value": 3,
-              "resource_cost": {"status":"弹药","amount":1},
+              "resource_cost": {"status":"Ammo","amount":1},
               "entries": ["1穿甲","引燃","引燃"]
             },
             {
               "type": "pierce",
               "level": 2,
-              "resource_cost": {"status":"弹药","amount":1},
+              "resource_cost": {"status":"Ammo","amount":1},
               "entries": [
                 "0物理",
                 {
                   "trigger": "on_dice_hit",
-                  "operation": "STATUS 烧伤 1 $event.target",
+                  "operation": "STATUS Burn 1 $event.target",
                   "description": "【命中时】施加1烧伤。"
                 }
               ]
@@ -743,12 +743,12 @@
             {
               "type": "pierce",
               "level": 2,
-              "resource_cost": {"status":"弹药","amount":1},
+              "resource_cost": {"status":"Ammo","amount":1},
               "entries": [
                 "0物理",
                 {
                   "trigger": "on_dice_hit",
-                  "operation": "STATUS 烧伤 1 $event.target",
+                  "operation": "STATUS Burn 1 $event.target",
                   "description": "【命中时】施加1烧伤。"
                 }
               ]
@@ -761,7 +761,7 @@
                 "0穿甲",
                 {
                   "trigger": "before_dice_use",
-                  "operation": {"op":"program","code":["$event.die","$self","凝聚","STATUS_COUNT","DIE_FINAL_ADD"]},
+                  "operation": {"op":"program","code":["$event.die","$self","Concentration","STATUS_COUNT","DIE_FINAL_ADD"]},
                   "description": "每层凝聚使本骰最终点数+1。"
                 },
                 {
@@ -773,7 +773,7 @@
                     "code": [
                       "$event.damage_die", "$owner", "EQ",
                       [
-                        "$self", "凝聚", "STATUS_COUNT", "amount", "STORE", "$event.target",
+                        "$self", "Concentration", "STATUS_COUNT", "amount", "STORE", "$event.target",
                         "$event.modifiers", "damage_add", "$local.amount", "normal",
                         "ADD_DAMAGE_MODIFIER"
                       ],
@@ -787,8 +787,8 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$self", "凝聚", "STATUS_COUNT", 0, "GT",
-                      ["$event.target","烧伤","$self","凝聚","STATUS_COUNT","STATUS"], "WHEN", "$self", "能源",
+                      "$self", "Concentration", "STATUS_COUNT", 0, "GT",
+                      ["$event.target","Burn","$self","Concentration","STATUS_COUNT","STATUS"], "WHEN", "$self", "Energy",
                       "all", {"call":"SPEND_STATUS","result":"result","default":0}, "POP"
                     ]
                   },

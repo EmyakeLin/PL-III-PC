@@ -1,67 +1,67 @@
 {
-  "领域洞悉": {
+  "DomainInsight": {
     "color": "#E029A0"
   },
-  "环境同调": {
+  "EnvironmentalResonance": {
     "color": "#5E4DB3",
-    "icon_svg": "环境同调/1.svg",
+    "icon_svg": "EnvironmentalResonance/1.svg",
     "icons_by_stack": {
-      "1": "环境同调/1.svg",
-      "2": "环境同调/2.svg",
-      "3": "环境同调/3.svg"
+      "1": "EnvironmentalResonance/1.svg",
+      "2": "EnvironmentalResonance/2.svg",
+      "3": "EnvironmentalResonance/3.svg"
     }
   },
-  "环境压制": {
+  "EnvironmentalSuppression": {
     "color": "#5E4DB3"
   },
-  "战甲": {
+  "BattleArmor": {
     "color": "#5C5D68"
   },
-  "凝聚": {
+  "Concentration": {
     "color": "#248277",
-    "icon_svg": "凝聚.svg"
+    "icon_svg": "Concentration.svg"
   },
-  "余烬": {
+  "Ember": {
     "color": "#d96226",
-    "icon_svg": "余烬.svg"
+    "icon_svg": "Ember.svg"
   },
-  "限制": {
+  "Restriction": {
     "color": "#94524a",
     "icon_path": "M 12 3 A 9 9 0 1 0 21 12 A 9 9 0 0 0 12 3 Z M 7.2 8.6 L 8.6 7.2 L 16.8 15.4 L 15.4 16.8 Z"
   },
-  "骰子等级提升": {
+  "DieLevelUp": {
     "color": "#1e8c68",
     "icon_path": [
       "M 5 5 H 19 V 19 H 5 Z M 7 7 V 17 H 17 V 7 Z",
       "M 12 8 L 15.5 12.5 H 13.2 V 16 H 10.8 V 12.5 H 8.5 Z"
     ]
   },
-  "崩析": {
+  "Breakdown": {
     "color": "#D48B14",
-    "icon_svg": "崩析.svg"
+    "icon_svg": "Breakdown.svg"
   },
-  "崩裂": {
+  "Rupture": {
     "color": "#B8293D",
-    "icon_svg": "崩裂.svg"
+    "icon_svg": "Rupture.svg"
   },
-  "弥合": {
+  "Mending": {
     "color": "#248A78",
-    "icon_svg": "弥合.svg"
+    "icon_svg": "Mending.svg"
   },
-  "崩离": {
+  "Separation": {
     "color": "#6B2537",
-    "icon_svg": "崩离.svg"
+    "icon_svg": "Separation.svg"
   },
-  "裂伤": {
+  "Wound": {
     "color": "#dc2626",
-    "icon_svg": "裂伤.svg"
+    "icon_svg": "Wound.svg"
   },
-  "裂伤拘束": {
+  "WoundRestraint": {
     "color": "#d97706",
-    "icon_svg": "裂伤拘束.svg"
+    "icon_svg": "WoundRestraint.svg"
   },
-  "破甲": {
+  "ArmorBreak": {
     "color": "#c9233b",
-    "icon_svg": "破甲.svg"
+    "icon_svg": "ArmorBreak.svg"
   }
 }

@@ -109,18 +109,22 @@ def discover_status_visuals(pool=None, *, icons_dir=None):
     visuals = {}
 
     # 1. Gather all known status_rules (shared effects + any character pack status_rules)
-    all_rules = dict(base_effects().status_rules)
+    shared = base_effects()
+    all_rules = {**shared.status_rules, **shared.ability_rules}
     if isinstance(pool, dict):
         for spec in pool.values():
-            if isinstance(spec, dict) and isinstance(spec.get("status_rules"), dict):
-                for sname, rule in spec["status_rules"].items():
-                    all_rules.setdefault(sname, rule)
+            if isinstance(spec, dict):
+                for group in ("status_rules", "ability_rules"):
+                    for sname, rule in spec.get(group, {}).items():
+                        all_rules.setdefault(sname, rule)
 
     # 2. Extract inline visual hints from status_rules
     for sname, rule in all_rules.items():
         if not isinstance(rule, dict):
             continue
-        vis = _normalize_status_visual(rule, root=root)
+        vis = _normalize_status_visual(rule, root=root) or {}
+        if rule.get("display_name"):
+            vis["display_name"] = rule["display_name"]
         if vis:
             visuals[sname] = vis
 
@@ -139,7 +143,7 @@ def discover_status_visuals(pool=None, *, icons_dir=None):
                         if vis:
                             visuals[sname] = {**visuals.get(sname, {}), **vis}
 
-        # 4. Convention-based `_packs/status_icons/<name>.svg` (and `<alias>.svg`)
+        # 4. Convention-based `_packs/status_icons/<id>.svg`
         #    Auto-discovers every `.svg` in `_packs/status_icons/` even for statuses not listed in base_effects!
         for svg_file in sorted(root.glob("*.svg")):
             if not svg_file.is_file():
@@ -151,17 +155,5 @@ def discover_status_visuals(pool=None, *, icons_dir=None):
             # Direct status name match
             if stem not in visuals or ("icon_url" not in visuals[stem] and "icon_svg" not in visuals[stem]):
                 visuals.setdefault(stem, {})["icon_url"] = url
-
-        # Also map alias filenames (e.g. `burn.svg` -> `烧伤`) when canonical name lacks a file
-        for sname, rule in all_rules.items():
-            if not isinstance(rule, dict):
-                continue
-            if "icon_url" in visuals.get(sname, {}) or "icon_svg" in visuals.get(sname, {}):
-                continue
-            for alias in rule.get("aliases") or ():
-                url = _resolve_icon_file(f"{alias}.svg", root)
-                if url:
-                    visuals.setdefault(sname, {})["icon_url"] = url
-                    break
 
     return visuals

@@ -14,16 +14,42 @@ class EffectDefinitions:
     status_entries: dict = field(default_factory=dict)
     ability_rules: dict = field(default_factory=dict)
     turn_end_statuses: list = field(default_factory=list)
-    status_aliases: dict = field(default_factory=dict)
 
-    def resolve_aliases(self):
-        for name, aliases in self.status_aliases.items():
-            rule = self.status_rules.get(name, {})
-            self.status_rules[name] = {**rule, "aliases": list(dict.fromkeys([*rule.get("aliases", ()), *aliases]))}
-        return self
+
+def is_effect_id(name):
+    return isinstance(name, str) and name.isascii() and name.isidentifier() and name[0].isalpha()
+
+
+def validate_effect_id(name):
+    if not is_effect_id(name):
+        raise ValueError(f"状态和能力效果必须使用英文标识符，收到 {name!r}")
+    return name
+
+
+def require_status_id(rules, name):
+    if validate_effect_id(name) not in rules:
+        raise ValueError(f"未登记的状态效果 {name!r}")
+
+
+def validate_effect_declarations(pack):
+    if "status_aliases" in pack:
+        raise ValueError("不接受状态别名，请使用唯一的英文标识符")
+    for group in ("status_rules", "status_entries", "turn_end_statuses", "ability_rules", "resident_statuses"):
+        for key in pack.get(group, ()):
+            validate_effect_id(key)
+    for group in ("status_rules", "ability_rules"):
+        for key, spec in pack.get(group, {}).items():
+            if "aliases" in spec:
+                raise ValueError(f"{key} 不接受别名")
+            for other in spec.get("sustain", {}):
+                validate_effect_id(other)
+            for field_name in ("requires_status", "opposes"):
+                if field_name in spec:
+                    validate_effect_id(spec[field_name])
 
 
 def _add_effects(definitions, pack):
+    validate_effect_declarations(pack)
     for character in pack.get("characters", ()):
         for action in character.get("actions", ()):
             _validate_action(action)
@@ -54,10 +80,6 @@ def _add_effects(definitions, pack):
                 or type(activation.get("remove_after", False)) is not bool):
             raise ValueError(f"{name} 的发动规则须指定有效的操作、名称与移除标记")
         definitions.status_rules[name] = rule
-    for name, aliases in pack.get("status_aliases", {}).items():
-        if not isinstance(aliases, list) or not all(isinstance(alias, str) and alias for alias in aliases):
-            raise ValueError(f"{name} 的别名须为非空字符串列表")
-        definitions.status_aliases.setdefault(name, []).extend(aliases)
     definitions.turn_end_statuses.extend(pack.get("turn_end_statuses", ()))
     for name, entries in pack.get("status_entries", {}).items():
         if name in definitions.status_entries:
@@ -105,7 +127,7 @@ def _shared_effects(directory):
 @lru_cache(maxsize=1)
 def base_effects():
     """Built-in definitions for games and model objects created without a roster loader."""
-    return _shared_effects(PACKS).resolve_aliases()
+    return _shared_effects(PACKS)
 
 
 def _character_forms(pack):
@@ -206,5 +228,4 @@ def load_characters_from_packs(packs_dir=None, *, extra_packs=()):
                 characters.append(char)
         except (ValueError, KeyError, TypeError, SyntaxError) as exc:
             raise ValueError(f"卡包 {path.name} 无法载入：{exc}") from exc
-    definitions.resolve_aliases()
     return characters

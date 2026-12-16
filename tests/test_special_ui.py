@@ -165,7 +165,7 @@ class SpecialTableTests(unittest.TestCase):
         self.use("replace", "wen_sheng_duet")
         player = self.table.game.players[0]
         self.assertIn("点名上场", [card.name for card in player.cardspace.hand.content])
-        self.assertEqual(player.characters[0].ability_effects.get("换卡机会", 0), 0)
+        self.assertEqual(player.characters[0].ability_effects.get("ReplaceCard", 0), 0)
         self.assertEqual(self.state["mode"], "timing")
         self.assertFalse(self.state["special_options"])
         self.until(lambda: any("使用 对手戏" in event for event in self.state["history"]))
@@ -188,7 +188,7 @@ class SpecialTableTests(unittest.TestCase):
                 option = next(i for i, move in enumerate(self.state["special_options"])
                               if move.get("target_card_id") == card_id)
                 if extra_tunnel:
-                    self.table.game.players[0].characters[0].add_status("隧道", extra_tunnel)
+                    self.table.game.players[0].characters[0].add_status("Tunnel", extra_tunnel)
                 self.play("use_special", option=option)
                 self.assertIsNone(self.table.game.special.decision_owner)
                 self.until(lambda: any(e["kind"] == "cost_pay" and e["card_id"] == card_id
@@ -199,7 +199,7 @@ class SpecialTableTests(unittest.TestCase):
                 actual = required if paid else 0
                 self.assertEqual((payment["paid"], payment["required_cost"], payment["cost"]), (paid, required, actual))
                 self.assertEqual((payment["personal_paid"], payment["common_paid"]), (0, actual))
-                self.assertEqual(payment["resource_paid"], {"status": "隧道", "amount": 2} if extra_tunnel else None)
+                self.assertEqual(payment["resource_paid"], {"status": "Tunnel", "amount": 2} if extra_tunnel else None)
                 self.assertEqual(payment["failure_reason"], None if paid else feedback)
                 self.assertIn(feedback, self.state["history"][-1])
                 self.assertEqual(self.state["mode"], "combat")
@@ -251,7 +251,7 @@ class SpecialTableTests(unittest.TestCase):
 
     def test_full_regular_quota_hides_special_slot_placement_even_with_permission(self):
         owner = self.table.game.players[0].characters[0]
-        owner.add_ability_effect("置卡机会", 1)
+        owner.add_ability_effect("PlaceCard", 1)
         owner.used_duels = owner.max_duels
         self.private(1)
         self.assertFalse(any(a["kind"] == "place" for a in self.state["special_options"]))

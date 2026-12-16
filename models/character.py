@@ -4,6 +4,7 @@ from enum import Enum, auto
 import random
 
 from entry.authority import HIGHEST, NORMAL
+from loader import require_status_id, validate_effect_declarations
 from models.card import Card
 from models.dice import Dice, DiceLevel, dice_value_range
 from models.opcode import OpCode
@@ -48,6 +49,7 @@ def _public_amount(value):
 
 class Character:
     def __init__(self, data, player):
+        validate_effect_declarations(data)
         self.player = player
         self.game = getattr(player, "game", None)
         self.data = data
@@ -173,7 +175,6 @@ class Character:
                 if (amount := self._ordinary_status(name)) > 0}
 
     def restore_personal_stacks(self, name, amount):
-        name = self.canonical_status_name(name)
         if self.status_rules.get(name, {}).get("pool") == "team" or name in self.ability_rules:
             return
         if type(amount) is not int or amount < 0:
@@ -227,17 +228,19 @@ class Character:
                              ("概念护盾", self.concept_shield)):
             if value:
                 parts.append(f"{label} {value}")
-        for label, value in self.statuses.items():
-            if label in self.team_statuses:
+        for key, value in self.statuses.items():
+            if key in self.team_statuses:
                 continue
-            if label in self.active_statuses:
-                label = self.status_rules[label].get("active_label", label)
+            rule = self.status_rules.get(key, {})
+            label = rule.get("display_name", key)
+            if key in self.active_statuses:
+                label = rule.get("active_label", label)
             parts.append(f"{label} {value}")
         for name, amount in self.status_overflow.items():
             threshold = self.status_rules.get(name, {}).get("overflow_threshold")
             balance = str(amount) if threshold is None else f"{amount}/{threshold}"
-            parts.append(f"{name}溢出 {balance}")
-        parts.extend(f"能力 {label} {count}次" for label, count in self.ability_effects.items())
+            parts.append(f"{self.status_rules.get(name, {}).get('display_name', name)}溢出 {balance}")
+        parts.extend(f"能力 {self.ability_rules.get(k, {}).get('display_name', k)} {count}次" for k, count in self.ability_effects.items())
         parts.extend(f"迎击「{reply.template.card.name}」第{reply.template.position}骰 ×{reply.remaining}"
                      for reply in self.reserved_dice)
         return " · ".join(parts)
@@ -301,17 +304,11 @@ class Character:
 
     def add_status(self, name, amount):
         """Apply a status through the same listeners as a card or delayed effect."""
-        name = self.canonical_status_name(name)
         return self._effect_context.eval_block([self, name, amount, OpCode.STATUS])
 
     @property
     def status_rules(self):
         return self.game.status_rules if self.game else self._standalone_status_rules
-
-    def canonical_status_name(self, name):
-        if name in self.status_rules:
-            return name
-        return next((label for label, rule in self.status_rules.items() if name in rule.get("aliases", ())), name)
 
     def status_cap(self, name):
         global_cap = self.status_rules.get(name, {}).get("cap")
@@ -331,7 +328,7 @@ class Character:
 
     def set_sustained_stacks(self, name, source, amount):
         """Set one source's contribution to a personal status, preserving all other stacks."""
-        name = self.canonical_status_name(name)
+        require_status_id(self.status_rules, name)
         if type(amount) is not int or amount < 0:
             raise ValueError("常驻层数须为非负整数")
         if not isinstance(source, str) or not source:
@@ -357,7 +354,6 @@ class Character:
         """Commit a resolved STATUS or SPEND_STATUS and bind entries to its holder."""
         if not self.is_alive or name in self.ability_rules:
             return 0
-        name = self.canonical_status_name(name)
         rule = self.status_rules.get(name, {})
         required = rule.get("requires_status")
         if required and not self.statuses.get(required) and not defer_effects:
@@ -375,6 +371,7 @@ class Character:
                                 self._sustained_stacks.get(name, 0), notify=notify, defer_effects=defer_effects)
 
     def _set_status(self, name, ordinary, sustained, *, notify=True, defer_effects=False, restoring=False):
+        require_status_id(self.status_rules, name)
         previous = self.statuses.get(name, 0)
         balances = self.team_statuses if self.status_rules.get(name, {}).get("pool") == "team" else self.statuses
         if sustained:

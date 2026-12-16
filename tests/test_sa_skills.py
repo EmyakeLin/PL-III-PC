@@ -64,48 +64,48 @@ class SaSkillTests(unittest.TestCase):
     def test_s_entry_draws_fifth_card_before_plan_b_and_mends_fissure(self):
         self.left.draw_card(4)
         self.sa.hp = 8
-        self.sa.add_status("崩析", 4)
-        self.sa.add_status("虚弱", 3)
+        self.sa.add_status("Breakdown", 4)
+        self.sa.add_status("Weakness", 3)
         initial_cost, initial_duels = self.left.available_cost, self.sa.max_duels
         self.game.context.dispatch_pipeline("on_turn_start")
         self.assertEqual(len(self.left.cardspace.hand.content), 5)
         self.assertEqual((self.sa.hp, self.sa.max_duels, self.left.available_cost),
                          (10, initial_duels + 1, initial_cost + 3))
-        self.assertEqual((self.sa.statuses["虚弱"], self.sa.statuses["弥合"]), (1, 1))
+        self.assertEqual((self.sa.statuses["Weakness"], self.sa.statuses["Mending"]), (1, 1))
 
     def test_shatter_body_loses_stacks_reflects_and_draws(self):
-        self.sa.add_status("崩析", 1)
+        self.sa.add_status("Breakdown", 1)
         self.oppose([50, -50, -50])
         card = self.fight("崩毁肉体")
         self.assertEqual([d.clash_result for d in card.instantiated_dice], ["lose", "win", "win"])
-        self.assertEqual((self.sa.statuses["崩析"], len(self.left.cardspace.hand.content)), (1, 1))
+        self.assertEqual((self.sa.statuses["Breakdown"], len(self.left.cardspace.hand.content)), (1, 1))
         # One after-use piercing damage, one reflected physical damage, two printed physical damage.
         self.assertEqual(self.target.hp, 26)
 
     def test_lock_will_snapshots_dice_level_before_gaining_the_next_stack(self):
-        self.sa.add_status("崩析", 5)
+        self.sa.add_status("Breakdown", 5)
         self.sa.hp = 9
         self.oppose([-50, -50])
         card = self.fight("意志锁死")
-        self.assertEqual((self.sa.statuses["崩析"], card.level_bonus, self.sa.hp), (6, 1, 10))
+        self.assertEqual((self.sa.statuses["Breakdown"], card.level_bonus, self.sa.hp), (6, 1, 10))
         self.assertEqual(self.target.hp, 30)
-        self.assertEqual(self.target.statuses.get("崩析"), 2)
-        self.assertEqual(self.queued(self.target, "骰子等级降低"), 1)
+        self.assertEqual(self.target.statuses.get("Breakdown"), 2)
+        self.assertEqual(self.queued(self.target, "DieLevelDown"), 1)
 
     def test_trace_rift_applies_stacks_then_propagates_on_later_positive_dice(self):
         self.oppose([-50, -50, -50])
         card = self.fight("循隙灭除")
-        self.assertEqual((card.level_bonus, self.sa.statuses["崩析"]), (0, 1))
-        self.assertEqual(self.target.statuses["崩析"], 4)
-        self.assertEqual(self.queued(self.target, "崩析"), 1)
+        self.assertEqual((card.level_bonus, self.sa.statuses["Breakdown"]), (0, 1))
+        self.assertEqual(self.target.statuses["Breakdown"], 4)
+        self.assertEqual(self.queued(self.target, "Breakdown"), 1)
         self.assertEqual((len(self.left.cardspace.hand.content), self.target.hp), (1, 27))
 
     def test_crush_mind_rewards_the_winner_and_deals_effect_piercing(self):
-        self.sa.add_status("崩析", 4)
+        self.sa.add_status("Breakdown", 4)
         self.oppose([-50, 50, -50])
         card = self.fight("彻灭心神")
-        self.assertEqual(self.sa.statuses["骰子等级降低"], 1)
-        self.assertEqual(self.queued(self.target, "强壮"), 2)
+        self.assertEqual(self.sa.statuses["DieLevelDown"], 1)
+        self.assertEqual(self.queued(self.target, "Strength"), 2)
         self.assertTrue(card.instantiated_dice[-1].did_deal_damage)
         self.assertFalse(card.instantiated_dice[-1].has_damage_part)
         self.assertEqual(self.target.hp, 27)
@@ -118,8 +118,8 @@ class SaSkillTests(unittest.TestCase):
         self.assertEqual(card.instantiated_dice[-1].clash_result, "win")
         self.assertEqual(self.target.hp, 29)
         self.assertEqual(next_target.hp, 29)
-        self.assertEqual(self.queued(self.target, "崩裂"), 0)
-        self.assertEqual(self.queued(next_target, "崩裂"), 1)
+        self.assertEqual(self.queued(self.target, "Rupture"), 0)
+        self.assertEqual(self.queued(next_target, "Rupture"), 1)
 
     def test_flash_rift_without_a_next_target_pursues_the_current_opponent(self):
         segments = []
@@ -130,4 +130,4 @@ class SaSkillTests(unittest.TestCase):
         card = self.fight("闪进解离")
         last = card.instantiated_dice[-1]
         self.assertEqual([s[1:] for s in segments if s[0] is last], [(self.target, 1, "pierce")])
-        self.assertEqual(self.queued(self.target, "崩裂"), 0)
+        self.assertEqual(self.queued(self.target, "Rupture"), 0)

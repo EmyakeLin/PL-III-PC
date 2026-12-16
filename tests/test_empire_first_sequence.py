@@ -40,22 +40,22 @@ class FirstSequenceTests(unittest.TestCase):
             for enemies in (1, 2):
                 with self.subTest(stacks=stacks, enemies=enemies):
                     self.deploy(enemies)
-                    self.actor.add_status("崩解", stacks)
-                    self.assertIn("崩解", self.actor.statuses)
+                    self.actor.add_status("Disintegration", stacks)
+                    self.assertIn("Disintegration", self.actor.statuses)
                     self.game.start_turn()
                     self.assertEqual(self.left.available_cost, 5 + 2 * (enemies == 2) - 2 * (stacks == 4))
                     self.ctx.dispatch_pipeline("on_turn_start")
                     self.assertEqual(len(self.left.cardspace.hand.content), int(stacks < 2))
                     die = self.cards["惩戒"].get_current_die(self.game)
                     self.assertEqual(die.resolve_value(OpCode.RESOLVE_FINAL_SCORE, 3), 3 + max(0, 3 - stacks))
-                    self.actor.clear_status("崩解")
-                    self.assertEqual(self.actor.statuses["崩解"], 0)
+                    self.actor.clear_status("Disintegration")
+                    self.assertEqual(self.actor.statuses["Disintegration"], 0)
                     self.assertEqual(die.resolve_value(OpCode.RESOLVE_FINAL_SCORE, 3), 6)
 
     def test_revive_reads_before_healing_and_halves_again(self):
         self.deploy()
         for maximum in (9, 4, 2, 1, 0):
-            self.actor.add_status("崩解", 3)
+            self.actor.add_status("Disintegration", 3)
             self.actor.lose_hp(18)
             self.assertTrue(self.actor.is_alive)
             self.assertEqual(self.actor.hp, 0)
@@ -65,7 +65,7 @@ class FirstSequenceTests(unittest.TestCase):
             self.assertEqual((self.actor.max_hp, self.actor.hp), (maximum, min(3, maximum)))
             self.assertEqual(self.actor.is_alive, maximum > 0)
             if maximum:
-                self.assertEqual(self.actor.statuses["崩解"], 0)
+                self.assertEqual(self.actor.statuses["Disintegration"], 0)
                 self.game.start_turn()
 
     def test_changed_printed_fee_threshold_and_damage_fraction(self):
@@ -93,13 +93,13 @@ class FirstSequenceTests(unittest.TestCase):
                                       (5, True, (False, 0))):
             with self.subTest(stacks=stacks, lost=lost):
                 self.deploy()
-                self.actor.add_status("崩解", stacks)
+                self.actor.add_status("Disintegration", stacks)
                 if lost:
                     self.actor.lose_hp(18)
                 self.end()
                 self.assertEqual((self.actor.is_alive, self.actor.hp), expected)
                 if stacks == 4:
-                    self.assertEqual(self.actor.statuses["崩解"], 3)
+                    self.assertEqual(self.actor.statuses["Disintegration"], 3)
 
     def test_mode_gate_fixed_and_printed_percentages(self):
         self.deploy()
@@ -110,9 +110,9 @@ class FirstSequenceTests(unittest.TestCase):
         self.assertFalse(ruin.meets_use_requirements())
         self.fire("on_skill_use", will)
         self.assertTrue(ruin.meets_use_requirements())
-        self.assertEqual(self.actor.statuses["崩解"], 0)
+        self.assertEqual(self.actor.statuses["Disintegration"], 0)
         self.ctx.dispatch_pipeline("on_turn_start")
-        self.assertEqual(self.actor.statuses["崩解"], 1)
+        self.assertEqual(self.actor.statuses["Disintegration"], 1)
         for name, expected in (("贯彻他的意志", 6), ("肃清", 6), ("制裁", 4), ("灭杀", 2)):
             self.enemy.hp = 17
             die = self.cards[name].get_current_die(self.game)
@@ -121,10 +121,10 @@ class FirstSequenceTests(unittest.TestCase):
             segments = [(e["amount"], e["grade"]) for k, e in facts if k == "direct_damage"]
             self.assertEqual(segments, [(expected, "concept")], name)
         self.end()
-        self.assertEqual(self.actor.statuses["崩解"], 1)
+        self.assertEqual(self.actor.statuses["Disintegration"], 1)
         self.fire("after_skill_use", ruin)
         self.assertFalse(ruin.meets_use_requirements())
-        self.assertEqual(self.actor.statuses["崩解"], 3)
+        self.assertEqual(self.actor.statuses["Disintegration"], 3)
 
     def test_ranked_reductions_bonuses_and_shield(self):
         for first in (1, 2):
@@ -167,7 +167,7 @@ class FirstSequenceTests(unittest.TestCase):
             self.assertEqual(self.enemy.hp, 14 if wins else 15)
             self.end()
             self.game.start_turn()
-            self.assertEqual(self.enemy.statuses["虚弱"], 4 if wins else 2)
+            self.assertEqual(self.enemy.statuses["Weakness"], 4 if wins else 2)
 
     def combat(self, choose=None):
         if not self.game.pipeline.in_duel_phase:
@@ -252,7 +252,7 @@ class FirstSequenceTests(unittest.TestCase):
 
     def test_reroll_does_not_spend_a_second_clash_advantage(self):
         self.deploy()
-        self.ctx.eval_block([self.actor, "优势次数", 2, OpCode.ABILITY_EFFECT])
+        self.ctx.eval_block([self.actor, "Advantage", 2, OpCode.ABILITY_EFFECT])
         face = dict(type="slash", level=4)
         own, foe = self.training(self.actor, [face]), self.training(self.enemy, [face])
         self.game.place_in_duel(1, own, 0)
@@ -262,7 +262,7 @@ class FirstSequenceTests(unittest.TestCase):
                                                                   if o.kind == "choose_option")))
         self.assertEqual(rng.call_count, 4)
         self.assertEqual(own.instantiated_dice[0].clash_score, 13)
-        self.assertEqual(self.actor.ability_effects["优势次数"], 1)
+        self.assertEqual(self.actor.ability_effects["Advantage"], 1)
 
     def test_printed_attack_dice_apply_each_hit_in_order(self):
         for name, initial, remaining, pressure, disintegration, drew in (
@@ -276,16 +276,16 @@ class FirstSequenceTests(unittest.TestCase):
                 self.enemy.hp = initial
                 self.game.place_in_duel(1, card, 0)
                 self.combat()
-                self.assertEqual((self.enemy.hp, self.enemy.statuses.get("威压", 0)), (remaining, pressure))
-                self.assertEqual(self.actor.statuses["崩解"], disintegration)
+                self.assertEqual((self.enemy.hp, self.enemy.statuses.get("Pressure", 0)), (remaining, pressure))
+                self.assertEqual(self.actor.statuses["Disintegration"], disintegration)
                 self.assertEqual(len(self.left.cardspace.hand.content), drew)
                 if name in ("瓦解", "绝望"):
-                    self.assertNotIn("虚弱", self.enemy.statuses)
+                    self.assertNotIn("Weakness", self.enemy.statuses)
                     if name == "绝望":
                         self.assertEqual(self.right.next_turn_common_cost, -2)
                     self.end()
                     self.game.start_turn()
-                    self.assertEqual(self.enemy.statuses["虚弱"], 2 if name == "瓦解" else 4)
+                    self.assertEqual(self.enemy.statuses["Weakness"], 2 if name == "瓦解" else 4)
 
     def test_will_resident_hit_and_ruin_mode_exit(self):
         self.deploy()
@@ -305,10 +305,10 @@ class FirstSequenceTests(unittest.TestCase):
         ruin = self.cards["毁灭"]
         self.game.place_in_duel(1, ruin, 0)
         self.combat()
-        self.assertEqual((self.enemy.hp, self.enemy.statuses["威压"]), (1, 2))
+        self.assertEqual((self.enemy.hp, self.enemy.statuses["Pressure"]), (1, 2))
         self.assertEqual(self.actor.hp, 13)
-        self.assertNotIn("毁灭模式", self.actor.statuses)
-        self.assertEqual(self.actor.statuses["崩解"], 3)
+        self.assertNotIn("DestructionMode", self.actor.statuses)
+        self.assertEqual(self.actor.statuses["Disintegration"], 3)
         die = self.cards["惩戒"].get_current_die(self.game)
         self.ctx.dispatch_pipeline("before_dice_use", source=self.actor, card=die.card, die=die)
         self.assertEqual(die.modified_level, 5)
@@ -341,5 +341,5 @@ class FirstSequenceTests(unittest.TestCase):
         self.combat(select)
         self.assertEqual(hidden.state, CardState.NEGATED)
         self.assertEqual(other.state, CardState.PLACED_FACE_DOWN)
-        self.assertEqual((self.enemy.hp, self.actor.statuses["崩解"], self.enemy.statuses["威压"]), (15, 1, 1))
+        self.assertEqual((self.enemy.hp, self.actor.statuses["Disintegration"], self.enemy.statuses["Pressure"]), (15, 1, 1))
         self.assertFalse(shatter.meets_use_requirements())

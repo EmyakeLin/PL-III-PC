@@ -1,10 +1,10 @@
 {
   "status_rules": {
-    "光涌": {"description":"光属性标记。","attribute":"光","polarity":"neutral"},
-    "暗涌": {"description":"暗属性标记。","attribute":"暗","polarity":"neutral"},
-    "暗笼": {"description":"拦截即将命中自身的骰子。成功拦截消耗1层，回合末减少1层。"},
-    "灰界": {"cap":8,"description":"每次开牌每4层提高两种涌的共同上限1，至多8。每溢出一档回复1生命。"},
-    "黑白共舞": {"cap":1,"per_stack":{"speed":4},"description":"速度+4，费用上限+2、交锋数+1。回合末失去2灰界。"}
+    "LightSurge": {"display_name": "光涌", "description":"光属性标记。","attribute":"光","polarity":"neutral"},
+    "DarkSurge": {"display_name": "暗涌", "description":"暗属性标记。","attribute":"暗","polarity":"neutral"},
+    "DarkCage": {"display_name": "暗笼", "description":"拦截即将命中自身的骰子。成功拦截消耗1层，回合末减少1层。"},
+    "GrayRealm": {"display_name": "灰界", "cap":8,"description":"每次开牌每4层提高两种涌的共同上限1，至多8。每溢出一档回复1生命。"},
+    "BlackWhiteDance": {"display_name": "黑白共舞", "cap":1,"per_stack":{"speed":4},"description":"速度+4，费用上限+2、交锋数+1。回合末失去2灰界。"}
   },
   "characters": [
     {
@@ -33,7 +33,7 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  {"literal":["光涌","暗涌"]}, "$event.status", "CONTAINS",
+                  {"literal":["LightSurge","DarkSurge"]}, "$event.status", "CONTAINS",
                   ["$self.rule_state","光暗转移中",false,"LOOKUP","NOT",["angel_balance_marks",{"literal":{}},"PUBLISH"],"WHEN"],
                   "WHEN"
                 ]
@@ -56,12 +56,12 @@
                 "code": [
                   "$game.players", ["$event.item.characters"], "MAP", "FLATTEN", ["$event.item.is_alive"], "FILTER", "holders",
                   "STORE", 0, "sum", "STORE", "$local.holders",
-                  ["$local.sum","$event.item","光涌","STATUS_COUNT","ADD","sum","STORE"], "EACH", "$self.rule_state", "光暗上限", 3,
+                  ["$local.sum","$event.item","LightSurge","STATUS_COUNT","ADD","sum","STORE"], "EACH", "$self.rule_state", "光暗上限", 3,
                   "LOOKUP", "$local.sum", "SUB", "missing", "STORE", "$local.missing", 0, "GT",
-                  ["$self","光涌","$local.missing","STATUS"], "WHEN", "$self.rule_state", "暗笼封存", 0, "LOOKUP", "sum", "STORE",
-                  "$local.holders", ["$local.sum","$event.item","暗涌","STATUS_COUNT","ADD","sum","STORE"], "EACH",
+                  ["$self","LightSurge","$local.missing","STATUS"], "WHEN", "$self.rule_state", "暗笼封存", 0, "LOOKUP", "sum", "STORE",
+                  "$local.holders", ["$local.sum","$event.item","DarkSurge","STATUS_COUNT","ADD","sum","STORE"], "EACH",
                   "$self.rule_state", "光暗上限", 3, "LOOKUP", "$local.sum", "SUB", "missing", "STORE", "$local.missing", 0, "GT",
-                  ["$self","暗涌","$local.missing","STATUS"], "WHEN"
+                  ["$self","DarkSurge","$local.missing","STATUS"], "WHEN"
                 ]
               }
             },
@@ -71,7 +71,7 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "灰界", "STATUS_COUNT", 4, "FLOOR_DIV", "$self.rule_state", "光暗上限", 3, "LOOKUP", "ADD", "newCap",
+                  "$self", "GrayRealm", "STATUS_COUNT", 4, "FLOOR_DIV", "$self.rule_state", "光暗上限", 3, "LOOKUP", "ADD", "newCap",
                   "STORE", "$self", "光暗上限", "$local.newCap", 8, "MIN", "SET_CHARACTER_STATE", "angel_balance_marks",
                   {"literal":{}}, "PUBLISH", "$local.newCap", 8, "GT", ["$self","$local.newCap",8,"SUB","HEAL"], "WHEN"
                 ]
@@ -80,12 +80,12 @@
             {
               "trigger": "on_status_changed",
               "description": "暗笼耗尽时返还此前封存的全部暗涌。",
-              "when": [{"left":"$event.status","op":"eq","right":"暗笼"},{"left":"$event.current_stacks","op":"eq","right":0}],
+              "when": [{"left":"$event.status","op":"eq","right":"DarkCage"},{"left":"$event.current_stacks","op":"eq","right":0}],
               "operation": {
                 "op": "program",
                 "code": [
                   "$self.rule_state", "暗笼封存", 0, "LOOKUP", "released", "STORE", "$self", "暗笼封存", 0, "SET_CHARACTER_STATE",
-                  "$self", "暗涌", "$local.released", "STATUS"
+                  "$self", "DarkSurge", "$local.released", "STATUS"
                 ]
               }
             },
@@ -105,9 +105,9 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  {"literal":["光涌","暗涌"]}, "$event.status", "CONTAINS",
+                  {"literal":["LightSurge","DarkSurge"]}, "$event.status", "CONTAINS",
                   [
-                    "$event.status", "暗涌", "EQ", ["$self.rule_state","暗笼封存",0,"LOOKUP"], [0], "IF_ELSE", "total", "STORE",
+                    "$event.status", "DarkSurge", "EQ", ["$self.rule_state","暗笼封存",0,"LOOKUP"], [0], "IF_ELSE", "total", "STORE",
                     "$game.players", ["$event.item.characters"], "MAP", "FLATTEN", ["$event.item.is_alive"], "FILTER",
                     ["$local.total","$event.item","$event.status","STATUS_COUNT","ADD","total","STORE"], "EACH",
                     "$event.value_ref", "$self.rule_state", "光暗上限", 3, "LOOKUP", "$local.total", "SUB", 0, "MAX", "VALUE_CEILING"
@@ -123,9 +123,9 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  {"literal":["光涌","暗涌"]}, "$event.status", "CONTAINS",
+                  {"literal":["LightSurge","DarkSurge"]}, "$event.status", "CONTAINS",
                   [
-                    "$event.status", "暗涌", "EQ", ["$self.rule_state","暗笼封存",0,"LOOKUP"], [0], "IF_ELSE", "occupied", "STORE",
+                    "$event.status", "DarkSurge", "EQ", ["$self.rule_state","暗笼封存",0,"LOOKUP"], [0], "IF_ELSE", "occupied", "STORE",
                     "$game.players", ["$event.item.characters"], "MAP", "FLATTEN", ["$event.item.is_alive"], "FILTER",
                     [
                       "$event.item", "$event.target", "IS", "NOT",
@@ -144,7 +144,7 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  {"literal":["光涌","暗涌"]}, "$event.status", "CONTAINS", ["angel_balance_marks",{"literal":{}},"PUBLISH"], "WHEN"
+                  {"literal":["LightSurge","DarkSurge"]}, "$event.status", "CONTAINS", ["angel_balance_marks",{"literal":{}},"PUBLISH"], "WHEN"
                 ]
               }
             }
@@ -163,7 +163,7 @@
                   "$game.players", ["$event.item.characters"], "MAP", "FLATTEN", ["$event.item.is_alive"], "FILTER", "holders",
                   "STORE", "$local.holders",
                   [
-                    "$event.item", "光涌", "STATUS_COUNT", "$event.item", "暗涌", "STATUS_COUNT", "SUB", "delta", "STORE",
+                    "$event.item", "LightSurge", "STATUS_COUNT", "$event.item", "DarkSurge", "STATUS_COUNT", "SUB", "delta", "STORE",
                     "$event.item", "$local.delta", 0, "$local.delta", "SUB", "MAX", 2, "CEIL_DIV", "$event.item", "$self", "IS",
                     [2,"SUB",0,"MAX"], "WHEN", "REAL_DAMAGE"
                   ],
@@ -171,10 +171,10 @@
                   [
                     "$event.item", "$self", "IS", "NOT", "$event.item", {"field":"is_alive"}, "AND",
                     [
-                      "$event.item", "光涌", "STATUS_COUNT", "$event.item", "暗涌", "STATUS_COUNT", "MIN", "pairs", "STORE", "$self",
-                      "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.item $self 光涌 $local.pairs", "moved", "STORE",
+                      "$event.item", "LightSurge", "STATUS_COUNT", "$event.item", "DarkSurge", "STATUS_COUNT", "MIN", "pairs", "STORE", "$self",
+                      "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.item $self LightSurge $local.pairs", "moved", "STORE",
                       "$self", "光暗转移中", false, "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}}, "PUBLISH", "$self",
-                      "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.item $self 暗涌 $local.pairs", "moved", "STORE",
+                      "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.item $self DarkSurge $local.pairs", "moved", "STORE",
                       "$self", "光暗转移中", false, "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}}, "PUBLISH"
                     ],
                     "WHEN"
@@ -232,7 +232,7 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "灰界", "STATUS_COUNT", 6, "GE", ["$self","黑白共舞",1,"STATUS"], ["$self","黑白共舞","all","SPEND_STATUS"],
+                  "$self", "GrayRealm", "STATUS_COUNT", 6, "GE", ["$self","BlackWhiteDance",1,"STATUS"], ["$self","BlackWhiteDance","all","SPEND_STATUS"],
                   "IF_ELSE", "angel_dance_started", {"literal":{}}, "PUBLISH"
                 ]
               }
@@ -242,14 +242,14 @@
               "description": "共舞时通用回补上限增加2。",
               "when": [
                 {"left":"$event.refill","op":"eq","right":true},
-                {"left":{"field":"$self.statuses","key":"黑白共舞","default":0},"op":"ge","right":1}
+                {"left":{"field":"$self.statuses","key":"BlackWhiteDance","default":0},"op":"ge","right":1}
               ],
               "operation": {"op":"program","code":["SWAP",2,"ADD","SWAP"]}
             },
             {
               "trigger": "angel_dance_started",
               "description": "共舞增加1交锋；首次进入时两张决战技入手。",
-              "when": [{"left":{"field":"$self.statuses","key":"黑白共舞","default":0},"op":"gt","right":0}],
+              "when": [{"left":{"field":"$self.statuses","key":"BlackWhiteDance","default":0},"op":"gt","right":0}],
               "operation": {
                 "op": "program",
                 "code": [
@@ -266,8 +266,8 @@
             {
               "trigger": "on_turn_end",
               "description": "共舞回合末消耗2灰界。",
-              "when": [{"left":{"field":"$self.statuses","key":"黑白共舞","default":0},"op":"gt","right":0}],
-              "operation": {"op":"program","code":["$self","灰界",2,"SPEND_STATUS"]}
+              "when": [{"left":{"field":"$self.statuses","key":"BlackWhiteDance","default":0},"op":"gt","right":0}],
+              "operation": {"op":"program","code":["$self","GrayRealm",2,"SPEND_STATUS"]}
             }
           ],
           "description": "回合开始时，灰界至少6层则进入黑白共舞，否则退出。首次进入时，两张决战技立即入手并参与正常循环。共舞时费用上限+2、交锋数+1、速度+4，回合末失去2灰界。"
@@ -282,7 +282,7 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self.speed", "$event.target.speed", "SUB", 2, "FLOOR_DIV", 0, "MAX", "$self", "黑白共舞", "STATUS_COUNT", "ADD",
+                  "$self.speed", "$event.target.speed", "SUB", 2, "FLOOR_DIV", 0, "MAX", "$self", "BlackWhiteDance", "STATUS_COUNT", "ADD",
                   3, "MIN", "ADD"
                 ]
               }
@@ -299,7 +299,7 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self.turn_state", "与暗争变已用", 0, "LOOKUP", 2, "$self", "黑白共舞", "STATUS_COUNT", "ADD", "LT",
+                  "$self.turn_state", "与暗争变已用", 0, "LOOKUP", 2, "$self", "BlackWhiteDance", "STATUS_COUNT", "ADD", "LT",
                   [
                     {
                       "literal": {
@@ -341,7 +341,7 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self.turn_state", "与暗争变已用", 0, "LOOKUP", 2, "$self", "黑白共舞", "STATUS_COUNT", "ADD", "LT",
+                  "$self.turn_state", "与暗争变已用", 0, "LOOKUP", 2, "$self", "BlackWhiteDance", "STATUS_COUNT", "ADD", "LT",
                   [
                     {
                       "literal": {
@@ -396,7 +396,7 @@
                 "op": "program",
                 "code": [
                   "$event.target", "DUP", "NOT", ["POP","$event.card","SELECT_SKILL_TARGET"], "WHEN", "recipient", "STORE",
-                  "$self", "灰界", 1, "STATUS",
+                  "$self", "GrayRealm", 1, "STATUS",
                   {
                     "literal": {
                       "title": "灰界覆盖",
@@ -408,7 +408,7 @@
                           "then": {
                             "op": "program",
                             "code": [
-                              "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $local.recipient $self 光涌 2", "moved", "STORE",
+                              "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $local.recipient $self LightSurge 2", "moved", "STORE",
                               "$self", "光暗转移中", false, "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}}, "PUBLISH"
                             ]
                           }
@@ -420,7 +420,7 @@
                             "op": "program",
                             "code": [
                               "$event.card", "光暗互换", true, "SET_SKILL_STATE", "$self", "光暗转移中", true, "SET_CHARACTER_STATE",
-                              "TRANSFER_STATUS $local.recipient $self 暗涌 2", "moved", "STORE", "$self", "光暗转移中", false,
+                              "TRANSFER_STATUS $local.recipient $self DarkSurge 2", "moved", "STORE", "$self", "光暗转移中", false,
                               "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}}, "PUBLISH"
                             ]
                           }
@@ -456,13 +456,13 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$self", "灰界", 2, "STATUS", "DRAW 1", "$event.card", {"field":"use_state"}, "光暗互换", false, "LOOKUP",
+                      "$self", "GrayRealm", 2, "STATUS", "DRAW 1", "$event.card", {"field":"use_state"}, "光暗互换", false, "LOOKUP",
                       [
-                        "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $self $event.target 光涌 2", "moved", "STORE",
+                        "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $self $event.target LightSurge 2", "moved", "STORE",
                         "$self", "光暗转移中", false, "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}}, "PUBLISH"
                       ],
                       [
-                        "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $self $event.target 暗涌 2", "moved", "STORE",
+                        "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $self $event.target DarkSurge 2", "moved", "STORE",
                         "$self", "光暗转移中", false, "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}}, "PUBLISH"
                       ],
                       "IF_ELSE"
@@ -485,7 +485,7 @@
             {
               "trigger": "on_skill_use",
               "description": "消耗2灰界。",
-              "operation": {"op":"program","code":["$self","灰界",2,"SPEND_STATUS"]}
+              "operation": {"op":"program","code":["$self","GrayRealm",2,"SPEND_STATUS"]}
             }
           ],
           "dice": [
@@ -561,7 +561,7 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.die", "$event.card.use_state", "末骰加值", 0, "LOOKUP", "$self", "黑白共舞", "STATUS_COUNT", 4, "MUL", "ADD",
+                      "$event.die", "$event.card.use_state", "末骰加值", 0, "LOOKUP", "$self", "BlackWhiteDance", "STATUS_COUNT", 4, "MUL", "ADD",
                       "DIE_FINAL_ADD"
                     ]
                   }
@@ -574,9 +574,9 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "暗涌", "STATUS_COUNT", "$event.target", "光涌", "STATUS_COUNT", "SUB", 0, "MAX", "diff", "STORE",
-                      3, "$self", "黑白共舞", "STATUS_COUNT", 2, "MUL", "ADD", "base", "STORE", "$self", "光暗转移中", true,
-                      "SET_CHARACTER_STATE", "TRANSFER_STATUS $self $event.target 光涌 1", "moved", "STORE", "$self", "光暗转移中", false,
+                      "$event.target", "DarkSurge", "STATUS_COUNT", "$event.target", "LightSurge", "STATUS_COUNT", "SUB", 0, "MAX", "diff", "STORE",
+                      3, "$self", "BlackWhiteDance", "STATUS_COUNT", 2, "MUL", "ADD", "base", "STORE", "$self", "光暗转移中", true,
+                      "SET_CHARACTER_STATE", "TRANSFER_STATUS $self $event.target LightSurge 1", "moved", "STORE", "$self", "光暗转移中", false,
                       "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}}, "PUBLISH", "$local.moved", 0, "GT",
                       [
                         "$event.target", "$local.base", "$local.diff", "ADD",
@@ -591,7 +591,7 @@
                 {
                   "trigger": "after_dice_hit",
                   "description": "共舞下命中后立即回手。",
-                  "when": [{"left":{"field":"$self.statuses","key":"黑白共舞","default":0},"op":"ge","right":1}],
+                  "when": [{"left":{"field":"$self.statuses","key":"BlackWhiteDance","default":0},"op":"ge","right":1}],
                   "operation": {"op":"program","code":["$event.card","hand","MOVE_CARD"]}
                 }
               ],
@@ -608,7 +608,7 @@
             {
               "trigger": "on_skill_use",
               "description": "获得1灰界，抽1张牌。",
-              "operation": {"op":"program","code":["$self","灰界",1,"STATUS","DRAW 1"]}
+              "operation": {"op":"program","code":["$self","GrayRealm",1,"STATUS","DRAW 1"]}
             }
           ],
           "dice": [
@@ -622,7 +622,7 @@
                   "description": "共舞时本骰复制一次并顺延余骰。",
                   "when": [
                     {"left":"$event.die.is_repeat","op":"eq","right":false},
-                    {"left":{"field":"$self.statuses","key":"黑白共舞","default":0},"op":"ge","right":1}
+                    {"left":{"field":"$self.statuses","key":"BlackWhiteDance","default":0},"op":"ge","right":1}
                   ],
                   "operation": {"op":"program","code":["$event.die","REPEAT_DIE"]}
                 },
@@ -634,8 +634,8 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "光涌", "STATUS_COUNT", "$event.target", "暗涌", "STATUS_COUNT", "SUB", 0, "MAX", "diff", "STORE",
-                      1, "base", "STORE", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $self $event.target 暗涌 1",
+                      "$event.target", "LightSurge", "STATUS_COUNT", "$event.target", "DarkSurge", "STATUS_COUNT", "SUB", 0, "MAX", "diff", "STORE",
+                      1, "base", "STORE", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $self $event.target DarkSurge 1",
                       "moved", "STORE", "$self", "光暗转移中", false, "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}},
                       "PUBLISH", "$local.moved", 0, "GT",
                       [
@@ -654,7 +654,7 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "暗涌", "STATUS_COUNT", 3, "FLOOR_DIV", "weak", "STORE",
+                      "$event.target", "DarkSurge", "STATUS_COUNT", 3, "FLOOR_DIV", "weak", "STORE",
                       {
                         "schedule": {
                           "event": "on_turn_prepared",
@@ -665,7 +665,7 @@
                           "uses": 1,
                           "require_source_alive": false,
                           "require_target_alive": true,
-                          "then": ["$event.target","虚弱","$event.scheduled.capture.weak","STATUS"],
+                          "then": ["$event.target","Weakness","$event.scheduled.capture.weak","STATUS"],
                           "capture": {"weak":"$local.weak"}
                         }
                       }
@@ -687,8 +687,8 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "暗涌", "STATUS_COUNT", "$event.target", "光涌", "STATUS_COUNT", "SUB", 0, "MAX", "diff", "STORE",
-                      2, "base", "STORE", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $self $event.target 光涌 1",
+                      "$event.target", "DarkSurge", "STATUS_COUNT", "$event.target", "LightSurge", "STATUS_COUNT", "SUB", 0, "MAX", "diff", "STORE",
+                      2, "base", "STORE", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $self $event.target LightSurge 1",
                       "moved", "STORE", "$self", "光暗转移中", false, "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}},
                       "PUBLISH", "$local.moved", 0, "GT",
                       [
@@ -707,9 +707,9 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.target $self 暗涌 1", "moved", "STORE",
+                      "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.target $self DarkSurge 1", "moved", "STORE",
                       "$self", "光暗转移中", false, "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}}, "PUBLISH", "$self",
-                      "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $self $event.target 光涌 1", "moved", "STORE", "$self",
+                      "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $self $event.target LightSurge 1", "moved", "STORE", "$self",
                       "光暗转移中", false, "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}}, "PUBLISH"
                     ]
                   }
@@ -733,8 +733,8 @@
                 "op": "program",
                 "code": [
                   "$event.target", "DUP", "NOT", ["POP","$event.card","SELECT_SKILL_TARGET"], "WHEN", "recipient", "STORE",
-                  "$event.card", "$self", "光涌", "STATUS_COUNT", "$self", "暗涌", "STATUS_COUNT", "SUB", 0, "MAX", 3, "MUL",
-                  "SKILL_FINAL_ADD", "$self", "灰界", "$local.recipient", "暗涌", "STATUS_COUNT", 2, "FLOOR_DIV", "STATUS"
+                  "$event.card", "$self", "LightSurge", "STATUS_COUNT", "$self", "DarkSurge", "STATUS_COUNT", "SUB", 0, "MAX", 3, "MUL",
+                  "SKILL_FINAL_ADD", "$self", "GrayRealm", "$local.recipient", "DarkSurge", "STATUS_COUNT", 2, "FLOOR_DIV", "STATUS"
                 ]
               }
             }
@@ -752,8 +752,8 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "光涌", "STATUS_COUNT", "$event.target", "暗涌", "STATUS_COUNT", "SUB", 0, "MAX", "diff", "STORE",
-                      3, "base", "STORE", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $self $event.target 暗涌 1",
+                      "$event.target", "LightSurge", "STATUS_COUNT", "$event.target", "DarkSurge", "STATUS_COUNT", "SUB", 0, "MAX", "diff", "STORE",
+                      3, "base", "STORE", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $self $event.target DarkSurge 1",
                       "moved", "STORE", "$self", "光暗转移中", false, "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}},
                       "PUBLISH", "$local.moved", 0, "GT",
                       [
@@ -772,10 +772,10 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$self", "光涌", "STATUS_COUNT", "$self", "暗涌", "STATUS_COUNT", "SUB", 0, "MAX", "short", "STORE",
+                      "$self", "LightSurge", "STATUS_COUNT", "$self", "DarkSurge", "STATUS_COUNT", "SUB", 0, "MAX", "short", "STORE",
                       "$local.short", 0, "GT",
                       [
-                        "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.target $self 暗涌 $local.short", "moved",
+                        "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.target $self DarkSurge $local.short", "moved",
                         "STORE", "$self", "光暗转移中", false, "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}}, "PUBLISH"
                       ],
                       "WHEN"
@@ -799,10 +799,10 @@
                           "uses": 1,
                           "require_source_alive": false,
                           "require_target_alive": true,
-                          "then": ["$event.target","置卡机会",1,"ABILITY_EFFECT"]
+                          "then": ["$event.target","PlaceCard",1,"ABILITY_EFFECT"]
                         }
                       },
-                      "$self", "暗涌", "STATUS_COUNT", "dark", "STORE",
+                      "$self", "DarkSurge", "STATUS_COUNT", "dark", "STORE",
                       {
                         "schedule": {
                           "event": "on_turn_prepared",
@@ -847,7 +847,7 @@
                       "operation": {
                         "op": "program",
                         "code": [
-                          "DRAW 1", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.target $self 光涌 3", "moved",
+                          "DRAW 1", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.target $self LightSurge 3", "moved",
                           "STORE", "$self", "光暗转移中", false, "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}}, "PUBLISH"
                         ]
                       }
@@ -865,7 +865,7 @@
                       "operation": {
                         "op": "program",
                         "code": [
-                          "$self", 1, "HEAL", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.target $self 光涌 1",
+                          "$self", 1, "HEAL", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.target $self LightSurge 1",
                           "moved", "STORE", "$self", "光暗转移中", false, "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}},
                           "PUBLISH"
                         ]
@@ -884,7 +884,7 @@
                       "operation": {
                         "op": "program",
                         "code": [
-                          "$self", 1, "HEAL", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.target $self 光涌 1",
+                          "$self", 1, "HEAL", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.target $self LightSurge 1",
                           "moved", "STORE", "$self", "光暗转移中", false, "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}},
                           "PUBLISH"
                         ]
@@ -900,7 +900,7 @@
                     {
                       "trigger": "on_clash_win",
                       "description": "抽1卡，获得1灰界。",
-                      "operation": {"op":"program","code":["DRAW 1","$self","灰界",1,"STATUS"]}
+                      "operation": {"op":"program","code":["DRAW 1","$self","GrayRealm",1,"STATUS"]}
                     }
                   ]
                 }
@@ -919,7 +919,7 @@
                       "operation": {
                         "op": "program",
                         "code": [
-                          "DRAW 1", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.target $self 光涌 3", "moved",
+                          "DRAW 1", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.target $self LightSurge 3", "moved",
                           "STORE", "$self", "光暗转移中", false, "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}}, "PUBLISH"
                         ]
                       }
@@ -937,7 +937,7 @@
                       "operation": {
                         "op": "program",
                         "code": [
-                          "$self", 1, "HEAL", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.target $self 光涌 1",
+                          "$self", 1, "HEAL", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.target $self LightSurge 1",
                           "moved", "STORE", "$self", "光暗转移中", false, "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}},
                           "PUBLISH"
                         ]
@@ -956,7 +956,7 @@
                       "operation": {
                         "op": "program",
                         "code": [
-                          "$self", 1, "HEAL", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.target $self 光涌 1",
+                          "$self", 1, "HEAL", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.target $self LightSurge 1",
                           "moved", "STORE", "$self", "光暗转移中", false, "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}},
                           "PUBLISH"
                         ]
@@ -972,7 +972,7 @@
                     {
                       "trigger": "on_clash_win",
                       "description": "抽1卡，获得1灰界。",
-                      "operation": {"op":"program","code":["DRAW 1","$self","灰界",1,"STATUS"]}
+                      "operation": {"op":"program","code":["DRAW 1","$self","GrayRealm",1,"STATUS"]}
                     }
                   ]
                 }
@@ -991,7 +991,7 @@
                       "operation": {
                         "op": "program",
                         "code": [
-                          "DRAW 1", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.target $self 光涌 3", "moved",
+                          "DRAW 1", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.target $self LightSurge 3", "moved",
                           "STORE", "$self", "光暗转移中", false, "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}}, "PUBLISH"
                         ]
                       }
@@ -1009,7 +1009,7 @@
                       "operation": {
                         "op": "program",
                         "code": [
-                          "$self", 1, "HEAL", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.target $self 光涌 1",
+                          "$self", 1, "HEAL", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.target $self LightSurge 1",
                           "moved", "STORE", "$self", "光暗转移中", false, "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}},
                           "PUBLISH"
                         ]
@@ -1028,7 +1028,7 @@
                       "operation": {
                         "op": "program",
                         "code": [
-                          "$self", 1, "HEAL", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.target $self 光涌 1",
+                          "$self", 1, "HEAL", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.target $self LightSurge 1",
                           "moved", "STORE", "$self", "光暗转移中", false, "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}},
                           "PUBLISH"
                         ]
@@ -1044,7 +1044,7 @@
                     {
                       "trigger": "on_clash_win",
                       "description": "抽1卡，获得1灰界。",
-                      "operation": {"op":"program","code":["DRAW 1","$self","灰界",1,"STATUS"]}
+                      "operation": {"op":"program","code":["DRAW 1","$self","GrayRealm",1,"STATUS"]}
                     }
                   ]
                 }
@@ -1063,7 +1063,7 @@
                       "operation": {
                         "op": "program",
                         "code": [
-                          "DRAW 1", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.target $self 光涌 3", "moved",
+                          "DRAW 1", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.target $self LightSurge 3", "moved",
                           "STORE", "$self", "光暗转移中", false, "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}}, "PUBLISH"
                         ]
                       }
@@ -1081,7 +1081,7 @@
                       "operation": {
                         "op": "program",
                         "code": [
-                          "$self", 1, "HEAL", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.target $self 光涌 1",
+                          "$self", 1, "HEAL", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.target $self LightSurge 1",
                           "moved", "STORE", "$self", "光暗转移中", false, "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}},
                           "PUBLISH"
                         ]
@@ -1100,7 +1100,7 @@
                       "operation": {
                         "op": "program",
                         "code": [
-                          "$self", 1, "HEAL", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.target $self 光涌 1",
+                          "$self", 1, "HEAL", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.target $self LightSurge 1",
                           "moved", "STORE", "$self", "光暗转移中", false, "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}},
                           "PUBLISH"
                         ]
@@ -1116,7 +1116,7 @@
                     {
                       "trigger": "on_dice_hit",
                       "description": "抽1卡，获得1灰界。",
-                      "operation": {"op":"program","code":["DRAW 1","$self","灰界",1,"STATUS"]}
+                      "operation": {"op":"program","code":["DRAW 1","$self","GrayRealm",1,"STATUS"]}
                     }
                   ]
                 }
@@ -1130,10 +1130,10 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "暗涌", "STATUS_COUNT", "$self", "光涌", "STATUS_COUNT", "SUB", 0, "MAX", 4, "MIN", "changed", "STORE",
+                  "$self", "DarkSurge", "STATUS_COUNT", "$self", "LightSurge", "STATUS_COUNT", "SUB", 0, "MAX", 4, "MIN", "changed", "STORE",
                   "$local.changed", 0, "GT",
                   ["$event.card",{"literal":["","转1","转2","转3","转4"]},"$local.changed",null,"LOOKUP","SET_SKILL_FORM"], "WHEN",
-                  "$event.card", "变动加值", "$self", "灰界", "STATUS_COUNT", 3, "FLOOR_DIV", 2, "MUL", "SET_SKILL_STATE"
+                  "$event.card", "变动加值", "$self", "GrayRealm", "STATUS_COUNT", 3, "FLOOR_DIV", 2, "MUL", "SET_SKILL_STATE"
                 ]
               }
             },
@@ -1155,7 +1155,7 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "DRAW 1", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.target $self 光涌 3", "moved",
+                      "DRAW 1", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.target $self LightSurge 3", "moved",
                       "STORE", "$self", "光暗转移中", false, "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}}, "PUBLISH"
                     ]
                   }
@@ -1174,7 +1174,7 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$self", 1, "HEAL", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.target $self 光涌 1",
+                      "$self", 1, "HEAL", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.target $self LightSurge 1",
                       "moved", "STORE", "$self", "光暗转移中", false, "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}},
                       "PUBLISH"
                     ]
@@ -1194,7 +1194,7 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$self", 1, "HEAL", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.target $self 光涌 1",
+                      "$self", 1, "HEAL", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $event.target $self LightSurge 1",
                       "moved", "STORE", "$self", "光暗转移中", false, "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}},
                       "PUBLISH"
                     ]
@@ -1211,7 +1211,7 @@
                 {
                   "trigger": "on_clash_win",
                   "description": "抽1卡，获得1灰界。",
-                  "operation": {"op":"program","code":["DRAW 1","$self","灰界",1,"STATUS"]}
+                  "operation": {"op":"program","code":["DRAW 1","$self","GrayRealm",1,"STATUS"]}
                 }
               ],
               "printed_text": "闪避 1～12×3：4光点（转化后激活），抽1卡，获得1灰界"
@@ -1230,7 +1230,7 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "光涌", "STATUS_COUNT", "$self", "暗涌", "STATUS_COUNT", "SUB", 0, "MAX", "gap", "STORE", "$event.card",
+                  "$self", "LightSurge", "STATUS_COUNT", "$self", "DarkSurge", "STATUS_COUNT", "SUB", 0, "MAX", "gap", "STORE", "$event.card",
                   "$local.gap", 4, "MUL", "SKILL_FINAL_ADD", "$event.card", "变动惩罚", "$local.gap", 2, "MUL", "SET_SKILL_STATE"
                 ]
               }
@@ -1270,8 +1270,8 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "暗涌", "STATUS_COUNT", "$event.target", "光涌", "STATUS_COUNT", "SUB", 0, "MAX", "diff", "STORE",
-                      3, "base", "STORE", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $self $event.target 光涌 1",
+                      "$event.target", "DarkSurge", "STATUS_COUNT", "$event.target", "LightSurge", "STATUS_COUNT", "SUB", 0, "MAX", "diff", "STORE",
+                      3, "base", "STORE", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $self $event.target LightSurge 1",
                       "moved", "STORE", "$self", "光暗转移中", false, "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}},
                       "PUBLISH", "$local.moved", 0, "GT",
                       [
@@ -1299,8 +1299,8 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "暗涌", "STATUS_COUNT", "$event.target", "光涌", "STATUS_COUNT", "SUB", 0, "MAX", "diff", "STORE",
-                      3, "base", "STORE", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $self $event.target 光涌 1",
+                      "$event.target", "DarkSurge", "STATUS_COUNT", "$event.target", "LightSurge", "STATUS_COUNT", "SUB", 0, "MAX", "diff", "STORE",
+                      3, "base", "STORE", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $self $event.target LightSurge 1",
                       "moved", "STORE", "$self", "光暗转移中", false, "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}},
                       "PUBLISH", "$local.moved", 0, "GT",
                       [
@@ -1328,8 +1328,8 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "暗涌", "STATUS_COUNT", "$event.target", "光涌", "STATUS_COUNT", "SUB", 0, "MAX", "diff", "STORE",
-                      3, "base", "STORE", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $self $event.target 光涌 1",
+                      "$event.target", "DarkSurge", "STATUS_COUNT", "$event.target", "LightSurge", "STATUS_COUNT", "SUB", 0, "MAX", "diff", "STORE",
+                      3, "base", "STORE", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $self $event.target LightSurge 1",
                       "moved", "STORE", "$self", "光暗转移中", false, "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}},
                       "PUBLISH", "$local.moved", 0, "GT",
                       [
@@ -1357,8 +1357,8 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "暗涌", "STATUS_COUNT", "$event.target", "光涌", "STATUS_COUNT", "SUB", 0, "MAX", "diff", "STORE",
-                      5, "base", "STORE", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $self $event.target 光涌 1",
+                      "$event.target", "DarkSurge", "STATUS_COUNT", "$event.target", "LightSurge", "STATUS_COUNT", "SUB", 0, "MAX", "diff", "STORE",
+                      5, "base", "STORE", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $self $event.target LightSurge 1",
                       "moved", "STORE", "$self", "光暗转移中", false, "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}},
                       "PUBLISH", "$local.moved", 0, "GT",
                       [
@@ -1394,8 +1394,8 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "光涌", "STATUS_COUNT", "$event.target", "暗涌", "STATUS_COUNT", "SUB", 0, "MAX", "diff", "STORE",
-                      3, "base", "STORE", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $self $event.target 暗涌 1",
+                      "$event.target", "LightSurge", "STATUS_COUNT", "$event.target", "DarkSurge", "STATUS_COUNT", "SUB", 0, "MAX", "diff", "STORE",
+                      3, "base", "STORE", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $self $event.target DarkSurge 1",
                       "moved", "STORE", "$self", "光暗转移中", false, "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}},
                       "PUBLISH", "$local.moved", 0, "GT",
                       [
@@ -1452,8 +1452,8 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "光涌", "STATUS_COUNT", "$event.target", "暗涌", "STATUS_COUNT", "SUB", 0, "MAX", "diff", "STORE",
-                      4, "base", "STORE", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $self $event.target 暗涌 1",
+                      "$event.target", "LightSurge", "STATUS_COUNT", "$event.target", "DarkSurge", "STATUS_COUNT", "SUB", 0, "MAX", "diff", "STORE",
+                      4, "base", "STORE", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $self $event.target DarkSurge 1",
                       "moved", "STORE", "$self", "光暗转移中", false, "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}},
                       "PUBLISH", "$local.moved", 0, "GT",
                       [
@@ -1483,9 +1483,9 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "光涌", "STATUS_COUNT", "$event.target", "暗涌", "STATUS_COUNT", "SUB", 0, "MAX", "diff", "STORE",
+                      "$event.target", "LightSurge", "STATUS_COUNT", "$event.target", "DarkSurge", "STATUS_COUNT", "SUB", 0, "MAX", "diff", "STORE",
                       "$event.hit_origin", "冬韵追加", "EQ", [1], [4], "IF_ELSE", "base", "STORE", "$self", "光暗转移中", true,
-                      "SET_CHARACTER_STATE", "TRANSFER_STATUS $self $event.target 暗涌 1", "moved", "STORE", "$self", "光暗转移中", false,
+                      "SET_CHARACTER_STATE", "TRANSFER_STATUS $self $event.target DarkSurge 1", "moved", "STORE", "$self", "光暗转移中", false,
                       "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}}, "PUBLISH", "$local.moved", 0, "GT",
                       [
                         "$event.target", "$local.base", "$local.diff", "ADD",
@@ -1503,9 +1503,9 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $self $event.target 暗涌 2", "moved", "STORE",
+                      "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $self $event.target DarkSurge 2", "moved", "STORE",
                       "$self", "光暗转移中", false, "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}}, "PUBLISH", "$self",
-                      "黑白共舞", "STATUS_COUNT", [3,[true],["$event.die","damage_only","冬韵追加","QUEUE_HIT"],"REPEAT_WHILE"], "WHEN"
+                      "BlackWhiteDance", "STATUS_COUNT", [3,[true],["$event.die","damage_only","冬韵追加","QUEUE_HIT"],"REPEAT_WHILE"], "WHEN"
                     ]
                   }
                 }
@@ -1525,8 +1525,8 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "暗涌", "STATUS_COUNT", "$event.target", "光涌", "STATUS_COUNT", "SUB", 0, "MAX", "diff", "STORE",
-                      2, "base", "STORE", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $self $event.target 光涌 1",
+                      "$event.target", "DarkSurge", "STATUS_COUNT", "$event.target", "LightSurge", "STATUS_COUNT", "SUB", 0, "MAX", "diff", "STORE",
+                      2, "base", "STORE", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $self $event.target LightSurge 1",
                       "moved", "STORE", "$self", "光暗转移中", false, "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}},
                       "PUBLISH", "$local.moved", 0, "GT",
                       [
@@ -1545,9 +1545,9 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$self", "灰界", "$event.card.instantiated_dice",
+                      "$self", "GrayRealm", "$event.card.instantiated_dice",
                       ["$event.item",null,"IS",[false],["$event.item.landed_hits",0,"GT"],"IF_ELSE"], "FILTER", "SIZE",
-                      "SPEND_STATUS", "$event.target", "暗涌", "STATUS_COUNT", 4, "CEIL_DIV", "penalty", "STORE",
+                      "SPEND_STATUS", "$event.target", "DarkSurge", "STATUS_COUNT", 4, "CEIL_DIV", "penalty", "STORE",
                       "$event.target.player", 0, "$local.penalty", "SUB", "NEXT_TURN_COST",
                       {
                         "schedule": {
@@ -1559,7 +1559,7 @@
                           "uses": 1,
                           "require_source_alive": false,
                           "require_target_alive": true,
-                          "then": ["$event.target","虚弱","$event.scheduled.capture.penalty","STATUS"],
+                          "then": ["$event.target","Weakness","$event.scheduled.capture.penalty","STATUS"],
                           "capture": {"penalty":"$local.penalty"}
                         }
                       }
@@ -1583,8 +1583,8 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "光涌", "STATUS_COUNT", "$self", "暗涌", "STATUS_COUNT", "SUB", 0, "MAX", "gap", "STORE", "$local.gap", 0,
-                  "GT", ["$player","$local.gap",2,"FLOOR_DIV",2,"MIN","TURN_COST_ADD","$self","置卡或换卡机会",1,"ABILITY_EFFECT"],
+                  "$self", "LightSurge", "STATUS_COUNT", "$self", "DarkSurge", "STATUS_COUNT", "SUB", 0, "MAX", "gap", "STORE", "$local.gap", 0,
+                  "GT", ["$player","$local.gap",2,"FLOOR_DIV",2,"MIN","TURN_COST_ADD","$self","PlaceOrReplaceCard",1,"ABILITY_EFFECT"],
                   "WHEN"
                 ]
               }
@@ -1595,9 +1595,9 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "$self", "暗涌", "all",
+                  "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "$self", "DarkSurge", "all",
                   {"call":"SPEND_STATUS","result":"result","default":0}, "used", "STORE", "$self", "暗笼封存", "$self.rule_state",
-                  "暗笼封存", 0, "LOOKUP", "$local.used", "ADD", "SET_CHARACTER_STATE", "$self", "暗笼", "$local.used", "STATUS",
+                  "暗笼封存", 0, "LOOKUP", "$local.used", "ADD", "SET_CHARACTER_STATE", "$self", "DarkCage", "$local.used", "STATUS",
                   "$self", "光暗转移中", false, "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}}, "PUBLISH"
                 ]
               }
@@ -1608,8 +1608,8 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$event.target", "暗涌", "STATUS_COUNT", "quantity", "STORE", "$self", "光暗转移中", true, "SET_CHARACTER_STATE",
-                  "TRANSFER_STATUS $event.target $self 暗涌 $local.quantity", "moved", "STORE", "$self", "光暗转移中", false,
+                  "$event.target", "DarkSurge", "STATUS_COUNT", "quantity", "STORE", "$self", "光暗转移中", true, "SET_CHARACTER_STATE",
+                  "TRANSFER_STATUS $event.target $self DarkSurge $local.quantity", "moved", "STORE", "$self", "光暗转移中", false,
                   "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}}, "PUBLISH"
                 ]
               }
@@ -1631,7 +1631,7 @@
                   "description": "本骰基础值增加自身光涌与灰界之和。",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.die","$self","光涌","STATUS_COUNT","$self","灰界","STATUS_COUNT","ADD","DIE_BASE_ADD"]
+                    "code": ["$event.die","$self","LightSurge","STATUS_COUNT","$self","GrayRealm","STATUS_COUNT","ADD","DIE_BASE_ADD"]
                   }
                 },
                 {
@@ -1659,14 +1659,14 @@
                 "op": "program",
                 "code": [
                   "$event.target", "DUP", "NOT", ["POP","$event.card","SELECT_SKILL_TARGET"], "WHEN", "recipient", "STORE",
-                  "$local.recipient", "暗涌", "STATUS_COUNT", 3, "FLOOR_DIV", "SUB", 0, "MAX"
+                  "$local.recipient", "DarkSurge", "STATUS_COUNT", 3, "FLOOR_DIV", "SUB", 0, "MAX"
                 ]
               }
             },
             {
               "trigger": "after_skill_use",
               "description": "消耗6灰界。",
-              "operation": {"op":"program","code":["$self","灰界",6,"SPEND_STATUS"]}
+              "operation": {"op":"program","code":["$self","GrayRealm",6,"SPEND_STATUS"]}
             },
             {
               "trigger": "BEFORE DESTROY",
@@ -1697,8 +1697,8 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "光涌", "STATUS_COUNT", "$event.target", "暗涌", "STATUS_COUNT", "SUB", 0, "MAX", "diff", "STORE",
-                      2, "base", "STORE", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $self $event.target 暗涌 1",
+                      "$event.target", "LightSurge", "STATUS_COUNT", "$event.target", "DarkSurge", "STATUS_COUNT", "SUB", 0, "MAX", "diff", "STORE",
+                      2, "base", "STORE", "$self", "光暗转移中", true, "SET_CHARACTER_STATE", "TRANSFER_STATUS $self $event.target DarkSurge 1",
                       "moved", "STORE", "$self", "光暗转移中", false, "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}},
                       "PUBLISH", "$local.moved", 0, "GT",
                       [
@@ -1718,10 +1718,10 @@
                     "op": "program",
                     "code": [
                       "$event.card", "幻灭保护", true, "SET_SKILL_STATE", "$event.card", "幻灭下骰", "$event.card", "NEXT_DIE_ON_CARD",
-                      "SET_SKILL_STATE", "$self", "黑白共舞", "STATUS_COUNT",
+                      "SET_SKILL_STATE", "$self", "BlackWhiteDance", "STATUS_COUNT",
                       [
-                        "$self", "灰界", "STATUS_COUNT", "quantity", "STORE", "$self", "光暗转移中", true, "SET_CHARACTER_STATE",
-                        "TRANSFER_STATUS $event.target $self 光涌 $local.quantity", "moved", "STORE", "$self", "光暗转移中", false,
+                        "$self", "GrayRealm", "STATUS_COUNT", "quantity", "STORE", "$self", "光暗转移中", true, "SET_CHARACTER_STATE",
+                        "TRANSFER_STATUS $event.target $self LightSurge $local.quantity", "moved", "STORE", "$self", "光暗转移中", false,
                         "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}}, "PUBLISH"
                       ],
                       "WHEN"
@@ -1731,7 +1731,7 @@
                 {
                   "trigger": "on_clash_lose",
                   "description": "共舞时驻留。",
-                  "when": [{"left":{"field":"$self.statuses","key":"黑白共舞","default":0},"op":"ge","right":1}],
+                  "when": [{"left":{"field":"$self.statuses","key":"BlackWhiteDance","default":0},"op":"ge","right":1}],
                   "operation": {"op":"program","code":["$event.die","full",null,"QUEUE_HIT"]}
                 }
               ],
@@ -1749,7 +1749,7 @@
                   "authority": "最高话语权",
                   "when": [
                     {"left":{"field":"$event.card.use_state","key":"幻灭保护","default":false},"op":"eq","right":true},
-                    {"left":{"field":"$self.statuses","key":"光涌","default":0},"op":"ge","right":6}
+                    {"left":{"field":"$self.statuses","key":"LightSurge","default":0},"op":"ge","right":6}
                   ],
                   "operation": {"op":"program","code":["$event.die","幻灭最高权",true,"SET_DIE_STATE"]}
                 },
@@ -1764,9 +1764,9 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "暗涌", "STATUS_COUNT", "$event.target", "光涌", "STATUS_COUNT", "SUB", 0, "MAX", "diff", "STORE",
-                      10, "$self", "光涌", "STATUS_COUNT", "ADD", "base", "STORE", "$self", "光暗转移中", true, "SET_CHARACTER_STATE",
-                      "TRANSFER_STATUS $self $event.target 光涌 1", "moved", "STORE", "$self", "光暗转移中", false, "SET_CHARACTER_STATE",
+                      "$event.target", "DarkSurge", "STATUS_COUNT", "$event.target", "LightSurge", "STATUS_COUNT", "SUB", 0, "MAX", "diff", "STORE",
+                      10, "$self", "LightSurge", "STATUS_COUNT", "ADD", "base", "STORE", "$self", "光暗转移中", true, "SET_CHARACTER_STATE",
+                      "TRANSFER_STATUS $self $event.target LightSurge 1", "moved", "STORE", "$self", "光暗转移中", false, "SET_CHARACTER_STATE",
                       "angel_balance_marks", {"literal":{}}, "PUBLISH", "$local.moved", 0, "GT",
                       [
                         "$event.target", "$local.base", "$local.diff", "ADD",
@@ -1789,9 +1789,9 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "暗涌", "STATUS_COUNT", "$event.target", "光涌", "STATUS_COUNT", "SUB", 0, "MAX", "diff", "STORE",
-                      10, "$self", "光涌", "STATUS_COUNT", "ADD", "base", "STORE", "$self", "光暗转移中", true, "SET_CHARACTER_STATE",
-                      "TRANSFER_STATUS $self $event.target 光涌 1", "moved", "STORE", "$self", "光暗转移中", false, "SET_CHARACTER_STATE",
+                      "$event.target", "DarkSurge", "STATUS_COUNT", "$event.target", "LightSurge", "STATUS_COUNT", "SUB", 0, "MAX", "diff", "STORE",
+                      10, "$self", "LightSurge", "STATUS_COUNT", "ADD", "base", "STORE", "$self", "光暗转移中", true, "SET_CHARACTER_STATE",
+                      "TRANSFER_STATUS $self $event.target LightSurge 1", "moved", "STORE", "$self", "光暗转移中", false, "SET_CHARACTER_STATE",
                       "angel_balance_marks", {"literal":{}}, "PUBLISH", "$local.moved", 0, "GT",
                       [
                         "$event.target", "$local.base", "$local.diff", "ADD",
@@ -1811,8 +1811,8 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$self", "光涌", "STATUS_COUNT", "quantity", "STORE", "$self", "光暗转移中", true, "SET_CHARACTER_STATE",
-                      "TRANSFER_STATUS $self $event.target 光涌 $local.quantity", "moved", "STORE", "$self", "光暗转移中", false,
+                      "$self", "LightSurge", "STATUS_COUNT", "quantity", "STORE", "$self", "光暗转移中", true, "SET_CHARACTER_STATE",
+                      "TRANSFER_STATUS $self $event.target LightSurge $local.quantity", "moved", "STORE", "$self", "光暗转移中", false,
                       "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}}, "PUBLISH", "$event.opponent_card", "DESTROY"
                     ]
                   },
@@ -1824,8 +1824,8 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$self", "光涌", "STATUS_COUNT", "quantity", "STORE", "$self", "光暗转移中", true, "SET_CHARACTER_STATE",
-                      "TRANSFER_STATUS $self $event.target 光涌 $local.quantity", "moved", "STORE", "$self", "光暗转移中", false,
+                      "$self", "LightSurge", "STATUS_COUNT", "quantity", "STORE", "$self", "光暗转移中", true, "SET_CHARACTER_STATE",
+                      "TRANSFER_STATUS $self $event.target LightSurge $local.quantity", "moved", "STORE", "$self", "光暗转移中", false,
                       "SET_CHARACTER_STATE", "angel_balance_marks", {"literal":{}}, "PUBLISH", "$event.opponent_card", "DESTROY"
                     ]
                   },
@@ -1881,30 +1881,30 @@
                 "right": 0
               },
               "op": "add",
-              "right": {"field":"$self.statuses","key":"黑白共舞","default":0}
+              "right": {"field":"$self.statuses","key":"BlackWhiteDance","default":0}
             },
             "op": "min",
             "right": 3
           },
-          "else": {"field":"$self.statuses","key":"黑白共舞","default":0}
+          "else": {"field":"$self.statuses","key":"BlackWhiteDance","default":0}
         },
         "description": "每快2速度无视1级远程，共舞额外1层，至多3。"
       }
     }
   ],
   "status_entries": {
-    "暗笼": [
+    "DarkCage": [
       {
         "trigger": "BEFORE ATTEMPT_HIT",
         "subject": "target",
         "protection": true,
         "description": "即将命中时消耗1暗笼，取消此次命中。",
-        "operation": {"op":"program","code":["$self","暗笼",1,"SPEND_STATUS",{"op":"cancel"}]}
+        "operation": {"op":"program","code":["$self","DarkCage",1,"SPEND_STATUS",{"op":"cancel"}]}
       },
       {
         "trigger": "on_turn_end",
         "description": "暗笼减少1层。",
-        "operation": {"op":"program","code":["$self","暗笼",1,"SPEND_STATUS"]}
+        "operation": {"op":"program","code":["$self","DarkCage",1,"SPEND_STATUS"]}
       }
     ]
   }

@@ -64,7 +64,7 @@ class LanQingTests(unittest.TestCase):
         card = self.training(self.actor, 5)
         card.dice[0]["multiplier"] = 2
         die = card.get_current_die(self.game)
-        self.actor.add_status("强壮", 3)
+        self.actor.add_status("Strength", 3)
         self.place(card)
         from entry.entry import Entry
         path = []
@@ -97,12 +97,12 @@ class LanQingTests(unittest.TestCase):
             operation=lambda ctx: writes.append(ctx.event["status"]))])
         self.fight()
         self.assertEqual([c.instantiated_dice[0].final_score for c in (first, second)], [10, 12])
-        self.assertEqual(writes, ["电叉·极锐刺·活化"] * 2)
+        self.assertEqual(writes, ["ArcNeedleThrustActive"] * 2)
         self.assertNotIn("涌流灌注", self.actor.status_rules)
         self.assertEqual(self.actor.turn_state["涌流灌注"], 4)
         public = Displayer(self.game)
         view = public.snapshot()["players"][0]["characters"][0]
-        self.assertEqual(view["statuses"], {"电叉·极锐刺·活化": 1})
+        self.assertEqual(view["statuses"], {"ArcNeedleThrustActive": 1})
         self.assertEqual(view["passive_values"]["涌流灌注"], 4)
         self.assertEqual(actor_view(view)["passive_values"]["涌流灌注"], 4)
         for actor, kind, expected in ((self.actor, "slash", 11), (self.actor, "blank", 7),
@@ -115,7 +115,7 @@ class LanQingTests(unittest.TestCase):
         self.game.start_turn()
         view = public.snapshot()["players"][0]["characters"][0]
         self.assertNotIn("涌流灌注", view["passive_values"])
-        self.assertEqual(view["statuses"]["电叉·极锐刺·活化"], 1)
+        self.assertEqual(view["statuses"]["ArcNeedleThrustActive"], 1)
         die = self.training(self.actor, 0).get_current_die(self.game)
         self.assertEqual(die.resolve_value(OpCode.RESOLVE_FINAL_SCORE, 7), 7)
 
@@ -124,7 +124,7 @@ class LanQingTests(unittest.TestCase):
         self.place(self.cards["lan_turn"])
         self.fight()
         self.assertNotIn("涌流灌注", self.actor.turn_state)
-        self.assertNotIn("电叉·极锐刺·活化", self.actor.statuses)
+        self.assertNotIn("ArcNeedleThrustActive", self.actor.statuses)
 
     def test_infusion_follows_the_borrower_after_the_card_changes_hands(self):
         borrowed = self.cards["lan_turn"]
@@ -143,30 +143,30 @@ class LanQingTests(unittest.TestCase):
 
     def test_paralysis_samples_only_combat_rolls_before_clamping_or_final_bonuses(self):
         die = self.training(self.actor, 5).get_current_die(self.game)
-        self.actor.add_status("麻痹", 2)
+        self.actor.add_status("Paralysis", 2)
         with patch.object(self.game.rng, "randint", side_effect=[3, 4, 4, 1, 4, 2]) as rng:
             self.actor.roll_speed()
-            self.assertEqual(self.actor.statuses["麻痹"], 2)
+            self.assertEqual(self.actor.statuses["Paralysis"], 2)
             self.assertEqual((die.roll(), die.value), (6, 1))
-            self.assertEqual(self.actor.statuses["麻痹"], 1)
+            self.assertEqual(self.actor.statuses["Paralysis"], 1)
             self.assertEqual((die.roll(), die.value), (8, 3))
-            self.assertNotIn("麻痹", self.actor.statuses)
+            self.assertNotIn("Paralysis", self.actor.statuses)
             self.assertEqual(die.roll(), 7)
             self.assertEqual(rng.call_count, 6)
 
     def test_each_target_gets_its_own_hit_and_stagger_receipt(self):
         other = self.dummy(self.right, "乙敌")
-        self.enemy.add_status("失衡", 20)
+        self.enemy.add_status("Stagger", 20)
         for enemy in (self.enemy, other):
-            enemy.add_status("电击", 1)
+            enemy.add_status("Shock", 1)
         card = self.place(self.cards["lan_end"])
         with self.game.context.collect_facts() as facts:
             self.fight()
         hits = [data["target"] for kind, data in facts if kind == "hit"]
         self.assertEqual(hits, [self.enemy.combat_name] * 3 + [other.combat_name])
         self.assertEqual(card.instantiated_dice[2].landed_hits, 2)
-        self.assertEqual([a.statuses["麻痹"] for a in (self.enemy, other)], [4, 4])
-        self.assertEqual([a.statuses["电流"] for a in (self.enemy, other)], [5, 3])
+        self.assertEqual([a.statuses["Paralysis"] for a in (self.enemy, other)], [4, 4])
+        self.assertEqual([a.statuses["Current"] for a in (self.enemy, other)], [5, 3])
         # First hit succeeds at 20, removes five, then grants its printed three.
         checks = [data["before"] for kind, data in facts if kind == "status_check" and data["check"] == "stagger"]
         self.assertEqual(checks, [20, 19, 1])
@@ -177,13 +177,13 @@ class LanQingTests(unittest.TestCase):
         for base, bonus, stacks, expected, grade in (
                 (1, 0, 2, 1, "normal"), (2, 0, 1, 4, "pierce"), (1, 1, 1, 3, "pierce")):
             with self.subTest(base=base, bonus=bonus):
-                self.enemy.clear_status("致命失衡")
-                self.enemy.add_status("致命失衡", 2)
+                self.enemy.clear_status("FatalStagger")
+                self.enemy.add_status("FatalStagger", 2)
                 self.enemy.begin_dice_round()
                 self.enemy.shield = 15
                 with ctx.collect_facts() as facts, ctx.binding(hit_modifiers=[("damage_add", bonus, "normal")]):
                     actual = ctx.deal_damage(self.actor, self.enemy, base, damage_part=True, damage_die=die)
-                self.assertEqual((actual, self.enemy.statuses["致命失衡"]), (expected, stacks))
+                self.assertEqual((actual, self.enemy.statuses["FatalStagger"]), (expected, stacks))
                 segment = next(data for kind, data in facts if kind == "direct_damage")
                 self.assertEqual((segment["grade"], segment["lost"]), (grade, 0 if grade == "normal" else expected))
 
@@ -192,8 +192,8 @@ class LanQingTests(unittest.TestCase):
             with self.subTest(stacks=stacks, fatal=fatal):
                 self.start_game()
                 other = self.dummy(self.right, "失衡持有者")
-                self.enemy.add_status("失衡", stacks)
-                other.add_status("致命失衡", fatal)
+                self.enemy.add_status("Stagger", stacks)
+                other.add_status("FatalStagger", fatal)
                 card = self.place(self.cards["lan_end"])
                 self.place(self.training(self.enemy, -50, -50, -50))
                 self.fight()
@@ -206,7 +206,7 @@ class LanQingTests(unittest.TestCase):
                 self.start_game()
                 leaf = self.cards["lan_leaf_3"]
                 self.assertEqual(leaf.effective_range, 0)
-                self.actor.add_status("深秋·风卷残叶·活化", 1)
+                self.actor.add_status("AutumnGaleActive", 1)
                 self.place(leaf)
                 self.assertEqual(leaf.effective_range, 3)
                 opposing = self.training(self.enemy, -50, -50)
@@ -227,9 +227,9 @@ class LanQingTests(unittest.TestCase):
                                  [] if blocked else ["pierce"])
                 self.assertEqual(self.enemy.hp, 80 if blocked else 77)
                 self.assertIn(leaf, self.left.cardspace.hand.content)
-                self.assertNotIn("深秋·风卷残叶·活化", self.actor.statuses)
+                self.assertNotIn("AutumnGaleActive", self.actor.statuses)
 
-    def test_end_snow_cost_range_and_old_activation_name(self):
+    def test_end_snow_cost_range_and_rejects_unregistered_activation(self):
         self.left.max_cost = 1
         self.actor.independent_cost = 0
         end = self.place(self.cards["lan_end"])
@@ -237,9 +237,10 @@ class LanQingTests(unittest.TestCase):
         self.fight()
         self.assertEqual(self.left.available_cost, 0)
         self.assertEqual([d.roll_max for d in end.instantiated_dice], [12, 12, 8])
-        self.assertEqual(self.actor.statuses["残雪·幽蓝流光·活化"], 1)
-        self.actor.add_status("残雪·幽兰流光·活化", 1)
-        self.assertEqual(self.actor.statuses["残雪·幽蓝流光·活化"], 1)
+        self.assertEqual(self.actor.statuses["SnowBlueGlimmerActive"], 1)
+        with self.assertRaises(ValueError):
+            self.actor.add_status("残雪·幽兰流光·活化", 1)
+        self.assertEqual(self.actor.statuses["SnowBlueGlimmerActive"], 1)
         self.assertNotIn("残雪·幽兰流光·活化", self.actor.statuses)
         self.assertEqual(self.cards["lan_light"].name, "残雪·幽蓝流光")
 
@@ -252,24 +253,24 @@ class LanQingTests(unittest.TestCase):
                 opponent.data["range_level"] = enemy_range
                 self.place(opponent)
                 self.fight()
-                self.assertEqual(self.actor.statuses.get("残雪·幽蓝流光·活化", 0), int(enemy_range == 0))
+                self.assertEqual(self.actor.statuses.get("SnowBlueGlimmerActive", 0), int(enemy_range == 0))
 
     def test_active_leaf_locks_die_level_base_final_and_clash_in_both_directions(self):
-        for status, stacks in (("骰子等级提升", 2), ("骰子等级降低", 5), (None, 0)):
+        for status, stacks in (("DieLevelUp", 2), ("DieLevelDown", 5), (None, 0)):
             with self.subTest(status=status):
                 self.start_game()
                 self.actor.rule_state.update({"风卷残叶骰级": 3, "永久基础值": 1})
                 if status:
                     self.actor.add_status(status, stacks)
-                self.actor.add_status("强壮", 2)
+                self.actor.add_status("Strength", 2)
                 self.actor.turn_state["涌流灌注"] = 2
-                self.actor.add_status("深秋·风卷残叶·活化", 1)
+                self.actor.add_status("AutumnGaleActive", 1)
                 leaf = self.place(self.cards["lan_leaf_3"])
                 opposing = self.training(self.enemy, -50)
                 opposing.data["range_level"] = 3
                 self.place(opposing)
                 normal = self.place(self.cards["lan_leaf_4"], 1)
-                delta = -8 if status == "骰子等级降低" else 8
+                delta = -8 if status == "DieLevelDown" else 8
                 bound, limit = (1, "VALUE_CEILING") if delta < 0 else (99, "VALUE_FLOOR")
                 self.game.context.register_entries(self.actor, [
                     dict(trigger="before_dice_use", subject="source", operation={"op":"program","code":[
@@ -300,11 +301,11 @@ class LanQingTests(unittest.TestCase):
         ctx = self.game.context
         ctx.register_entries(self.actor, [dict(trigger="BEFORE RESOLVE_ROLL_VALUE", subject="source",
             operation={"op":"program", "code":[2, "ADD"]})])
-        for ability, expected in (("优势次数", 5), ("劣势次数", 1)):
+        for ability, expected in (("Advantage", 5), ("Disadvantage", 1)):
             with self.subTest(ability=ability):
-                self.actor.add_status("深秋·风卷残叶·活化", 1)
+                self.actor.add_status("AutumnGaleActive", 1)
                 die = self.cards["lan_leaf_3"].get_current_die(self.game)
-                self.actor.add_status("麻痹", 2)
+                self.actor.add_status("Paralysis", 2)
                 self.actor.add_ability_effect(ability, 1)
                 # Samples are |6-1|=5 and |4-4|=0 (clamped to 1).
                 ctx.eval_block([die, "set", 2, OpCode.QUEUE_ROLL_UPDATE])
@@ -317,14 +318,14 @@ class LanQingTests(unittest.TestCase):
                     self.assertEqual(call.args, (1, 6))
                 ctx.eval_block([die, "add", 3, OpCode.UPDATE_ROLL])
                 self.assertEqual(die.value, expected)
-                self.assertNotIn("麻痹", self.actor.statuses)
+                self.assertNotIn("Paralysis", self.actor.statuses)
                 self.assertNotIn(ability, self.actor.ability_effects)
 
         ordinary = self.training(self.actor, 0).get_current_die(self.game)
-        self.actor.add_status("麻痹", 1)
+        self.actor.add_status("Paralysis", 1)
         with patch.object(self.game.rng, "randint", side_effect=[4, 3]):
             self.assertEqual(ordinary.roll(), 3)  # |4-3| then +2
-        self.assertNotIn("麻痹", self.actor.statuses)
+        self.assertNotIn("Paralysis", self.actor.statuses)
 
     def test_locked_die_keeps_its_printed_base_multiplier_and_final_bonus(self):
         card = self.training(self.actor, 2)
@@ -332,15 +333,15 @@ class LanQingTests(unittest.TestCase):
         die = card.get_current_die(self.game)
         die.add_levels(2)
         card.final_bonus = 12
-        self.actor.add_status("强壮", 3)
+        self.actor.add_status("Strength", 3)
         with patch.object(self.game.rng, "randint", return_value=4) as rng:
             self.assertEqual(die.roll(), (2 + 4) * 3 - 1)
         rng.assert_called_once_with(1, 4)
 
     def test_active_leafs_printed_piercing_damage_still_uses_damage_rules(self):
-        self.actor.add_status("深秋·风卷残叶·活化", 1)
+        self.actor.add_status("AutumnGaleActive", 1)
         self.place(self.cards["lan_leaf_3"])
-        self.enemy.add_status("致命失衡", 1)
+        self.enemy.add_status("FatalStagger", 1)
         self.enemy.shield = 2
         self.enemy.reinforced_shield = 2
         with self.game.context.collect_facts() as facts:
@@ -348,7 +349,7 @@ class LanQingTests(unittest.TestCase):
         damage, = [d for k, d in facts if k == "direct_damage"]
         self.assertEqual((damage["grade"], damage["amount"], damage["lost"]), ("pierce", 6, 4))
         self.assertEqual((self.enemy.hp, self.enemy.shield, self.enemy.reinforced_shield), (76, 0, 0))
-        self.assertNotIn("致命失衡", self.enemy.statuses)
+        self.assertNotIn("FatalStagger", self.enemy.statuses)
 
     def test_active_spike_win_loss_and_unopposed_dice(self):
         for opponent_bases, results, damage, bursts in (
@@ -358,7 +359,7 @@ class LanQingTests(unittest.TestCase):
                 ([], [None, None, None], [1, 1], [])):
             with self.subTest(results=results):
                 self.start_game()
-                self.actor.add_status("电叉·极锐刺·活化", 1)
+                self.actor.add_status("ArcNeedleThrustActive", 1)
                 spike = self.place(self.cards["lan_spike_3"])
                 if opponent_bases:
                     target = self.training(self.enemy, *opponent_bases)
@@ -375,7 +376,7 @@ class LanQingTests(unittest.TestCase):
                                   if k == "direct_damage" and d["target"] == self.enemy.combat_name],
                                  [(n, "pierce") for n in damage])
                 self.assertEqual(burst_positions, bursts)
-                self.assertEqual(self.enemy.statuses["电击"], 4)
+                self.assertEqual(self.enemy.statuses["Shock"], 4)
                 if opponent_bases:
                     self.assertTrue(target.destroyed)
 
@@ -383,7 +384,7 @@ class LanQingTests(unittest.TestCase):
         for destroy_tail in (False, True):
             with self.subTest(destroy_tail=destroy_tail):
                 self.start_game()
-                self.actor.add_status("电叉·极锐刺·活化", 1)
+                self.actor.add_status("ArcNeedleThrustActive", 1)
                 spike = self.place(self.cards["lan_spike_3"])
                 opposing = self.training(self.enemy, -50, -50, -50, -50)
                 opposing.data["range_level"] = 1
@@ -410,7 +411,7 @@ class LanQingTests(unittest.TestCase):
                 self.assertEqual(amounts, [1, 1, 1] if destroy_tail else [1, 1, 2, 1])
 
     def test_second_spike_repeat_uses_bonus_even_when_it_loses_without_damage(self):
-        self.actor.add_status("电叉·极锐刺·活化", 1)
+        self.actor.add_status("ArcNeedleThrustActive", 1)
         spike = self.place(self.cards["lan_spike_3"])
         opposing = self.training(self.enemy, -50, -50, 60, -50)
         opposing.data["range_level"] = 1
@@ -430,7 +431,7 @@ class LanQingTests(unittest.TestCase):
         cards = [self.training(self.enemy, n) for n in (1, 2, 3)]
         for card in cards:
             self.right.cardspace.hand.add_card(card)
-        self.enemy.add_status("电流", 17)
+        self.enemy.add_status("Current", 17)
         self.enemy.shield = 5
         self.game.finish_turn()
         self.assertEqual((self.enemy.hp, self.enemy.shield), (77, 2))
@@ -442,7 +443,7 @@ class LanQingTests(unittest.TestCase):
         self.assertEqual(self.right.cardspace.delayed_discard.content, [cards[2], cards[0]])
         self.game.finish_turn()
         self.assertEqual(self.right.cardspace.hand.content, [cards[1]])
-        self.assertNotIn("电流", self.enemy.statuses)
+        self.assertNotIn("Current", self.enemy.statuses)
 
     def test_destroyed_opponent_does_not_turn_the_promised_loss_into_a_win(self):
         card = self.place(self.cards["lan_open"])
@@ -454,7 +455,7 @@ class LanQingTests(unittest.TestCase):
         self.assertIsNone(enemy.instantiated_dice[0].clash_result)
         self.assertEqual(enemy.instantiated_dice[1].clash_result, "win")
         self.assertEqual((first.base_value, second.base_value), (0, 2))
-        self.assertEqual(self.enemy.statuses.get("电击"), 2)
+        self.assertEqual(self.enemy.statuses.get("Shock"), 2)
 
     def test_snow_passive_combines_die_growth_and_this_turns_first_loss(self):
         self.place(self.cards["lan_light"])
@@ -520,7 +521,7 @@ class LanQingTests(unittest.TestCase):
             self.assertEqual(self.actor.max_duels, expected)
 
     def test_shared_charge_is_spent_by_one_copy_and_the_current_form_finishes(self):
-        key = "电叉·回环舞·活化"
+        key = "ArcLoopDanceActive"
         self.actor.add_status(key, 1)
         self.actor.add_status(key, 1)
         first, second = self.cards["lan_dance_3"], self.cards["lan_dance_2"]
@@ -533,8 +534,8 @@ class LanQingTests(unittest.TestCase):
         self.assertIn(second, self.left.cardspace.hand.content)
 
     def test_ultimate_counts_names_and_excludes_itself_in_the_other_branch(self):
-        names = ["电叉·回环舞·活化", "电叉·极锐刺·活化", "深秋·风卷残叶·活化"]
-        own = "残雪·幽蓝流光·活化"
+        names = ["ArcLoopDanceActive", "ArcNeedleThrustActive", "AutumnGaleActive"]
+        own = "SnowBlueGlimmerActive"
         for prior, charged in ((1, False), (2, False), (0, True), (3, True)):
             with self.subTest(prior=prior, charged=charged):
                 self.start_game()
@@ -550,7 +551,7 @@ class LanQingTests(unittest.TestCase):
                 self.assertEqual([self.actor.statuses.get(k, 0) for k in names], [0 if activated_itself else 1] * 3)
 
     def test_moved_tail_resumes_its_original_use_in_an_empty_friendly_slot(self):
-        self.actor.add_status("电叉·极锐刺·活化", 1)
+        self.actor.add_status("ArcNeedleThrustActive", 1)
         skill = self.place(self.cards["lan_spike_2"])
         self.place(self.training(self.enemy, -50))
         other = self.dummy(self.right, "末场目标")
@@ -567,10 +568,10 @@ class LanQingTests(unittest.TestCase):
         self.assertEqual(self.actor.used_duels, 1)
         self.game.turn_number += 1
         self.game.context.dispatch_pipeline("on_turn_prepared")
-        self.assertEqual(other.statuses["电击"], 2)
+        self.assertEqual(other.statuses["Shock"], 2)
 
     def test_destroying_the_physical_card_in_its_old_slot_cancels_the_moved_die(self):
-        self.actor.add_status("电叉·极锐刺·活化", 1)
+        self.actor.add_status("ArcNeedleThrustActive", 1)
         skill = self.place(self.cards["lan_spike_2"])
         self.place(self.training(self.enemy, -50))
         middle = self.place(self.training(self.enemy, 10), 1)
@@ -615,7 +616,7 @@ class LanQingTests(unittest.TestCase):
         spec = {"id":"sample", "name":"样本", "cost":4, "range_level":2, "entries":["DRAW 3"],
                 "dice":[{"type":"skip"}, {"type":"blunt", "level":4, "roll_max":10, "base_value":3,
                           "multiplier":2, "fixed_scores":True, "entries":["9物理"],
-                          "resource_cost":{"status":"电流", "amount":2}}]}
+                          "resource_cost":{"status":"Current", "amount":2}}]}
         rule = Entry.from_spec(self.actor, {"trigger":"on_skill_use", "operation":{"op":"program",
             "code":["$self", "副本", {"literal":spec}, "BLANK_SKILL_FACE", "SET_CHARACTER_STATE"]}})
         self.game.context._invoke(rule)
@@ -633,7 +634,7 @@ class LanQingTests(unittest.TestCase):
             with self.subTest(active=active):
                 self.start_game()
                 if active:
-                    self.actor.add_status("深秋·风卷残叶·活化", 1)
+                    self.actor.add_status("AutumnGaleActive", 1)
                 leaf = self.place(self.cards["lan_leaf_4" if active else "lan_leaf_3"])
                 opponent = self.place(self.training(self.enemy, -20, -20, -20))
                 with self.game.context.collect_facts() as facts:
@@ -652,7 +653,7 @@ class LanQingTests(unittest.TestCase):
             trigger="BEFORE RESOLVE_HIT", subject="target", operation={"op": "cancel"})])
         self.place(self.cards["lan_end"])
         self.fight()
-        self.assertEqual([actor.statuses.get("麻痹", 0) for actor in (self.enemy, shielded, last)], [3, 0, 3])
+        self.assertEqual([actor.statuses.get("Paralysis", 0) for actor in (self.enemy, shielded, last)], [3, 0, 3])
 
     def test_ultimate_duplicate_target_and_lethal_primary(self):
         for same, lethal in ((True, False), (False, False), (False, True)):

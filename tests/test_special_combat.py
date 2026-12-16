@@ -104,7 +104,7 @@ class SpecialCombatTests(unittest.TestCase):
         self.assertFalse(self.left.lost_duels)
         self.finish()
         # One vortex from actual damage during this duel. No evade heal or charge.
-        self.assertEqual((self.actor.hp, self.actor.statuses.get("涡流")), (4, 1))
+        self.assertEqual((self.actor.hp, self.actor.statuses.get("Vortex")), (4, 1))
         self.assertFalse(any(owner is self.actor for owner, key in self.game.context.turn_entry_uses))
         self.assertFalse(self.game.context._lasting_entries)
 
@@ -204,16 +204,16 @@ class SpecialCombatTests(unittest.TestCase):
         attack = self.in_hand(self.skill(self.foe, "单击", [die(damage=1)], anytime_play=["attack"]))
         self.start(original, defense)
         self.until("on_dice_clash")
-        self.actor.add_status("致命失衡", 4)
+        self.actor.add_status("FatalStagger", 4)
         parent_die = defense.instantiated_dice[0]
         self.game.context.deal_damage(self.foe, self.actor, 1, damage_die=parent_die)
-        self.assertEqual(self.actor.statuses["致命失衡"], 3)
-        self.actor.add_status("裂血", 3)
+        self.assertEqual(self.actor.statuses["FatalStagger"], 3)
+        self.actor.add_status("Bleed", 3)
         self.interrupt(attack, self.actor)
         while self.pipeline.interrupt_space is not None:
             self.game.next_step()
         # The interrupt's bleed deals 1. Its die deals 2 and spends the child round's charge.
-        self.assertEqual((self.actor.hp, self.actor.statuses["致命失衡"]), (25, 2))
+        self.assertEqual((self.actor.hp, self.actor.statuses["FatalStagger"]), (25, 2))
         self.game.context.deal_damage(self.foe, self.actor, 1, damage_die=parent_die)
-        self.assertEqual((self.actor.hp, self.actor.statuses["致命失衡"]), (23, 2))
+        self.assertEqual((self.actor.hp, self.actor.statuses["FatalStagger"]), (23, 2))
         self.finish()

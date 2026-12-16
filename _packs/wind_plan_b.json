@@ -1,11 +1,15 @@
 {
   "faction": "PlanB",
-  "turn_end_statuses": ["骰级免疫"],
+  "turn_end_statuses": ["DieLevelImmunity"],
+  "status_rules": {
+    "Vortex": {"display_name": "涡流"},
+    "DieLevelImmunity": {"display_name": "骰级免疫"}
+  },
   "status_entries": {
-    "涡流": [
+    "Vortex": [
       {
         "trigger": "BEFORE RESOLVE_CLASH_SCORE",
-        "operation": {"op":"program","code":["$event.value_ref","$self","涡流","STATUS_COUNT",10,"MIN","VALUE_FLOOR"]},
+        "operation": {"op":"program","code":["$event.value_ref","$self","Vortex","STATUS_COUNT",10,"MIN","VALUE_FLOOR"]},
         "description": "自身拼点点数至少为当前涡流层数，保底最多计入10点。"
       },
       {
@@ -13,7 +17,7 @@
         "operation": {
           "op": "program",
           "code": [
-            "$self", "涡流", 2, {"call":"SPEND_STATUS","result":"result","default":0}, "POP",
+            "$self", "Vortex", 2, {"call":"SPEND_STATUS","result":"result","default":0}, "POP",
             {
               "schedule": {
                 "event": "on_turn_prepared",
@@ -24,7 +28,7 @@
                 "uses": 1,
                 "require_source_alive": false,
                 "require_target_alive": true,
-                "then": ["$event.scheduled.target","骰子等级降低",1,"STATUS"]
+                "then": ["$event.scheduled.target","DieLevelDown",1,"STATUS"]
               }
             }
           ]
@@ -32,7 +36,7 @@
         "description": "【回合结束】消耗2层涡流，并在下回合获得1层骰子等级降低。"
       }
     ],
-    "骰级免疫": [
+    "DieLevelImmunity": [
       {
         "trigger": "BEFORE RESOLVE_DIE_LEVEL",
         "operation": {
@@ -88,7 +92,7 @@
           "entries": [
             {
               "trigger": "BEFORE RESOLVE_DIE_LEVEL",
-              "when": [{"left":{"field":"$self.statuses","key":"涡流","default":0},"op":"ge","right":1}],
+              "when": [{"left":{"field":"$self.statuses","key":"Vortex","default":0},"op":"ge","right":1}],
               "operation": {
                 "op": "program",
                 "code": [
@@ -101,7 +105,7 @@
             },
             {
               "trigger": "on_turn_start",
-              "operation": {"op":"program","code":["$game.turn_number",1,"EQ",["$self","涡流",4,"STATUS"],"WHEN"]},
+              "operation": {"op":"program","code":["$game.turn_number",1,"EQ",["$self","Vortex",4,"STATUS"],"WHEN"]},
               "description": "首个回合开始时获得4层涡流。"
             }
           ]
@@ -113,21 +117,21 @@
               "trigger": "on_clash_lose",
               "when": [{"left":"$event.die.type","op":"eq","right":"evade"}],
               "turn_limit": {"key": "drifting_evade", "count": 2},
-              "operation": ["HEAL 1", "STATUS 涡流 1 $self"],
+              "operation": ["HEAL 1", "STATUS Vortex 1 $self"],
               "description": "【拼点失败】自身闪避骰拼点失败、打平或跳过拼点时，回复1生命值并获得1层涡流，每回合合计至多2次。"
             },
             {
               "trigger": "on_clash_draw",
               "when": [{"left":"$event.die.type","op":"eq","right":"evade"}],
               "turn_limit": {"key": "drifting_evade", "count": 2},
-              "operation": ["HEAL 1", "STATUS 涡流 1 $self"],
+              "operation": ["HEAL 1", "STATUS Vortex 1 $self"],
               "description": "自身闪避骰拼点打平时同样触发翠流漂泊。"
             },
             {
               "trigger": "on_clash_skip",
               "when": [{"left":"$event.die.type","op":"eq","right":"evade"}],
               "turn_limit": {"key": "drifting_evade", "count": 2},
-              "operation": ["HEAL 1", "STATUS 涡流 1 $self"],
+              "operation": ["HEAL 1", "STATUS Vortex 1 $self"],
               "description": "自身闪避骰跳过拼点时同样触发翠流漂泊。"
             }
           ]
@@ -154,7 +158,7 @@
               {"trigger": "AFTER RESOLVE_HIT", "when": [{"left":"$event.result","op":"eq","right":true}], "operation": {"op":"program","code":["$event.card","first_die_hit",1,"SET_SKILL_STATE"]}, "description": "【命中时】使本技能在使用结束后回手。"}
             ]},
             {"type": "slash", "level": 3, "entries": [
-              {"trigger": "on_dice_hit", "operation": {"op":"program","code":["$self","涡流",1,"STATUS"]},
+              {"trigger": "on_dice_hit", "operation": {"op":"program","code":["$self","Vortex",1,"STATUS"]},
                "description": "【命中时】获得1层涡流。"}
             ]},
             {"type": "evade", "level": 2, "entries": [
@@ -178,7 +182,7 @@
                 "description": "对下一交锋目标进行单方面攻击。下一交锋没有目标时跳过此骰。"
               },
               "1物理",
-              {"trigger": "on_dice_hit", "operation": {"op":"program","code":["$event.target","骰子等级降低",1,"STATUS"]},
+              {"trigger": "on_dice_hit", "operation": {"op":"program","code":["$event.target","DieLevelDown",1,"STATUS"]},
                "description": "【命中时】施加1层骰子等级降低。"}
             ]}
           ]
@@ -198,7 +202,7 @@
                   [
                     "$local.skill_recipient", "enemy", "STORE", {"local":"enemy"},
                     [
-                      {"local":"enemy"}, "涡流", "STATUS_COUNT", 1, "GE",
+                      {"local":"enemy"}, "Vortex", "STATUS_COUNT", 1, "GE",
                       ["$event.card","vortex_target",{"local":"enemy"},"SET_SKILL_STATE"], "WHEN"
                     ],
                     "WHEN"
@@ -227,7 +231,7 @@
                 "code": [
                   "$event.card.use_state", "vortex_target", null, "LOOKUP", "enemy", "STORE",
                   {"local":"enemy"},
-                  [{"local":"enemy"},"涡流",1,{"call":"SPEND_STATUS","result":"result","default":0},"POP"],
+                  [{"local":"enemy"},"Vortex",1,{"call":"SPEND_STATUS","result":"result","default":0},"POP"],
                   "WHEN"
                 ]
               },
@@ -241,11 +245,11 @@
             ]},
             {"type": "block", "level": 3, "entries": [
               {"trigger": "on_clash_win", "operation": {"op": "program", "code": [
-                "$self", "涡流", 1, "STATUS", "$self", "normal", 1, "SHIELD"
+                "$self", "Vortex", 1, "STATUS", "$self", "normal", 1, "SHIELD"
               ]}, "description": "【拼点胜利】获得1层涡流与1点护盾。"}
             ]},
             {"type": "pierce", "level": 4, "entries": ["1物理",
-              {"trigger": "on_dice_hit", "operation": {"op":"program","code":["$self","涡流",1,"STATUS"]},
+              {"trigger": "on_dice_hit", "operation": {"op":"program","code":["$self","Vortex",1,"STATUS"]},
                "description": "【命中时】获得1层涡流。"}
             ]}
           ]
@@ -267,7 +271,7 @@
               "when": [{"left":"$event.result","op":"ge","right":1}],
               "operation": {
                 "op": "program",
-                "code": ["$owner.use_state","gain_on_damage",false,"LOOKUP",["$self","涡流",1,"STATUS"],"WHEN"]
+                "code": ["$owner.use_state","gain_on_damage",false,"LOOKUP",["$self","Vortex",1,"STATUS"],"WHEN"]
               },
               "description": "本技能发动后，每次在本交锋受到伤害时获得1层涡流。"
             }
@@ -282,7 +286,7 @@
             {"type": "slash", "level": 3, "entries": ["0物理",
               {
                 "trigger": "before_dice_hit",
-                "when": [{"left":{"field":"$self.statuses","key":"涡流","default":0},"op":"ge","right":3}],
+                "when": [{"left":{"field":"$self.statuses","key":"Vortex","default":0},"op":"ge","right":3}],
                 "operation": {
                   "op": "program",
                   "code": ["$event.target","$event.hit_modifiers","damage_add",1,"normal","ADD_DAMAGE_MODIFIER"]
@@ -291,7 +295,7 @@
               }
             ]},
             {"type": "blunt", "level": 3, "entries": ["1物理",
-              {"trigger": "on_dice_hit", "operation": {"op":"program","code":["$event.target","涡流",1,"STATUS"]},
+              {"trigger": "on_dice_hit", "operation": {"op":"program","code":["$event.target","Vortex",1,"STATUS"]},
                "description": "【命中时】对目标施加1层涡流。"}
             ]}
           ]
@@ -304,7 +308,7 @@
             "trigger": "on_skill_use",
             "operation": {
               "op": "program",
-              "code": ["$self","涡流",2,{"call":"SPEND_STATUS","result":"result","default":0},"POP"]
+              "code": ["$self","Vortex",2,{"call":"SPEND_STATUS","result":"result","default":0},"POP"]
             },
             "description": "【使用时】消耗2层涡流。"
           }, {
@@ -337,7 +341,7 @@
                   "op": "program",
                   "damage_part": true,
                   "code": [
-                    "$self", "涡流", "STATUS_COUNT", 3, "FLOOR_DIV", 2, "MIN", "primary_bonus", "STORE",
+                    "$self", "Vortex", "STATUS_COUNT", 3, "FLOOR_DIV", 2, "MIN", "primary_bonus", "STORE",
                     "$player", "OPPONENT", {"field":"characters"}, ["$event.item.is_alive"], "FILTER",
                     "$event.target", "FIRST_IN_ORDER",
                     [
@@ -364,10 +368,10 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "涡流", "all", {"call":"SPEND_STATUS","result":"result","default":0}, "spent",
+                  "$self", "Vortex", "all", {"call":"SPEND_STATUS","result":"result","default":0}, "spent",
                   "STORE", {"local":"spent"}, 0, "GT",
                   [
-                    "$self", "强壮", {"local":"spent"}, "STATUS",
+                    "$self", "Strength", {"local":"spent"}, "STATUS",
                     {
                       "schedule": {
                         "event": "on_turn_prepared",
@@ -379,7 +383,7 @@
                         "require_source_alive": false,
                         "require_target_alive": true,
                         "capture": {"amount":"$local.spent"},
-                        "then": ["$event.scheduled.target","强壮","$event.scheduled.capture.amount","STATUS"]
+                        "then": ["$event.scheduled.target","Strength","$event.scheduled.capture.amount","STATUS"]
                       }
                     }
                   ],
@@ -390,7 +394,7 @@
             },
             {
               "trigger": "on_skill_use",
-              "operation": {"op":"program","code":["$self","骰级免疫",1,"STATUS"]},
+              "operation": {"op":"program","code":["$self","DieLevelImmunity",1,"STATUS"]},
               "description": "【使用时】本回合自身无视骰子等级增减效果。"
             }
           ],
@@ -403,7 +407,7 @@
                  "event": "on_turn_prepared", "source": "$self", "target": "$self",
                  "after_turns": 1, "through_turns": 1, "uses": 1,
                  "require_source_alive": false, "require_target_alive": true,
-                 "then": ["$event.scheduled.target","涡流",1,"STATUS"]
+                 "then": ["$event.scheduled.target","Vortex",1,"STATUS"]
                }},
                "description": "【命中时】在下回合获得1层涡流。"}
             ]},
@@ -412,7 +416,7 @@
                  "event": "on_turn_prepared", "source": "$self", "target": "$self",
                  "after_turns": 1, "through_turns": 1, "uses": 1,
                  "require_source_alive": false, "require_target_alive": true,
-                 "then": ["$event.scheduled.target","涡流",1,"STATUS"]
+                 "then": ["$event.scheduled.target","Vortex",1,"STATUS"]
                }},
                "description": "【命中时】在下回合获得1层涡流。"}
             ]},
@@ -430,7 +434,7 @@
                        "event": "on_turn_prepared", "source": "$self", "target": "$event.target",
                        "after_turns": 1, "through_turns": 1, "uses": 1,
                        "require_source_alive": false, "require_target_alive": true,
-                       "then": ["$event.scheduled.target","骰子等级降低",1,"STATUS"]
+                       "then": ["$event.scheduled.target","DieLevelDown",1,"STATUS"]
                      }}],
                     "FOR_EACH_TARGET"
                   ]

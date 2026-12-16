@@ -45,33 +45,33 @@ class SurveyorTests(unittest.TestCase):
 
     def test_tide_log_draws_and_only_refills_empty_calibration(self):
         self.game.context.dispatch_pipeline("on_turn_start")
-        self.assertEqual((self.surveyor.statuses["校准"], len(self.left.cardspace.hand.content)), (1, 1))
-        self.surveyor.add_status("校准", 1)
+        self.assertEqual((self.surveyor.statuses["Calibration"], len(self.left.cardspace.hand.content)), (1, 1))
+        self.surveyor.add_status("Calibration", 1)
         self.game.finish_turn()
         self.game.start_turn()
         self.game.context.dispatch_pipeline("on_turn_start")
-        self.assertEqual((self.surveyor.statuses["校准"], len(self.left.cardspace.hand.content)), (2, 2))
+        self.assertEqual((self.surveyor.statuses["Calibration"], len(self.left.cardspace.hand.content)), (2, 2))
 
     def test_sounding_supplies_the_following_transit_and_delays_bind(self):
         _, transit = self.play("试水标", "双标成线")
-        self.assertNotIn("校准", self.surveyor.statuses)
+        self.assertNotIn("Calibration", self.surveyor.statuses)
         self.assertEqual(transit.final_bonus, 2)
         self.assertEqual(self.target.hp, 26)
-        self.assertNotIn("束缚", self.target.statuses)
+        self.assertNotIn("Bind", self.target.statuses)
         self.game.finish_turn()
         self.game.start_turn()
-        self.assertEqual(self.target.statuses["束缚"], 1)
+        self.assertEqual(self.target.statuses["Bind"], 1)
 
     def test_melee_caps_calibration_and_funds_both_horizon_hits(self):
-        self.surveyor.add_status("校准", 2)
+        self.surveyor.add_status("Calibration", 2)
         self.play("收线换尺", "地平线回声")
-        self.assertEqual(self.surveyor.statuses["校准"], 1)
+        self.assertEqual(self.surveyor.statuses["Calibration"], 1)
         self.assertEqual(self.target.hp, 30 - 1 - 3 - 2)
 
     def test_horizon_keeps_the_last_stack_without_damage_bonus(self):
-        self.surveyor.add_status("校准", 1)
+        self.surveyor.add_status("Calibration", 1)
         self.play("地平线回声")
-        self.assertEqual(self.surveyor.statuses["校准"], 1)
+        self.assertEqual(self.surveyor.statuses["Calibration"], 1)
         self.assertEqual(self.target.hp, 30 - 2 - 1)
 
     def test_only_the_three_survey_shots_can_open_a_pre_reveal_duel(self):
@@ -94,4 +94,4 @@ class SurveyorTests(unittest.TestCase):
                 break
         self.assertFalse(self.game.pipeline.in_duel_phase)
         self.assertFalse(self.game.cards_revealed)
-        self.assertEqual((self.surveyor.statuses["校准"], self.target.hp), (1, 28))
+        self.assertEqual((self.surveyor.statuses["Calibration"], self.target.hp), (1, 28))

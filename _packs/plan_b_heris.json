@@ -47,11 +47,11 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$event.die", "命中前持有烧伤", "$event.target", "烧伤", "STATUS_COUNT", 0, "GT",
+                  "$event.die", "命中前持有烧伤", "$event.target", "Burn", "STATUS_COUNT", 0, "GT",
                   "SET_DIE_STATE", "$self.rule_state", "火焰之锤次数", 0, "LOOKUP", 2, "GE",
                   "$event.die.has_damage_part", "AND",
                   [
-                    "$event.target", "烧伤", "STATUS_COUNT", 8, "FLOOR_DIV", 2, "MIN", "amount", "STORE",
+                    "$event.target", "Burn", "STATUS_COUNT", 8, "FLOOR_DIV", 2, "MIN", "amount", "STORE",
                     "$event.target", "$event.hit_modifiers", "damage_add", "$local.amount", "normal",
                     "ADD_DAMAGE_MODIFIER"
                   ],
@@ -69,7 +69,7 @@
                   "LOOKUP", 2, "LT", "AND",
                   [
                     "$self", "火焰之锤次数", "$self.rule_state", "火焰之锤次数", 0, "LOOKUP", 1, "ADD",
-                    "SET_CHARACTER_STATE", "$event.target", "烧伤", 1, "STATUS"
+                    "SET_CHARACTER_STATE", "$event.target", "Burn", 1, "STATUS"
                   ],
                   "WHEN"
                 ]
@@ -82,7 +82,7 @@
           "entries": [{
             "trigger": "AFTER ACTIVATE_STATUS", "subject": "ally",
             "when": [
-              {"left":"$event.status","op":"eq","right":"烧伤"},
+              {"left":"$event.status","op":"eq","right":"Burn"},
               {"left":"$event.activation_kind","op":"eq","right":"ignite"},
               {"left":"$event.result","op":"eq","right":true}
             ],
@@ -109,7 +109,7 @@
         {
           "name": "能源聚集",
           "entries": [{
-            "trigger": "on_status_changed", "subject": "target", "when": [{"left":"$event.status","op":"eq","right":"能源"}],
+            "trigger": "on_status_changed", "subject": "target", "when": [{"left":"$event.status","op":"eq","right":"Energy"}],
             "description": "每累计实际消耗8能源，获得1凝聚。余数跨回合保留。",
             "operation": {
               "op": "program",
@@ -119,7 +119,7 @@
                   "$self.rule_state", "能源消耗余量", 0, "LOOKUP", "$event.actual_delta", "SUB", "total",
                   "STORE", "DIVMOD $local.total 8", "remainder", "STORE", "earned", "STORE", "$self",
                   "能源消耗余量", "$local.remainder", "SET_CHARACTER_STATE", {"local":"earned"}, 0, "GT",
-                  ["$self","凝聚",{"local":"earned"},"STATUS"], "WHEN"
+                  ["$self","Concentration",{"local":"earned"},"STATUS"], "WHEN"
                 ],
                 "WHEN"
               ]
@@ -135,7 +135,7 @@
             "description": "【使用时】消耗2能源。",
             "operation": {
               "op": "program",
-              "code": ["$self","能源",2,{"call":"SPEND_STATUS","result":"result","default":0},"POP"]
+              "code": ["$self","Energy",2,{"call":"SPEND_STATUS","result":"result","default":0},"POP"]
             }
           }],
           "dice": [
@@ -145,7 +145,7 @@
                "operation": {
                  "op": "program",
                  "code": [
-                   "$event.target", "烧伤", 1, "STATUS", "$self", "凝聚", "STATUS_COUNT", 3, "GE",
+                   "$event.target", "Burn", 1, "STATUS", "$self", "Concentration", "STATUS_COUNT", 3, "GE",
                    [{"keyword":"ignite"}], "WHEN"
                  ]
                }}
@@ -157,7 +157,7 @@
           "entries": [
             {"trigger": "on_skill_use", "description": "【使用时】若自身能源不高于4层，则获得2能源。",
              "operation": {"op": "program", "code": [
-               "$self", "能源", "STATUS_COUNT", 4, "LE", ["$self", "能源", 2, "STATUS"], "WHEN"
+               "$self", "Energy", "STATUS_COUNT", 4, "LE", ["$self", "Energy", 2, "STATUS"], "WHEN"
              ]}},
             {
               "trigger": "on_skill_use",
@@ -168,8 +168,8 @@
                   "$event.target", "DUP", "NOT", ["POP","$event.card","SELECT_SKILL_TARGET"], "WHEN",
                   "skill_recipient", "STORE", "$local.skill_recipient",
                   [
-                    "$local.skill_recipient", "烧伤", "STATUS_COUNT", 4, "FLOOR_DIV", 4, "MIN", "energy",
-                    "STORE", {"local":"energy"}, 0, "GT", ["$self","能源",{"local":"energy"},"STATUS"],
+                    "$local.skill_recipient", "Burn", "STATUS_COUNT", 4, "FLOOR_DIV", 4, "MIN", "energy",
+                    "STORE", {"local":"energy"}, 0, "GT", ["$self","Energy",{"local":"energy"},"STATUS"],
                     "WHEN"
                   ],
                   "WHEN"
@@ -180,12 +180,12 @@
           "dice": [
             {"type": "blunt", "level": 1, "entries": [
               {"trigger": "on_dice_hit", "description": "【命中时】获得1能源，施加1烧伤。",
-               "operation": ["STATUS 能源 1 $self","STATUS 烧伤 1 $event.target"]}
+               "operation": ["STATUS Energy 1 $self","STATUS Burn 1 $event.target"]}
             ]},
             {"type": "blunt", "level": 2, "entries": [
-              {"trigger": "on_dice_hit", "when": [{"left": {"field": "$event.target.statuses", "key": "烧伤", "default": 0}, "op": "ge", "right": 8}],
+              {"trigger": "on_dice_hit", "when": [{"left": {"field": "$event.target.statuses", "key": "Burn", "default": 0}, "op": "ge", "right": 8}],
                "description": "【命中时】若目标烧伤至少8层，获得2能源并抽1张牌。",
-               "operation": ["STATUS 能源 2 $self", "DRAW 1"]}
+               "operation": ["STATUS Energy 2 $self", "DRAW 1"]}
             ]}
           ]
         },
@@ -197,7 +197,7 @@
                 "left": {
                   "if": "$event.card.use_effects_resolved",
                   "then": {"field": "$event.card.use_state", "key": "使用时凝聚", "default": 0},
-                  "else": {"field": "$self.statuses", "key": "凝聚", "default": 0}
+                  "else": {"field": "$self.statuses", "key": "Concentration", "default": 0}
                 },
                 "op": "ge", "right": 2
               },
@@ -211,7 +211,7 @@
              "operation": {
                "op": "program",
                "code": [
-                 "$self", "能源", "all", {"call":"SPEND_STATUS","result":"result","default":0}, "paid",
+                 "$self", "Energy", "all", {"call":"SPEND_STATUS","result":"result","default":0}, "paid",
                  "STORE", "$event.card", {"local":"paid"}, 4, "FLOOR_DIV", "SKILL_LEVEL_ADD",
                  "$event.card", "首骰额外烧伤", {"local":"paid"}, 2, "FLOOR_DIV", "SET_SKILL_STATE"
                ]
@@ -219,7 +219,7 @@
             {"trigger": "on_skill_use",
              "description": "【使用时】凝聚至少1层则本技能骰子基础值+2，至少2层无视2级远程，至少3层令首骰驻留。首骰拼输仍可命中，跳过伤害部分。",
              "operation": {"op": "program", "code": [
-               "$event.card", "使用时凝聚", "$self", "凝聚", "STATUS_COUNT", "SET_SKILL_STATE"
+               "$event.card", "使用时凝聚", "$self", "Concentration", "STATUS_COUNT", "SET_SKILL_STATE"
              ]}},
             {"trigger": "before_dice_use",
              "description": "若使用时凝聚至少1层，本骰基础值+2。",
@@ -246,7 +246,7 @@
                "operation": {
                  "op": "program",
                  "code": [
-                   "$event.target", "烧伤", 2, "$event.card.use_state", "首骰额外烧伤", 0, "LOOKUP", "ADD",
+                   "$event.target", "Burn", 2, "$event.card.use_state", "首骰额外烧伤", 0, "LOOKUP", "ADD",
                    "STATUS", {"keyword":"ignite"}
                  ]
                }},
@@ -254,7 +254,7 @@
                 "trigger": "AFTER STATUS",
                 "subject": "source",
                 "when": [
-                  {"left":"$event.status","op":"eq","right":"烧伤"},
+                  {"left":"$event.status","op":"eq","right":"Burn"},
                   {"left":"$event.activation_kind","op":"eq","right":"ignite"},
                   {"left":"$event.issuer","op":"eq","right":"$event.activation_entry"}
                 ],
@@ -263,7 +263,7 @@
                   "op": "program",
                   "code": [
                     "$event.activation_owner", "$owner", "EQ", "$event.actual_delta", 0, "LT", "AND",
-                    ["$self","能源",0,"$event.actual_delta","SUB","STATUS"], "WHEN"
+                    ["$self","Energy",0,"$event.actual_delta","SUB","STATUS"], "WHEN"
                   ]
                 }
               }
@@ -275,7 +275,7 @@
                 "trigger": "AFTER STATUS",
                 "subject": "source",
                 "when": [
-                  {"left":"$event.status","op":"eq","right":"烧伤"},
+                  {"left":"$event.status","op":"eq","right":"Burn"},
                   {"left":"$event.activation_kind","op":"eq","right":"ignite"},
                   {"left":"$event.issuer","op":"eq","right":"$event.activation_entry"}
                 ],
@@ -289,7 +289,7 @@
                       {"local":"energy"}, 0, "GT",
                       [
                         "$player.characters",
-                        ["$event.item.is_alive",["$event.item","能源",{"local":"energy"},"STATUS"],"WHEN"],
+                        ["$event.item.is_alive",["$event.item","Energy",{"local":"energy"},"STATUS"],"WHEN"],
                         "EACH"
                       ],
                       "WHEN"
@@ -305,7 +305,7 @@
                 "trigger": "AFTER STATUS",
                 "subject": "source",
                 "when": [
-                  {"left":"$event.status","op":"eq","right":"烧伤"},
+                  {"left":"$event.status","op":"eq","right":"Burn"},
                   {"left":"$event.activation_kind","op":"eq","right":"ignite"},
                   {"left":"$event.issuer","op":"eq","right":"$event.activation_entry"}
                 ],
@@ -330,8 +330,8 @@
                             "require_target_alive": true,
                             "capture": {"stacks":"$local.stacks"},
                             "then": [
-                              "$event.scheduled.target", "虚弱", "$event.scheduled.capture.stacks",
-                              "STATUS", "$event.scheduled.target", "束缚",
+                              "$event.scheduled.target", "Weakness", "$event.scheduled.capture.stacks",
+                              "STATUS", "$event.scheduled.target", "Bind",
                               "$event.scheduled.capture.stacks", "STATUS"
                             ]
                           }

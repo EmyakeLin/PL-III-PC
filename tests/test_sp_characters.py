@@ -59,59 +59,59 @@ class SPCharacterTests(unittest.TestCase):
                                        ("liu_yin_sp_unknown", 18, 6), ("liu_yin_sp_regent", 30, 6)):
             with self.subTest(character=character):
                 self.deploy(character)
-                self.assertEqual(self.actor.statuses["环境压制"], start)
-                self.actor.add_status("环境压制", 23)
-                self.assertEqual(self.actor.statuses["环境压制"], start + 23)
-                self.actor.add_status("环境压制", -3)
-                self.assertEqual(self.actor.statuses["环境压制"], start + 23 - loss)
-                self.enemy.add_status("环境压制", 31)
-                self.enemy.add_status("环境压制", -3)
-                self.assertEqual(self.enemy.statuses["环境压制"], 28)
+                self.assertEqual(self.actor.statuses["EnvironmentalSuppression"], start)
+                self.actor.add_status("EnvironmentalSuppression", 23)
+                self.assertEqual(self.actor.statuses["EnvironmentalSuppression"], start + 23)
+                self.actor.add_status("EnvironmentalSuppression", -3)
+                self.assertEqual(self.actor.statuses["EnvironmentalSuppression"], start + 23 - loss)
+                self.enemy.add_status("EnvironmentalSuppression", 31)
+                self.enemy.add_status("EnvironmentalSuppression", -3)
+                self.assertEqual(self.enemy.statuses["EnvironmentalSuppression"], 28)
 
     def test_initial_insight_reserves_free_opening_overwrites(self):
         for character, initial, count in (("liu_yin_sp_quick", 15, 1), ("liu_yin_sp_unknown", 30, 3)):
             with self.subTest(character=character):
                 self.deploy(character)
-                self.assertEqual(self.actor.statuses["领域洞悉"], initial)
+                self.assertEqual(self.actor.statuses["DomainInsight"], initial)
                 self.start_turn()
                 if count == 3:
                     self.assertEqual(self.actor.hp, 24)
                     self.assertTrue(self.actor.rule_state["天性解放"])
-                    self.assertNotIn("环境压制", self.actor.statuses)
+                    self.assertNotIn("EnvironmentalSuppression", self.actor.statuses)
                 self.resolve_overwrites(count)
-                self.assertEqual(self.actor.statuses["环境同调"], count)
+                self.assertEqual(self.actor.statuses["EnvironmentalResonance"], count)
                 if count == 3:
-                    self.assertEqual(self.actor.statuses["领域洞悉"], 24)
+                    self.assertEqual(self.actor.statuses["DomainInsight"], 24)
                     self.game.finish_turn()
                     self.ctx.dispatch_pipeline("on_turn_end")
-                    self.assertEqual(self.actor.statuses["领域洞悉"], 30)
-                    self.actor.add_status("环境压制", 20)
+                    self.assertEqual(self.actor.statuses["DomainInsight"], 30)
+                    self.actor.add_status("EnvironmentalSuppression", 20)
                     self.start_turn()
-                    self.assertEqual(self.actor.statuses["环境压制"], 20)
-                    self.actor.add_status("领域洞悉", -11)
+                    self.assertEqual(self.actor.statuses["EnvironmentalSuppression"], 20)
+                    self.actor.add_status("DomainInsight", -11)
                     self.ctx.dispatch_pipeline("on_turn_end")
-                    self.assertEqual(self.actor.statuses["领域洞悉"], 19)
+                    self.assertEqual(self.actor.statuses["DomainInsight"], 19)
 
     def test_regent_gets_rewards_only_after_her_own_overwrite(self):
         self.deploy("liu_yin_sp_regent", "liu_yin")
         self.start_turn()
         rewind = next(c for c in self.actor.skills if c.id == "liu_rewind")
         self.ctx.dispatch_pipeline("on_skill_use", source=self.actor, card=rewind, target=self.enemy)
-        self.assertEqual(self.actor.statuses["环境压制"], 36)
-        self.actor.add_status("领域洞悉", 10)
-        self.enemy.add_status("领域洞悉", 10)
-        self.assertNotIn("强壮", self.actor.statuses)
+        self.assertEqual(self.actor.statuses["EnvironmentalSuppression"], 36)
+        self.actor.add_status("DomainInsight", 10)
+        self.enemy.add_status("DomainInsight", 10)
+        self.assertNotIn("Strength", self.actor.statuses)
         self.game.finish_turn()
         self.start_turn()
-        before = self.actor.statuses["领域洞悉"]
+        before = self.actor.statuses["DomainInsight"]
         self.resolve_overwrites(2)
-        self.assertEqual(self.actor.statuses["领域洞悉"], before)
-        self.assertEqual(self.actor.statuses["强壮"], 2)
-        self.assertNotIn("强壮", self.enemy.statuses)
-        self.actor.add_status("环境压制", -50)
-        before = self.actor.statuses.get("能源", 0)
-        self.actor.add_status("环境压制", -3)
-        self.assertEqual(self.actor.statuses["能源"], before + 6)
+        self.assertEqual(self.actor.statuses["DomainInsight"], before)
+        self.assertEqual(self.actor.statuses["Strength"], 2)
+        self.assertNotIn("Strength", self.enemy.statuses)
+        self.actor.add_status("EnvironmentalSuppression", -50)
+        before = self.actor.statuses.get("Energy", 0)
+        self.actor.add_status("EnvironmentalSuppression", -3)
+        self.assertEqual(self.actor.statuses["Energy"], before + 6)
 
     def test_selection_and_recurring_resources(self):
         forms = (
@@ -188,11 +188,11 @@ class SPCharacterTests(unittest.TestCase):
         for attacker, target, roll, expected in (
                 (self.actor, self.enemy, 11, 0), (self.actor, self.enemy, 10, 2),
                 (self.enemy, self.actor, 10, 1)):
-            target.add_status("失衡", 10 - target.statuses.get("失衡", 0))
+            target.add_status("Stagger", 10 - target.statuses.get("Stagger", 0))
             with self.ctx.binding(source=attacker), patch.object(self.game.rng, "randint", return_value=roll):
                 self.ctx.stack.append(target)
                 self.assertEqual(self.ctx.execute_op(OpCode.STAGGER), roll <= 10)
-            self.assertEqual(target.statuses.get("致命失衡", 0), expected)
+            self.assertEqual(target.statuses.get("FatalStagger", 0), expected)
 
     def test_final_score_replaces_each_direct_hit_segment_before_armor_and_shields(self):
         for score, maximum, fatal, expected in (
@@ -207,7 +207,7 @@ class SPCharacterTests(unittest.TestCase):
                 self.enemy.shield = self.enemy.reinforced_shield = 20
                 self.enemy.concept_shield = 2
                 if fatal:
-                    self.enemy.add_status("致命失衡", 2)
+                    self.enemy.add_status("FatalStagger", 2)
                 die = self.training(self.actor, [dict(type="slash", level=1, entries=["2物理", "1穿甲"])]).get_current_die(self.game)
                 die.final_score, die.clash_score = score, 50
                 segments = []
@@ -221,7 +221,7 @@ class SPCharacterTests(unittest.TestCase):
                 lost = sum(n for n, _ in expected) - 2 if score >= 12 else 0
                 self.assertEqual(self.enemy.hp, maximum - 5 - lost)
                 if fatal:
-                    self.assertEqual(self.enemy.statuses["致命失衡"], 1)
+                    self.assertEqual(self.enemy.statuses["FatalStagger"], 1)
 
     def test_high_score_outside_a_hit_and_damage_from_another_source(self):
         self.deploy("lan_qing_sp_unknown")
@@ -275,12 +275,12 @@ class SPCharacterTests(unittest.TestCase):
         game = Game([self.left, self.right])
         actor = Character(self.roster["liu_yin_sp_regent"], self.left)
         game.context.register_entries(actor, [dict(trigger="BEFORE STATUS", subject="target",
-            when=[dict(left="$event.status", op="eq", right="环境压制")],
+            when=[dict(left="$event.status", op="eq", right="EnvironmentalSuppression")],
             turn_limit={"key":"取消首次压制", "count":1}, operation={"op":"cancel"})])
-        actor.add_status("环境压制", 9)
-        self.assertNotIn("环境压制", actor.statuses)
-        actor.add_status("环境压制", 4)
-        self.assertEqual(actor.statuses["环境压制"], 30)
-        actor.add_status("环境压制", -15)
-        actor.add_status("环境压制", 7)
-        self.assertEqual(actor.statuses["环境压制"], 7)
+        actor.add_status("EnvironmentalSuppression", 9)
+        self.assertNotIn("EnvironmentalSuppression", actor.statuses)
+        actor.add_status("EnvironmentalSuppression", 4)
+        self.assertEqual(actor.statuses["EnvironmentalSuppression"], 30)
+        actor.add_status("EnvironmentalSuppression", -15)
+        actor.add_status("EnvironmentalSuppression", 7)
+        self.assertEqual(actor.statuses["EnvironmentalSuppression"], 7)

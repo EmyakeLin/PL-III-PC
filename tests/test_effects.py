@@ -103,7 +103,7 @@ class EffectRules(unittest.TestCase):
 
     def test_bleed_damage_is_reported_separately_from_the_hit_that_triggered_it(self):
         self.defender.shield = 4
-        self.defender.add_status("裂血", 6)
+        self.defender.add_status("Bleed", 6)
         parts = []
         self.listen(self.atk, "AFTER DAMAGE", lambda ctx: parts.append(
             (ctx.event["penetration"], ctx.event["result"], ctx.event["hp_lost"])), subject="any")
@@ -129,7 +129,7 @@ class EffectRules(unittest.TestCase):
 
     def test_direct_life_loss_ignores_shields_and_death_interrupts_own_program(self):
         self.atk.add_shield("normal", 6)
-        self.atk.add_status("致命失衡", 1)
+        self.atk.add_status("FatalStagger", 1)
         self.listen(self.atk, "AFTER DAMAGE", "Heal: 2")
         self.atk.hp = 5
         self.listen(self.atk, "sacrifice", {"op": "program", "code": [
@@ -139,7 +139,7 @@ class EffectRules(unittest.TestCase):
             self.ctx.dispatch_pipeline("sacrifice", source=self.atk, target=self.defender)
             self.assertEqual(self.atk.hp, expected_hp)
             self.assertEqual(self.atk.shield, 6)
-            self.assertEqual(self.atk.statuses.get("致命失衡"), 1)
+            self.assertEqual(self.atk.statuses.get("FatalStagger"), 1)
             self.assertEqual(self.defender.statuses.get("标记"), 1)
             self.assertEqual(self.ctx.stack, [])
         self.assertFalse(self.atk.is_alive)
@@ -149,7 +149,7 @@ class EffectRules(unittest.TestCase):
             {"trigger": "before_dice_hit", "operation": "Damage_Add: 1"},
             "2 穿甲", "1 超穿甲"])
         die = card.get_current_die(self.game)
-        self.defender.add_status("致命失衡", 1)
+        self.defender.add_status("FatalStagger", 1)
         self.listen(self.defender, "BEFORE DAMAGE", "Armor: 2, 穿甲")
         self.ctx.dispatch_pipeline("before_dice_hit", die=die, card=card, side=1,
                                    source=self.atk, target=self.defender)
@@ -158,13 +158,13 @@ class EffectRules(unittest.TestCase):
         self.assertEqual(self.defender.hp, 15)
 
     def test_equal_authority_resists_status_higher_authority_breaks_through(self):
-        self.listen(self.defender, "BEFORE STATUS", "Cancel", when={"status": "烧伤"})
+        self.listen(self.defender, "BEFORE STATUS", "Cancel", when={"status": "Burn"})
         self.listen(self.atk, "on_turn_start", "Status: 烧伤, 4")
         self.listen(self.atk, "on_dice_hit", "Status: 烧伤, 3", authority="较高话语权")
         self.ctx.dispatch_pipeline("on_turn_start", source=self.atk, target=self.defender)
-        self.assertNotIn("烧伤", self.defender.statuses)
+        self.assertNotIn("Burn", self.defender.statuses)
         self.ctx.dispatch_pipeline("on_dice_hit", source=self.atk, target=self.defender)
-        self.assertEqual(self.defender.statuses["烧伤"], 3)
+        self.assertEqual(self.defender.statuses["Burn"], 3)
         self.assertEqual(self.ctx.stack, [])
 
     def test_fixed_and_multiplicative_reductions_respect_grade(self):
@@ -196,13 +196,13 @@ class EffectRules(unittest.TestCase):
 
     def test_resource_gate_consumes_energy_only_once(self):
         self.listen(self.atk, "on_dice_hit", [
-            {"op": "status", "name": "能源", "amount": -2, "target": "self"},
+            {"op": "status", "name": "Energy", "amount": -2, "target": "self"},
             "Damage: 3, pierce"
-        ], when={"owner_status_at_least": {"能源": 2}})
-        self.atk.add_status("能源", 3)
+        ], when={"owner_status_at_least": {"Energy": 2}})
+        self.atk.add_status("Energy", 3)
         for _ in range(2):
             self.ctx.dispatch_pipeline("on_dice_hit", source=self.atk, target=self.defender)
-        self.assertEqual(self.atk.statuses, {"能源": 1})
+        self.assertEqual(self.atk.statuses, {"Energy": 1})
         self.assertEqual(self.defender.hp,17)
 
     def test_destroy_single_invocation_keeps_the_listener(self):

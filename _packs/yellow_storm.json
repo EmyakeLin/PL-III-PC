@@ -1,8 +1,8 @@
 {
   "faction": "PlanB",
-  "turn_end_statuses": ["崩裂", "弥合"],
+  "turn_end_statuses": ["Rupture", "Mending"],
   "status_rules": {
-    "崩析": {
+    "Breakdown": {"display_name": "崩析",
       "polarity": "negative",
       "description": "每3层使进攻骰的直伤部分减1。达到8层时爆发，受到初始生命上限三分之一（向上取整）的超穿甲伤害后移除。受到直伤时下回合获得1虚弱；骰子造成至少1点直伤时传播1崩析，每骰一次。目标已有崩析则立即施加，否则在下回合施加。",
       "activation": {
@@ -14,15 +14,15 @@
         }
       }
     },
-    "崩裂": {
+    "Rupture": {"display_name": "崩裂",
       "polarity": "negative",
       "description": "本回合受到的崩析爆发伤害+X。至少2层时，每次被施加崩析额外增加1层。回合结束时，崩析+X，随后解除。"
     },
-    "弥合": {
+    "Mending": {"display_name": "弥合",
       "polarity": "positive",
       "description": "本回合受到的崩析爆发伤害−X。至少2层时，每次被施加崩析减少1层。回合结束时，崩析−X，随后解除。"
     },
-    "崩离": {
+    "Separation": {"display_name": "崩离",
       "polarity": "negative",
       "permanent": true,
       "max_hp_per_stack": -1,
@@ -30,15 +30,15 @@
     }
   },
   "status_entries": {
-    "崩析": [
+    "Breakdown": [
       {
         "trigger": "AFTER STATUS",
         "when": [
-          {"left": "$event.status", "op": "eq", "right": "崩析"},
+          {"left": "$event.status", "op": "eq", "right": "Breakdown"},
           {"left": "$event.result", "op": "ge", "right": 8},
           {"left": "$event.actual_delta", "op": "gt", "right": 0}
         ],
-        "operation": {"op": "program", "code": ["$self", "崩析", "ACTIVATE_STATUS"]},
+        "operation": {"op": "program", "code": ["$self", "Breakdown", "ACTIVATE_STATUS"]},
         "description": "崩析达到8层时立即爆发。"
       },
       {
@@ -48,7 +48,7 @@
         "operation": {
           "op": "program",
           "code": ["$event.damage_die.is_attack", [
-            "$event.target", "$event.modifiers", "damage_add", 0, "$self", "崩析", "STATUS_COUNT", 3,
+            "$event.target", "$event.modifiers", "damage_add", 0, "$self", "Breakdown", "STATUS_COUNT", 3,
             "FLOOR_DIV", "SUB", "concept", "ADD_DAMAGE_MODIFIER"
           ], "WHEN"]
         },
@@ -68,7 +68,7 @@
             "uses": 1,
             "require_source_alive": false,
             "require_target_alive": true,
-            "then": ["$event.scheduled.target", "虚弱", 1, "STATUS"]
+            "then": ["$event.scheduled.target", "Weakness", 1, "STATUS"]
           }
         },
         "description": "受到直伤时下回合获得1层虚弱。"
@@ -85,8 +85,8 @@
               "$event.damage_die.use_state", "collapse_spread", false, "LOOKUP", "NOT",
               [
                 "$event.damage_die", "collapse_spread", true, "SET_DIE_STATE",
-                "$event.target", "崩析", "STATUS_COUNT", 0, "GT",
-                ["$event.target", "崩析", 1, "STATUS"],
+                "$event.target", "Breakdown", "STATUS_COUNT", 0, "GT",
+                ["$event.target", "Breakdown", 1, "STATUS"],
                 [
                   {
                     "schedule": {
@@ -98,7 +98,7 @@
                       "uses": 1,
                       "require_source_alive": false,
                       "require_target_alive": true,
-                      "then": ["$event.scheduled.target", "崩析", 1, "STATUS"]
+                      "then": ["$event.scheduled.target", "Breakdown", 1, "STATUS"]
                     }
                   }
                 ],
@@ -112,20 +112,20 @@
         "description": "骰子造成至少1点直伤时传播1层崩析，每骰一次。"
       }
     ],
-    "崩裂": [
+    "Rupture": [
       {
         "trigger": "BEFORE RESOLVE_DAMAGE",
         "subject": "target",
         "when": [{"left": "$event.damage_cause", "op": "eq", "right": "崩析爆发"}],
-        "operation": {"op": "program", "code": ["$self", "崩裂", "STATUS_COUNT", "ADD"]},
+        "operation": {"op": "program", "code": ["$self", "Rupture", "STATUS_COUNT", "ADD"]},
         "description": "本回合受到的崩析爆发伤害增加等同于崩裂层数。"
       },
       {
         "trigger": "BEFORE STATUS",
         "subject": "target",
         "when": [
-          {"left": "$event.status", "op": "eq", "right": "崩析"},
-          {"left": {"field": "$self.statuses", "key": "崩裂", "default": 0}, "op": "ge", "right": 2},
+          {"left": "$event.status", "op": "eq", "right": "Breakdown"},
+          {"left": {"field": "$self.statuses", "key": "Rupture", "default": 0}, "op": "ge", "right": 2},
           {"left": "$pending.amount", "op": "gt", "right": 0}
         ],
         "operation": {"op": "program", "code": [1, "ADD"]},
@@ -135,25 +135,25 @@
         "trigger": "before_turn_end",
         "operation": {
           "op": "program",
-          "code": ["$self", "崩析", "$self", "崩裂", "STATUS_COUNT", "STATUS", "$self", "崩裂", "all", "SPEND_STATUS"]
+          "code": ["$self", "Breakdown", "$self", "Rupture", "STATUS_COUNT", "STATUS", "$self", "Rupture", "all", "SPEND_STATUS"]
         },
         "description": "【回合结束】崩析增加等同于崩裂层数，随后解除崩裂。"
       }
     ],
-    "弥合": [
+    "Mending": [
       {
         "trigger": "BEFORE RESOLVE_DAMAGE",
         "subject": "target",
         "when": [{"left": "$event.damage_cause", "op": "eq", "right": "崩析爆发"}],
-        "operation": {"op": "program", "code": ["$self", "弥合", "STATUS_COUNT", "SUB"]},
+        "operation": {"op": "program", "code": ["$self", "Mending", "STATUS_COUNT", "SUB"]},
         "description": "本回合受到的崩析爆发伤害减少等同于弥合层数。"
       },
       {
         "trigger": "BEFORE STATUS",
         "subject": "target",
         "when": [
-          {"left": "$event.status", "op": "eq", "right": "崩析"},
-          {"left": {"field": "$self.statuses", "key": "弥合", "default": 0}, "op": "ge", "right": 2},
+          {"left": "$event.status", "op": "eq", "right": "Breakdown"},
+          {"left": {"field": "$self.statuses", "key": "Mending", "default": 0}, "op": "ge", "right": 2},
           {"left": "$pending.amount", "op": "gt", "right": 0}
         ],
         "operation": {"op": "program", "code": [1, "SUB"]},
@@ -164,7 +164,7 @@
         "operation": {
           "op": "program",
           "code": [
-            "$self", "崩析", "$self", "弥合", "STATUS_COUNT", -1, "MUL", "STATUS", "$self", "弥合", "all", "SPEND_STATUS"
+            "$self", "Breakdown", "$self", "Mending", "STATUS_COUNT", -1, "MUL", "STATUS", "$self", "Mending", "all", "SPEND_STATUS"
           ]
         },
         "description": "【回合结束】崩析减少等同于弥合层数，随后解除弥合。"
@@ -243,7 +243,7 @@
                 "code": [
                   "$event.damage_die.is_attack",
                   "$event.damage_die.use_state", "zero_burst_replacement", false, "LOOKUP", "NOT", "AND",
-                  ["$event.target", "崩析", 1, "STATUS"], "WHEN"
+                  ["$event.target", "Breakdown", 1, "STATUS"], "WHEN"
                 ]
               },
               "description": "上述0点直伤成功结算后视为造成伤害，对该段目标施加1层崩析。"
@@ -261,7 +261,7 @@
             {
               "trigger": "BEFORE ACTIVATE_STATUS",
               "subject": "target",
-              "when": [{"left": "$event.status", "op": "eq", "right": "崩析"}],
+              "when": [{"left": "$event.status", "op": "eq", "right": "Breakdown"}],
               "operation": {
                 "op": "program",
                 "code": ["$game.turn_ending", "NOT", [{"op": "cancel"}], "WHEN"]
@@ -271,10 +271,10 @@
             },
             {
               "trigger": "before_turn_end",
-              "when": [{"left": {"field": "$self.statuses", "key": "崩析", "default": 0}, "op": "ge", "right": 8}],
+              "when": [{"left": {"field": "$self.statuses", "key": "Breakdown", "default": 0}, "op": "ge", "right": 8}],
               "operation": {
                 "op": "program",
-                "code": ["$self", "崩析", "ACTIVATE_STATUS"]
+                "code": ["$self", "Breakdown", "ACTIVATE_STATUS"]
               },
               "description": "【回合结束】进入回合末时，若自身仍至少持有8层崩析，立即尝试爆发。"
             }
@@ -285,10 +285,10 @@
           "entries": [
             {
               "trigger": "on_turn_start",
-              "when": [{"left": {"field": "$self.statuses", "key": "崩析", "default": 0}, "op": "ge", "right": 4}],
+              "when": [{"left": {"field": "$self.statuses", "key": "Breakdown", "default": 0}, "op": "ge", "right": 4}],
               "operation": {
                 "op": "program",
-                "code": ["$self", "弥合", 1, "STATUS", "$self", "虚弱", -2, "STATUS"]
+                "code": ["$self", "Mending", 1, "STATUS", "$self", "Weakness", -2, "STATUS"]
               },
               "description": "【回合开始】自身崩析不少于4层时，获得1层弥合并减少2层虚弱。"
             }
@@ -305,7 +305,7 @@
                   "$event.die.is_attack", "$event.die.did_deal_damage", "NOT", "AND",
                   "$event.target.is_alive", "AND",
                   [
-                    "$self", "崩析", "STATUS_COUNT", 6, "GE",
+                    "$self", "Breakdown", "STATUS_COUNT", 6, "GE",
                     [{"op": "damage", "amount": 2, "grade": "pierce", "credit": "die"}],
                     [{"op": "damage", "amount": 1, "grade": "pierce", "credit": "die"}],
                     "IF_ELSE"
@@ -325,7 +325,7 @@
               "subject": "any",
               "hidden": true,
               "when": [
-                {"left": "$event.status", "op": "eq", "right": "崩析"},
+                {"left": "$event.status", "op": "eq", "right": "Breakdown"},
                 {"left": "$event.result", "op": "eq", "right": true}
               ],
               "operation": {
@@ -360,7 +360,7 @@
                         "uses": 1,
                         "require_source_alive": false,
                         "require_target_alive": true,
-                        "then": ["$event.scheduled.target", "崩离", 1, "STATUS"]
+                        "then": ["$event.scheduled.target", "Separation", 1, "STATUS"]
                       }
                     }
                   ],
@@ -384,12 +384,12 @@
               "entries": [
                 {
                   "trigger": "on_dice_hit",
-                  "operation": {"op": "program", "code": ["$self", "崩析", 1, "STATUS"]},
+                  "operation": {"op": "program", "code": ["$self", "Breakdown", 1, "STATUS"]},
                   "description": "【命中时】获得1层崩析。"
                 },
                 {
                   "trigger": "on_clash_lose",
-                  "operation": {"op": "program", "code": ["$self", "崩析", -1, "STATUS"]},
+                  "operation": {"op": "program", "code": ["$self", "Breakdown", -1, "STATUS"]},
                   "description": "【拼点失败】失去1层崩析。"
                 }
               ]
@@ -415,7 +415,7 @@
                 "2物理",
                 {
                   "trigger": "on_dice_hit",
-                  "operation": {"op": "program", "code": ["$self", "崩析", 1, "STATUS"]},
+                  "operation": {"op": "program", "code": ["$self", "Breakdown", 1, "STATUS"]},
                   "description": "【命中时】获得1层崩析。"
                 }
               ]
@@ -432,8 +432,8 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$event.card", "$self", "崩析", "STATUS_COUNT", 3, "FLOOR_DIV", 2, "MIN", "SKILL_LEVEL_ADD",
-                  "$self", "崩析", 1, "STATUS"
+                  "$event.card", "$self", "Breakdown", "STATUS_COUNT", 3, "FLOOR_DIV", 2, "MIN", "SKILL_LEVEL_ADD",
+                  "$self", "Breakdown", 1, "STATUS"
                 ]
               },
               "description": "【使用时】每持有3层崩析使本技能骰子等级+1（至多+2），随后获得1层崩析。"
@@ -461,7 +461,7 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "崩析", 1, "STATUS",
+                      "$event.target", "Breakdown", 1, "STATUS",
                       {
                         "schedule": {
                           "event": "on_turn_prepared",
@@ -472,7 +472,7 @@
                           "uses": 1,
                           "require_source_alive": false,
                           "require_target_alive": true,
-                          "then": ["$event.scheduled.target", "骰子等级降低", 1, "STATUS"]
+                          "then": ["$event.scheduled.target", "DieLevelDown", 1, "STATUS"]
                         }
                       }
                     ]
@@ -493,8 +493,8 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$event.card", "$self", "崩析", "STATUS_COUNT", 3, "FLOOR_DIV", 2, "MIN", "SKILL_LEVEL_ADD",
-                  "$self", "崩析", 1, "STATUS"
+                  "$event.card", "$self", "Breakdown", "STATUS_COUNT", 3, "FLOOR_DIV", 2, "MIN", "SKILL_LEVEL_ADD",
+                  "$self", "Breakdown", 1, "STATUS"
                 ]
               },
               "description": "【使用时】每持有3层崩析使本技能骰子等级+1（至多+2），随后获得1层崩析。"
@@ -508,7 +508,7 @@
                 "1物理",
                 {
                   "trigger": "on_dice_hit",
-                  "operation": {"op": "program", "code": ["$event.target", "崩析", 2, "STATUS"]},
+                  "operation": {"op": "program", "code": ["$event.target", "Breakdown", 2, "STATUS"]},
                   "description": "【命中时】施加2层崩析。"
                 }
               ]
@@ -534,10 +534,10 @@
           "entries": [
             {
               "trigger": "on_skill_use",
-              "when": [{"left": {"field": "$self.statuses", "key": "崩析", "default": 0}, "op": "ge", "right": 4}],
+              "when": [{"left": {"field": "$self.statuses", "key": "Breakdown", "default": 0}, "op": "ge", "right": 4}],
               "operation": {
                 "op": "program",
-                "code": ["$self", "骰子等级降低", 1, "STATUS"]
+                "code": ["$self", "DieLevelDown", 1, "STATUS"]
               },
               "description": "【使用时】自身崩析不少于4层则获得1层骰子等级降低。"
             }
@@ -550,7 +550,7 @@
                 "1物理",
                 {
                   "trigger": "on_dice_hit",
-                  "operation": {"op": "program", "code": ["$event.target", "崩析", 1, "STATUS"]},
+                  "operation": {"op": "program", "code": ["$event.target", "Breakdown", 1, "STATUS"]},
                   "description": "【命中时】施加1层崩析。"
                 }
               ]
@@ -572,7 +572,7 @@
                       "uses": 1,
                       "require_source_alive": false,
                       "require_target_alive": true,
-                      "then": ["$event.scheduled.target", "强壮", 2, "STATUS"]
+                      "then": ["$event.scheduled.target", "Strength", 2, "STATUS"]
                     }
                   },
                   "description": "【拼点失败】下回合对目标施加2层强壮。"
@@ -602,7 +602,7 @@
           "entries": [
             {
               "trigger": "on_skill_use",
-              "operation": {"op": "program", "code": ["$self", "崩析", 2, "STATUS"]},
+              "operation": {"op": "program", "code": ["$self", "Breakdown", 2, "STATUS"]},
               "description": "【使用时】获得2层崩析。"
             }
           ],
@@ -615,7 +615,7 @@
                   "trigger": "on_clash_win",
                   "operation": {
                     "op": "program",
-                    "code": ["$self", "崩析", "STATUS_COUNT", 5, "LE", ["$self", "崩析", 1, "STATUS"], "WHEN"]
+                    "code": ["$self", "Breakdown", "STATUS_COUNT", 5, "LE", ["$self", "Breakdown", 1, "STATUS"], "WHEN"]
                   },
                   "description": "【拼点胜利】若自身崩析不高于5层，获得1层崩析。"
                 }
@@ -628,7 +628,7 @@
                 "2物理",
                 {
                   "trigger": "on_dice_hit",
-                  "operation": {"op": "program", "code": ["$event.target", "崩析", 2, "STATUS"]},
+                  "operation": {"op": "program", "code": ["$event.target", "Breakdown", 2, "STATUS"]},
                   "description": "【命中时】施加2层崩析。"
                 }
               ]
@@ -677,7 +677,7 @@
                             "uses": 1,
                             "require_source_alive": false,
                             "require_target_alive": true,
-                            "then": ["$event.scheduled.target", "崩裂", 1, "STATUS"]
+                            "then": ["$event.scheduled.target", "Rupture", 1, "STATUS"]
                           }
                         }
                       ],
@@ -700,12 +700,12 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "崩析", "STATUS_COUNT", 4, "LE",
-                  ["$self", "崩析", 2, "STATUS"],
+                  "$self", "Breakdown", "STATUS_COUNT", 4, "LE",
+                  ["$self", "Breakdown", 2, "STATUS"],
                   [
-                    "$self", "崩析", "STATUS_COUNT", 7, "GE",
+                    "$self", "Breakdown", "STATUS_COUNT", 7, "GE",
                     [
-                      "$self", "崩析", -2, "STATUS",
+                      "$self", "Breakdown", -2, "STATUS",
                       "$event.target", "DUP", "NOT", ["POP", "$event.card", "SELECT_SKILL_TARGET"], "WHEN",
                       "skill_recipient", "STORE",
                       {"local": "skill_recipient"},
@@ -720,7 +720,7 @@
                             "uses": 1,
                             "require_source_alive": false,
                             "require_target_alive": true,
-                            "then": ["$event.scheduled.target", "崩裂", 1, "STATUS"]
+                            "then": ["$event.scheduled.target", "Rupture", 1, "STATUS"]
                           }
                         }
                       ],
@@ -774,7 +774,7 @@
                       "uses": 1,
                       "require_source_alive": false,
                       "require_target_alive": true,
-                      "then": ["$event.scheduled.target", "骰子等级降低", 1, "STATUS"]
+                      "then": ["$event.scheduled.target", "DieLevelDown", 1, "STATUS"]
                     }
                   },
                   "description": "【命中时】下回合施加1层骰子等级降低。"
@@ -798,7 +798,7 @@
                       "uses": 1,
                       "require_source_alive": false,
                       "require_target_alive": true,
-                      "then": ["$event.scheduled.target", "崩裂", 1, "STATUS"]
+                      "then": ["$event.scheduled.target", "Rupture", 1, "STATUS"]
                     }
                   },
                   "description": "【命中时】下回合施加1层崩裂。"
@@ -835,7 +835,7 @@
                     "code": [
                       "$event.damage_die", "$owner", "IS",
                       [
-                        "$event.target", "崩析",
+                        "$event.target", "Breakdown",
                         {"call": "ACTIVATE_STATUS", "result": "result", "default": false},
                         "activated", "STORE",
                         "$owner", "zero_burst_replacement", {"local": "activated"}, "SET_DIE_STATE",
@@ -854,7 +854,7 @@
                     "code": [
                       "$event.die.did_deal_damage", "NOT", "$event.target.is_alive", "AND",
                       [
-                        "$event.target", "崩析",
+                        "$event.target", "Breakdown",
                         {"call": "ACTIVATE_STATUS", "result": "result", "default": false},
                         ["$event.die", "MARK_DAMAGE_DEALT"], "WHEN"
                       ],
@@ -877,8 +877,8 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "崩析", "STATUS_COUNT", 5, "LE",
-                  ["$self", "崩析", -4, "STATUS", "$event.card", 2, "SKILL_LEVEL_ADD"],
+                  "$self", "Breakdown", "STATUS_COUNT", 5, "LE",
+                  ["$self", "Breakdown", -4, "STATUS", "$event.card", 2, "SKILL_LEVEL_ADD"],
                   [
                     "$event.card", -2, "SKILL_LEVEL_ADD",
                     "$event.card", "high_wind", true, "SET_SKILL_STATE",
@@ -894,7 +894,7 @@
               "scope": "duel",
               "subject": "target",
               "hidden": true,
-              "when": [{"left": "$event.status", "op": "eq", "right": "崩析"}],
+              "when": [{"left": "$event.status", "op": "eq", "right": "Breakdown"}],
               "operation": {
                 "op": "program",
                 "code": ["$owner.use_state", "high_wind", false, "LOOKUP", [{"op": "cancel"}], "WHEN"]
@@ -907,7 +907,7 @@
               "scope": "duel",
               "subject": "target",
               "hidden": true,
-              "when": [{"left": "$event.status", "op": "eq", "right": "崩析"}],
+              "when": [{"left": "$event.status", "op": "eq", "right": "Breakdown"}],
               "operation": {
                 "op": "program",
                 "code": ["$owner.use_state", "high_wind", false, "LOOKUP", [{"op": "cancel"}], "WHEN"]
@@ -973,7 +973,7 @@
                     "code": [
                       "$player", "OPPONENT", {"field": "characters"}, ["$event.item.is_alive"], "FILTER",
                       "$event.target", "FIRST_IN_ORDER",
-                      ["$event.target", "崩析", 2, "STATUS"],
+                      ["$event.target", "Breakdown", 2, "STATUS"],
                       "FOR_EACH_TARGET"
                     ]
                   },
@@ -990,7 +990,7 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "崩析", 1, "STATUS",
+                      "$event.target", "Breakdown", 1, "STATUS",
                       "$game.active_duelspace", 1, "SLOT_AT_OFFSET", "$player", "OPPONENT",
                       {"field": "side"}, "REMAINING_CARDS",
                       [
@@ -1051,9 +1051,9 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "崩离", "STATUS_COUNT", "existing", "STORE",
+                      "$event.target", "Separation", "STATUS_COUNT", "existing", "STORE",
                       {"local": "existing"}, 0, "GT",
-                      ["$event.target", "崩离", {"local": "existing"}, "STATUS"], "WHEN"
+                      ["$event.target", "Separation", {"local": "existing"}, "STATUS"], "WHEN"
                     ]
                   },
                   "description": "【命中时】目标每持有1层崩离，便再对其施加1层崩离。"

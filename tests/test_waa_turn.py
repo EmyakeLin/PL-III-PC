@@ -33,19 +33,19 @@ class WaaTurnRules(unittest.TestCase):
         partner = self.recruit(self.left, "格罗琳娜")
         common = self.recruit(self.left, "演练斥候")
         self.left.draw_card(2)
-        self.assertNotIn("充能", self.lake.statuses)
+        self.assertNotIn("Charge", self.lake.statuses)
         self.left.draw_card(1)
         self.left.draw_card(1)
-        self.assertEqual([c.statuses["充能"] for c in (self.lake, partner, common)], [1, 1, 1])
+        self.assertEqual([c.statuses["Charge"] for c in (self.lake, partner, common)], [1, 1, 1])
         self.game.start_turn()
         self.game.context.dispatch_pipeline("on_turn_start")
-        self.assertEqual([c.statuses["充能"] for c in (self.lake, partner, common)], [1, 1, 1])
+        self.assertEqual([c.statuses["Charge"] for c in (self.lake, partner, common)], [1, 1, 1])
         self.assertTrue(self.game.auto_place_in_duel(self.left.side, self.lake.skills[0]))
         self.game.context.eval_block([self.left, 1, OpCode.DISCARD])
         self.assertEqual(len(self.left.cardspace.hand.content), 2)
         self.left.draw_card(2)
-        self.assertEqual([c.statuses["充能"] for c in (self.lake, partner, common)], [2, 2, 2])
-        self.assertNotIn("充能", self.enemy.statuses)
+        self.assertEqual([c.statuses["Charge"] for c in (self.lake, partner, common)], [2, 2, 2])
+        self.assertNotIn("Charge", self.enemy.statuses)
 
     def test_faction_passive_continues_only_while_a_member_is_alive(self):
         partner = self.recruit(self.left, "格罗琳娜")
@@ -54,10 +54,10 @@ class WaaTurnRules(unittest.TestCase):
         self.lake.take_damage(self.lake.max_hp)
         self.assertEqual(self.left.cardspace.hand.content, [])
         self.left.draw_card(3)
-        self.assertEqual((partner.statuses["充能"], common.statuses["充能"]), (2, 2))
+        self.assertEqual((partner.statuses["Charge"], common.statuses["Charge"]), (2, 2))
         partner.take_damage(partner.max_hp)
         self.left.draw_card(3)
-        self.assertEqual(common.statuses["充能"], 2)
+        self.assertEqual(common.statuses["Charge"], 2)
 
     def test_hand_changes_report_moves_and_bulk_retirement_with_settled_zones(self):
         partner = self.recruit(self.left, "格罗琳娜")
@@ -109,8 +109,8 @@ class WaaTurnRules(unittest.TestCase):
             else:
                 self.fail("没有推进到回合开始")
         self.assertEqual(len(self.left.cardspace.hand.content), 3)
-        self.assertEqual([c.statuses["充能"] for c in self.left.characters], [1, 1, 1])
-        self.assertNotIn("充能", self.enemy.statuses)
+        self.assertEqual([c.statuses["Charge"] for c in self.left.characters], [1, 1, 1])
+        self.assertNotIn("Charge", self.enemy.statuses)
 
     def test_speed_rolls_each_living_character_discards_one_minimum_and_rerolls_all_on_tie(self):
         second = self.recruit(self.left, "格罗琳娜")
@@ -123,7 +123,7 @@ class WaaTurnRules(unittest.TestCase):
         self.assertEqual((self.lake.speed, second.speed, third.speed, self.enemy.speed), (1, 3, 4, 3))
         self.assertEqual((self.left.speed, self.right.speed), (3.5, 3))
         self.assertIs(self.game.first_player, self.left)
-        self.lake.add_status("束缚", 2)
+        self.lake.add_status("Bind", 2)
         with patch.object(self.game.rng, "randint", side_effect=[1, 3, 4]):
             self.assertEqual(self.left.calculate_speed(), 3.5)
         third.take_damage(third.max_hp)
@@ -152,21 +152,21 @@ class WaaTurnRules(unittest.TestCase):
         self.game.duelspace.current_duel_index = 1
         self.assertTrue(self.right.lost_clash_in_previous_duel())
         self.assertTrue(self.lake.won_clash_this_turn)
-        self.lake.add_status("强壮", 2)
-        self.lake.queue_status("迅捷", 1)
-        self.enemy.queue_status("虚弱", 2, source=self.lake)
-        self.lake.queue_status("充能", 2)
+        self.lake.add_status("Strength", 2)
+        self.lake.queue_status("Haste", 1)
+        self.enemy.queue_status("Weakness", 2, source=self.lake)
+        self.lake.queue_status("Charge", 2)
         self.lake.next_turn_duels += 2
         self.left.next_turn_common_cost += 1
-        self.assertNotIn("虚弱", self.enemy.statuses)
+        self.assertNotIn("Weakness", self.enemy.statuses)
         self.game.finish_turn()
-        self.assertNotIn("强壮", self.lake.statuses)
+        self.assertNotIn("Strength", self.lake.statuses)
         self.game.draw_phase()
         with patch.object(self.game.rng, "randint", side_effect=[1, 2, 1, 3]):
             self.game.determine_first_player()
         self.assertEqual((self.left.speed, self.right.speed), (2, 3))
         self.game.start_turn()
-        self.assertEqual((self.lake.statuses["迅捷"], self.enemy.statuses["虚弱"]), (1, 2))
+        self.assertEqual((self.lake.statuses["Haste"], self.enemy.statuses["Weakness"]), (1, 2))
         self.assertEqual((self.lake.max_duels, self.left.max_cost), (3, 6))
         self.assertFalse(self.lake.won_clash_this_turn)
         self.game.duelspace.current_duel_index = 1
@@ -174,30 +174,30 @@ class WaaTurnRules(unittest.TestCase):
         self.game.finish_turn()
         self.game.start_turn()
         self.assertEqual((self.lake.max_duels, self.left.max_cost), (1, 5))
-        self.assertNotIn("迅捷", self.lake.statuses)
-        self.assertNotIn("虚弱", self.enemy.statuses)
-        self.assertEqual(self.lake.statuses["充能"], 2)
+        self.assertNotIn("Haste", self.lake.statuses)
+        self.assertNotIn("Weakness", self.enemy.statuses)
+        self.assertEqual(self.lake.statuses["Charge"], 2)
 
     def test_delayed_status_skips_a_target_who_died_before_the_next_turn(self):
         doomed = self.recruit(self.right, "格罗琳娜")
         self.game.start_turn()
-        doomed.queue_status("虚弱", 2, source=self.lake)
-        self.enemy.queue_status("虚弱", 1, source=self.lake)
+        doomed.queue_status("Weakness", 2, source=self.lake)
+        self.enemy.queue_status("Weakness", 1, source=self.lake)
         seen = []
         self.game.context.register_entries(self.lake, [{
-            "trigger": "AFTER STATUS", "subject": "source", "when": {"status": "虚弱"},
+            "trigger": "AFTER STATUS", "subject": "source", "when": {"status": "Weakness"},
             "operation": lambda ctx: seen.append(ctx.event["target"]),
         }])
         doomed.take_damage(doomed.max_hp)
         self.game.finish_turn()
         self.game.start_turn()
         self.assertEqual(seen, [self.enemy])
-        self.assertNotIn("虚弱", doomed.statuses)
-        self.assertEqual(self.enemy.statuses["虚弱"], 1)
+        self.assertNotIn("Weakness", doomed.statuses)
+        self.assertEqual(self.enemy.statuses["Weakness"], 1)
 
     def test_one_turn_status_still_expires_on_a_fallen_character(self):
         ally = self.recruit(self.left, "格罗琳娜")
-        ally.add_status("虚弱", 1)
+        ally.add_status("Weakness", 1)
         ally.take_damage(ally.max_hp)
         self.game.finish_turn()
-        self.assertNotIn("虚弱", ally.statuses)
+        self.assertNotIn("Weakness", ally.statuses)

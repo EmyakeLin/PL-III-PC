@@ -38,7 +38,7 @@ class SharedEffectPackTests(unittest.TestCase):
     def test_sa_alone_uses_and_expires_shared_dice_levels(self):
         sa = self.recruit()
         self.game.start_turn()
-        sa.add_status("崩析", 4)
+        sa.add_status("Breakdown", 4)
         card = next(card for card in sa.skills if card.name == "彻灭心神")
         self.assertTrue(self.game.place_in_duel(1, card, 0))
         self.game.reveal_cards()
@@ -50,7 +50,7 @@ class SharedEffectPackTests(unittest.TestCase):
         self.assertFalse(self.game.pipeline.in_duel_phase)
         self.assertEqual([die.roll_max for die in card.instantiated_dice], [4, 6, 16])
         die = card.instantiated_dice[1]
-        sa.add_status("骰子等级提升", 2)
+        sa.add_status("DieLevelUp", 2)
         self.assertEqual(die.resolve_level(), die.printed_level.value + 1)
         self.game.finish_turn()
         self.assertEqual(die.resolve_level(), die.printed_level.value)
@@ -60,11 +60,11 @@ class SharedEffectPackTests(unittest.TestCase):
         effects.mkdir()
         (effects / "training.json").write_text(json.dumps({
             "name": "训练状态包",
-            "status_rules": {"步法": {"per_stack": {"speed": 2, "final_score": 3}}},
+            "status_rules": {"Footwork": {"per_stack": {"speed": 2, "final_score": 3}}},
         }), encoding="utf-8")
         actor = self.recruit()
-        actor.add_status("步法", 2)
-        actor.add_status("束缚", 1)
+        actor.add_status("Footwork", 2)
+        actor.add_status("Bind", 1)
         with patch.object(self.game.rng, "randint", return_value=2):
             self.assertEqual(actor.roll_speed(), 5)
         for kind, expected in (("evade", 12), ("blank", 6)):
@@ -89,10 +89,10 @@ class SharedRestrictionPackTests(unittest.TestCase):
         team.draw_card(6)
         hand = team.cardspace.hand.content
         ranked = sorted(hand, key=lambda card: -card.cost)
-        team.characters[0].add_status("限制", 3)
+        team.characters[0].add_status("Restriction", 3)
         self.assertEqual(ranked[2].cost, ranked[3].cost)
         self.assertEqual({c for c in hand if c.character.skill_restricted(c)}, set(ranked[:3]))
         game.finish_turn()
-        self.assertEqual(team.team_statuses, {"限制": 3})
+        self.assertEqual(team.team_statuses, {"Restriction": 3})
         game.prepare_turn()
         self.assertFalse(any(c.character.skill_restricted(c) for c in hand))

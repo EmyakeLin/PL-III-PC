@@ -151,7 +151,7 @@ def _roster_preview(spec, color=None, sprite_url=None):
         "sprite_url": sprite_url,
         "passives": _passives(spec.get("passive_skills", ())),
         "faction_passives": _passives(spec.get("faction_passives", ())),
-        "skills": [_printed_skill(skill, include_forms=True) for skill in spec.get("skills", ())],
+        "skills": [_printed_skill(skill, include_forms=True, rules=spec.get("status_rules")) for skill in spec.get("skills", ())],
     }
 
 
@@ -265,9 +265,9 @@ class BattleMatch:
             "candidates": [
                 {
                     **_printed_skill(_strip_forms(c.data)),
-                    "dual_forms": _build_dual_forms(c.printed_data, active_key=c._form) if c.printed_data.get("forms") else [],
+                    "dual_forms": _build_dual_forms(c.printed_data, active_key=c._form, rules=c.character.status_rules) if c.printed_data.get("forms") else [],
                     "active_form": c._form if c.printed_data.get("forms") else None,
-                    "active_form_label": _form_label(c.printed_data, c._form) if c.printed_data.get("forms") else None,
+                    "active_form_label": _form_label(c.printed_data, c._form, c.character.status_rules) if c.printed_data.get("forms") else None,
                     "action_key": key,
                     "character_id": c.character.id,
                     "character_name": c.character.name,
@@ -805,7 +805,8 @@ class BattleMatch:
                     if have < need:
                         affordable = False
                         if valid:
-                            reason = f"{res['status']}不足（需 {need} 层）"
+                            label = self.game.status_rules.get(res["status"], {}).get("display_name", res["status"])
+                            reason = f"{label}不足（需 {need} 层）"
                 if valid and affordable:
                     personal = min(c_cost, char_budget.get(cid, 0))
                     if cid in char_budget:

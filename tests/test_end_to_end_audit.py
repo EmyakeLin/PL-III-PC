@@ -280,7 +280,7 @@ class EndToEndBackendAuditTests(unittest.TestCase):
         game.context.eval_block([actor, 3, OpCode.LOSE_HP])
         game.context.eval_block([actor, 2, OpCode.HEAL])
         game.context.eval_block([actor, "normal", 4, OpCode.SHIELD])
-        game.context.eval_block([actor, "烧伤", 3, OpCode.STATUS])
+        game.context.eval_block([actor, "Burn", 3, OpCode.STATUS])
         items_after_opcodes = [it["text"] for b in chronicle.snapshot(1)["turns"][0]["blocks"]
                                for r in b["rounds"] for it in r["items"]]
         self.assertEqual(sum("失去 3 点生命" in t for t in items_after_opcodes), 1)
@@ -292,7 +292,7 @@ class EndToEndBackendAuditTests(unittest.TestCase):
         actor.lose_hp(1)
         actor.heal(1)
         actor.add_shield("normal", 2)
-        actor.clear_status("烧伤")
+        actor.clear_status("Burn")
         items_after_direct = [it["text"] for b in chronicle.snapshot(1)["turns"][0]["blocks"]
                               for r in b["rounds"] for it in r["items"]]
         self.assertEqual(sum("失去 1 点生命" in t for t in items_after_direct), 1)
@@ -313,8 +313,8 @@ class EndToEndBackendAuditTests(unittest.TestCase):
         game.context.record("hand_card_taken", receiver=actor.combat_name, from_side=2)
         game.context.record("card_face_changed", card=card.name, face="up")
         game.context.record("placement_lock", card=card.name, locked=True)
-        game.context.record("ability_changed", target=actor.combat_name, name="充能", total=2)
-        game.context.record("ability_spent", target=actor.combat_name, name="充能", amount=1, total=1)
+        game.context.record("ability_changed", target=actor.combat_name, name="Charge", total=2)
+        game.context.record("ability_spent", target=actor.combat_name, name="Charge", amount=1, total=1)
 
         all_txt = "\n".join(
             it["text"] for b in chronicle.snapshot(1, unlock_all=True)["turns"][0]["blocks"]

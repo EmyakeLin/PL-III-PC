@@ -34,8 +34,8 @@ class SkillDiceTests(unittest.TestCase):
         guard = card.get_current_die(self.game)
         guard.value = 99
         self.assertEqual((guard.level, guard.get_value()), (DiceLevel.D8, 10))
-        actor.add_status("强壮", 3)
-        actor.add_status("虚弱", 1)
+        actor.add_status("Strength", 3)
+        actor.add_status("Weakness", 1)
         card.final_bonus = 2
         card.level_bonus = 1
         guard.value = 99
@@ -96,7 +96,7 @@ class SkillDiceTests(unittest.TestCase):
 
     def test_blank_dice_only_compare_and_never_execute_their_entries(self):
         left, right = self.actors
-        left.add_status("强壮", 8)
+        left.add_status("Strength", 8)
         seen = []
         for actor in self.actors:
             for result in ("win", "draw", "lose"):

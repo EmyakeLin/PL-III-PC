@@ -119,40 +119,40 @@ class CarrierTests(unittest.TestCase):
         self.game.turn_count += 1
         self.game.open_turn()
         self.assertFalse(self.boss.rule_state.get("休止恢复回合"))
-        self.boss.add_status("载体容器", 2)
+        self.boss.add_status("CarrierContainer", 2)
         self.ctx.eval_block([self.boss, 2, OpCode.REAL_DAMAGE])
         self.assertEqual(self.boss.hp, 5)
         self.assertFalse(self.boss.rule_state.get("休止恢复回合"))
 
     def test_pressure_thresholds_and_sustained_strength(self):
         die = self.cards["heart"].get_current_die(self.game)
-        self.one.add_status("威压", 6)
+        self.one.add_status("Pressure", 6)
         self.assertEqual(die.resolve_level(), 5)
-        self.two.add_status("威压", 1)
+        self.two.add_status("Pressure", 1)
         self.assertEqual(die.resolve_level(), 6)
         for total in (11, 12, 17, 18, 23, 24):
-            self.one.add_status("威压", min(12, total) - self.one.statuses["威压"])
-            self.two.add_status("威压", max(0, total - 12) - self.two.statuses.get("威压", 0))
+            self.one.add_status("Pressure", min(12, total) - self.one.statuses["Pressure"])
+            self.two.add_status("Pressure", max(0, total - 12) - self.two.statuses.get("Pressure", 0))
             expected = 0 if total == 11 else 2 + (total - 12) // 6
-            self.assertEqual(self.boss.statuses.get("强壮", 0), expected)
-        self.boss.clear_status("强壮")
-        self.assertEqual(self.boss.statuses["强壮"], 4)
-        self.one.add_status("威压", 20)
-        self.assertEqual(self.one.statuses["威压"], 12)
+            self.assertEqual(self.boss.statuses.get("Strength", 0), expected)
+        self.boss.clear_status("Strength")
+        self.assertEqual(self.boss.statuses["Strength"], 4)
+        self.one.add_status("Pressure", 20)
+        self.assertEqual(self.one.statuses["Pressure"], 12)
         self.ctx.eval_block([self.two, self.two.hp, OpCode.REAL_DAMAGE])
-        self.assertEqual(self.boss.statuses["强壮"], 2)
+        self.assertEqual(self.boss.statuses["Strength"], 2)
 
     def test_launch_precedes_overflow_rest_and_cools_six(self):
-        self.boss.add_status("堆芯熔毁", 16)
-        self.assertEqual(self.boss.status_overflow["堆芯熔毁"], 7)
-        self.boss.add_status("载体容器", 2)
-        self.assertEqual(self.boss.status_overflow["堆芯熔毁"], 5)
-        self.boss.add_status("堆芯熔毁", 3)
+        self.boss.add_status("Meltdown", 16)
+        self.assertEqual(self.boss.status_overflow["Meltdown"], 7)
+        self.boss.add_status("CarrierContainer", 2)
+        self.assertEqual(self.boss.status_overflow["Meltdown"], 5)
+        self.boss.add_status("Meltdown", 3)
         self.assertFalse(self.boss.rule_state.get("休止恢复回合"))
         self.ctx.dispatch_pipeline("before_turn_end")
         self.assertFalse(self.boss.rule_state.get("容器发射"))
-        self.assertNotIn("载体容器", self.boss.statuses)
-        self.assertNotIn("堆芯熔毁", self.boss.status_overflow)
+        self.assertNotIn("CarrierContainer", self.boss.statuses)
+        self.assertNotIn("Meltdown", self.boss.status_overflow)
         self.assertEqual(self.boss.rule_state["休止恢复回合"], self.game.turn_number + 2)
 
     def test_passive_transitions_do_not_apply_or_expose_status_stacks(self):
@@ -166,42 +166,42 @@ class CarrierTests(unittest.TestCase):
             return public.snapshot()["players"][1]["characters"][0]
 
         with self.ctx.collect_facts() as facts:
-            self.one.add_status("威压", 12)
+            self.one.add_status("Pressure", 12)
             with patch.object(self.game.rng, "randint", return_value=3):
                 self.ctx.dispatch_pipeline("after_turn_start")
-            self.boss.add_status("载体容器", 2)
+            self.boss.add_status("CarrierContainer", 2)
             view = boss_view()
             self.assertEqual(view["passive_values"], {"行为剖析": 3, "容器发射": "发射中"})
-            self.assertEqual(view["statuses"], {"强壮": 2, "载体容器": 2, "堆芯熔毁": 4})
-            self.assertEqual(self.boss.personal_statuses, {"载体容器": 2, "堆芯熔毁": 4})
+            self.assertEqual(view["statuses"], {"Strength": 2, "CarrierContainer": 2, "Meltdown": 4})
+            self.assertEqual(self.boss.personal_statuses, {"CarrierContainer": 2, "Meltdown": 4})
             self.ctx.dispatch_pipeline("before_turn_end")
             self.ctx.eval_block([self.boss, 6, OpCode.REAL_DAMAGE])
             self.assertEqual(self.boss.hp, 15)
             self.assertEqual(boss_view()["passive_values"], {"行为剖析": 3, "纳米休止": "休止中"})
-        self.assertEqual(written, ["载体容器", "堆芯熔毁", "载体容器"])
+        self.assertEqual(written, ["CarrierContainer", "Meltdown", "CarrierContainer"])
         self.assertEqual({v["status"] for k, v in facts if k == "status_balance"},
-                         {"威压", "强壮", "载体容器", "堆芯熔毁"})
+                         {"Pressure", "Strength", "CarrierContainer", "Meltdown"})
 
     def test_strength_recalculates_after_rewind_without_spending_another_sources_stacks(self):
-        self.boss.add_status("强壮", 1)
-        grant = [self.boss, "强壮", "另一被动"]
+        self.boss.add_status("Strength", 1)
+        grant = [self.boss, "Strength", "另一被动"]
         self.assertEqual(self.ctx.eval_block([*grant, 3, OpCode.SET_SUSTAINED_STACKS]), 4)
-        self.one.add_status("威压", 12)
-        self.assertEqual(self.boss.statuses["强壮"], 6)
-        self.assertEqual(self.boss.personal_statuses, {"强壮": 1})
+        self.one.add_status("Pressure", 12)
+        self.assertEqual(self.boss.statuses["Strength"], 6)
+        self.assertEqual(self.boss.personal_statuses, {"Strength": 1})
         with self.ctx.collect_facts() as facts:
             self.assertEqual(self.ctx.eval_block([*grant, 3, OpCode.SET_SUSTAINED_STACKS]), 6)
         self.assertFalse(any(k == "status_balance" for k, _ in facts))
-        self.ctx.eval_block([self.one, "威压", 11, OpCode.RESTORE_STATUS_STACKS])
-        self.assertEqual(self.boss.statuses["强壮"], 4)
-        self.ctx.eval_block([self.boss, "强壮", "all", OpCode.SPEND_STATUS])
-        self.assertEqual(self.boss.statuses["强壮"], 3)
-        self.ctx.eval_block([self.one, "威压", 12, OpCode.RESTORE_STATUS_STACKS])
-        self.assertEqual(self.boss.statuses["强壮"], 5)
+        self.ctx.eval_block([self.one, "Pressure", 11, OpCode.RESTORE_STATUS_STACKS])
+        self.assertEqual(self.boss.statuses["Strength"], 4)
+        self.ctx.eval_block([self.boss, "Strength", "all", OpCode.SPEND_STATUS])
+        self.assertEqual(self.boss.statuses["Strength"], 3)
+        self.ctx.eval_block([self.one, "Pressure", 12, OpCode.RESTORE_STATUS_STACKS])
+        self.assertEqual(self.boss.statuses["Strength"], 5)
         self.assertEqual(self.ctx.eval_block([*grant, 0, OpCode.SET_SUSTAINED_STACKS]), 2)
         with self.assertRaises(ValueError):
             self.ctx.eval_block([*grant, -1, OpCode.SET_SUSTAINED_STACKS])
-        self.assertEqual(self.boss.statuses["强壮"], 2)
+        self.assertEqual(self.boss.statuses["Strength"], 2)
 
     def test_turn_values_belong_to_the_character_until_the_next_turn_opens(self):
         self.ctx.register_entries(self.boss, [
@@ -224,25 +224,25 @@ class CarrierTests(unittest.TestCase):
             for protected in (False, True):
                 with self.subTest(stacks=stacks, protected=protected):
                     self.setUp()
-                    self.boss.add_status("堆芯熔毁", stacks)
+                    self.boss.add_status("Meltdown", stacks)
                     if protected:
                         self.ctx.eval_block([self.boss, "熔毁免伤", True, OpCode.SET_TURN_STATE])
                     self.game.finish_turn()
                     self.assertEqual(self.boss.hp, 18 if protected else 18 - stacks // 3)
-                    self.assertEqual(self.boss.statuses["堆芯熔毁"], stacks - (stacks + 2) // 3)
-                    self.assertEqual(self.boss.statuses.get("载体容器", 0), int(stacks >= 8))
+                    self.assertEqual(self.boss.statuses["Meltdown"], stacks - (stacks + 2) // 3)
+                    self.assertEqual(self.boss.statuses.get("CarrierContainer", 0), int(stacks >= 8))
                     self.game.prepare_turn()
-                    self.assertEqual(self.boss.statuses.get("伤害提升", 0), int(stacks >= 5))
+                    self.assertEqual(self.boss.statuses.get("DamageUp", 0), int(stacks >= 5))
 
     def test_meltdown_only_gained_for_a_hit_over_one(self):
         for amount in (0, 1, 2, 7):
             die = self.dummy_card(damage=amount).get_current_die(self.game)
             self.ctx.resolve_hit(die, self.boss)
         self.assertEqual(self.boss.hp, 18)
-        self.assertEqual(self.boss.statuses["堆芯熔毁"], 4)
+        self.assertEqual(self.boss.statuses["Meltdown"], 4)
 
     def test_percentage_health_shields_and_fractional_death(self):
-        self.boss.add_status("载体容器", 2)
+        self.boss.add_status("CarrierContainer", 2)
         die = self.cards["puncture"].get_current_die(self.game)
         self.one.hp = 9
         self.one.add_shield("normal", 4)
@@ -276,7 +276,7 @@ class CarrierTests(unittest.TestCase):
         self.assertNotIn(card, self.game.duelspace.space[0].get_content(1))
         self.game.finish_turn()
         card.data["requires_status"] = {"无法满足": 2}
-        card.data["resource_cost"] = {"status": "能源", "amount": 4}
+        card.data["resource_cost"] = {"status": "Energy", "amount": 4}
         self.place(card)
         self.assertTrue(self.machine.pay_skill_cost(card))
         self.game.finish_turn()
@@ -288,10 +288,10 @@ class CarrierTests(unittest.TestCase):
         self.assertIs(self.machine.cardspace.draw.content[-1], card)
 
     def test_end_of_turn_container_opens_a_window_for_the_following_turn(self):
-        self.boss.add_status("载体容器", 1)
-        self.boss.add_status("堆芯熔毁", 8)
+        self.boss.add_status("CarrierContainer", 1)
+        self.boss.add_status("Meltdown", 8)
         self.game.finish_turn()
-        self.assertEqual(self.boss.statuses["载体容器"], 2)
+        self.assertEqual(self.boss.statuses["CarrierContainer"], 2)
         self.assertTrue(self.boss.rule_state.get("容器发射"))
         self.game.prepare_turn()
         hp = self.boss.hp
@@ -300,10 +300,10 @@ class CarrierTests(unittest.TestCase):
         self.assertFalse(self.boss.rule_state.get("休止恢复回合"))
         self.game.finish_turn()
         self.assertFalse(self.boss.rule_state.get("容器发射"))
-        self.assertNotIn("载体容器", self.boss.statuses)
+        self.assertNotIn("CarrierContainer", self.boss.statuses)
 
     def test_percentage_absorbed_by_concept_shield_and_heal_keeps_fraction(self):
-        self.boss.add_status("载体容器", 2)
+        self.boss.add_status("CarrierContainer", 2)
         self.one.hp = 9
         self.one.add_shield("concept", 4)
         die = self.cards["puncture"].get_current_die(self.game)
@@ -327,13 +327,13 @@ class CarrierTests(unittest.TestCase):
                     self.fight()
                 parts = [e["amount"] for k, e in facts if k == "direct_damage"]
                 self.assertEqual(parts, [1] if opposed else [])
-                self.assertEqual(self.one.statuses.get("威压", 0), 3 if opposed else 0)
+                self.assertEqual(self.one.statuses.get("Pressure", 0), 3 if opposed else 0)
 
     def test_monster_counts_after_use_pressure_and_stops_at_printed_fifth_die(self):
         for stacks, uses in [(0, 2), (1, 2), (2, 3), (5, 4), (6, 5), (12, 5)]:
             with self.subTest(stacks=stacks):
                 self.setUp()
-                self.one.add_status("威压", stacks)
+                self.one.add_status("Pressure", stacks)
                 self.machine.set_default_target(self.one)
                 self.place(self.cards["monster"])
                 with self.ctx.collect_facts() as facts:
@@ -378,7 +378,7 @@ class CarrierTests(unittest.TestCase):
             with self.subTest(initial=initial):
                 self.setUp()
                 self.machine.set_default_target(self.one)
-                self.one.add_status("威压", initial)
+                self.one.add_status("Pressure", initial)
                 card = self.cards["brand"]
                 self.place(card)
                 # A teammate commits a physical card, so the team keeps next turn's restriction.
@@ -388,24 +388,24 @@ class CarrierTests(unittest.TestCase):
                 self.place(played, 1)
                 self.fight()
                 self.assertEqual(card.final_bonus, 3 if initial == 5 else 0)
-                self.assertEqual(self.one.statuses["威压"], min(initial + 6, 12))
-                self.assertNotIn("限制", self.one.statuses)
+                self.assertEqual(self.one.statuses["Pressure"], min(initial + 6, 12))
+                self.assertNotIn("Restriction", self.one.statuses)
                 self.game.finish_turn()
                 self.game.prepare_turn()
-                self.assertEqual(self.one.statuses["限制"], 2)
-                self.assertEqual(self.two.statuses["限制"], 2)
+                self.assertEqual(self.one.statuses["Restriction"], 2)
+                self.assertEqual(self.two.statuses["Restriction"], 2)
 
     def test_oppression_hits_each_enemy_and_schedules_weakness_once_per_character(self):
         self.place(self.dummy_card(dice=3))
         self.place(self.cards["oppression"])
         self.fight()
         self.assertEqual((self.one.hp, self.two.hp), (16, 10))
-        self.assertEqual([enemy.statuses["威压"] for enemy in (self.one, self.two)], [3, 3])
+        self.assertEqual([enemy.statuses["Pressure"] for enemy in (self.one, self.two)], [3, 3])
         # It gained two when the block won, then finished its own card and spent one.
-        self.assertEqual(self.human.team_statuses, {"限制": 1})
+        self.assertEqual(self.human.team_statuses, {"Restriction": 1})
         self.game.finish_turn()
         self.game.prepare_turn()
-        self.assertEqual([enemy.statuses["虚弱"] for enemy in (self.one, self.two)], [1, 1])
+        self.assertEqual([enemy.statuses["Weakness"] for enemy in (self.one, self.two)], [1, 1])
 
     def test_heart_second_die_reads_first_clash_result(self):
         for opposed in (False, True):
@@ -426,13 +426,13 @@ class CarrierTests(unittest.TestCase):
     def test_repair_heals_when_unfrozen_and_prevents_only_this_turns_meltdown(self):
         self.ctx.eval_block([self.boss, 1, OpCode.REAL_DAMAGE])
         self.boss.hp = 10
-        self.boss.add_status("堆芯熔毁", 7)
+        self.boss.add_status("Meltdown", 7)
         self.place(self.dummy_card(dice=3))
         self.place(self.cards["repair"])
         self.fight()
-        self.assertEqual((self.boss.hp, self.boss.statuses["堆芯熔毁"]), (13, 5))
+        self.assertEqual((self.boss.hp, self.boss.statuses["Meltdown"]), (13, 5))
         self.assertTrue(self.boss.turn_state["熔毁免伤"])
-        self.assertEqual(self.boss.personal_statuses, {"堆芯熔毁": 5})
+        self.assertEqual(self.boss.personal_statuses, {"Meltdown": 5})
         self.game.finish_turn()
         self.assertEqual(self.boss.hp, 13)
         self.game.prepare_turn()
@@ -480,13 +480,13 @@ class CarrierTests(unittest.TestCase):
             with self.subTest(initial=initial):
                 self.setUp()
                 self.machine.set_default_target(self.one)
-                self.one.add_status("威压", initial)
+                self.one.add_status("Pressure", initial)
                 self.place(self.cards["executioner"])
                 with self.ctx.collect_facts() as facts:
                     self.fight()
                 self.assertEqual([e["amount"] for k, e in facts if k == "direct_damage"],
                                  [2, 2, 1] if initial == 4 else [2, 2])
-                self.assertEqual(self.one.statuses.get("虚弱", 0), 2 if initial == 4 else 0)
+                self.assertEqual(self.one.statuses.get("Weakness", 0), 2 if initial == 4 else 0)
 
     def test_cataclysm_forces_launch_without_containers_and_rewards_a_kill(self):
         self.one.hp = 3
@@ -494,9 +494,9 @@ class CarrierTests(unittest.TestCase):
         self.place(self.cards["cataclysm"])
         self.fight()
         self.assertFalse(self.one.is_alive)
-        self.assertEqual(self.two.statuses["威压"], 6)
+        self.assertEqual(self.two.statuses["Pressure"], 6)
         self.assertTrue(self.boss.rule_state.get("容器发射"))
-        self.assertNotIn("载体容器", self.boss.statuses)
+        self.assertNotIn("CarrierContainer", self.boss.statuses)
 
     def test_barrier_destroys_opposing_card_and_victim_discards_if_over_two(self):
         for n in (2, 3):

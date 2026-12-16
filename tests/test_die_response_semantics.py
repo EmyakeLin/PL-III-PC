@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from context.context import Context
+from tests.effect_fixture import empty_status_rules
 from models.card import Card
 from models.character import Character
 from models.dice import Dice
@@ -15,7 +16,7 @@ from pipeline.pipeline import BEFORE_ONE_SIDED_ATTACK, CombatFrame, Pipeline
 
 class DieResponseTests(unittest.TestCase):
     def setUp(self):
-        self.game = SimpleNamespace(turn_number=3, card_serial=0, resolving_duel=None, status_entries={}, status_rules={},
+        self.game = SimpleNamespace(turn_number=3, card_serial=0, resolving_duel=None, status_entries={}, status_rules=empty_status_rules(),
                                     ability_rules={}, turn_end_statuses=set())
         self.game.context = Context(game=self.game)
         self.game.init_dice = lambda data: Dice(data, self.game)
@@ -46,12 +47,12 @@ class DieResponseTests(unittest.TestCase):
         skills = json.loads(path.read_text(encoding="utf-8"))["characters"][0]["skills"]
         data = next(skill for skill in skills if skill["id"] == "heck_burning_slash")
         card = Card(self.holder.player, data, self.holder)
-        self.holder.statuses["凝聚"] = 2
+        self.holder.statuses["Concentration"] = 2
         self.game.context.dispatch_pipeline("on_skill_use", card=card, source=self.holder, side="defender")
         self.assertEqual(len(self.holder.reserved_dice), 1)
         response, = self.holder.reserved_dice
         self.assertEqual((response.remaining, response.through_turn, response.template.position), (2, 3, 1))
-        self.holder.statuses["凝聚"] = 0
+        self.holder.statuses["Concentration"] = 0
         self.assertEqual(self.pipeline._pending_response_die(self.attack).position, 1)
         self.assertFalse(self.pipeline._pending_response_die(self.attack).entries_registered)
         self.assertEqual(response.remaining, 2)
@@ -104,20 +105,20 @@ class DieResponseTests(unittest.TestCase):
 
     def test_snapshot_keeps_the_original_use_balances_and_combatant_identity_after_a_transfer(self):
         physical = self.card(self.attacker, [dict(type="block", level=1)])
-        physical.use_state.update(spent_statuses={"能源": 4}, marked=self.holder)
+        physical.use_state.update(spent_statuses={"Energy": 4}, marked=self.holder)
         template = SkillDieTemplate.capture(physical, 1)
         physical.set_controller(self.holder)
-        physical.use_state["spent_statuses"]["能源"] = 8
+        physical.use_state["spent_statuses"]["Energy"] = 8
         first = template.create_die(self.game, self.attacker)
         self.assertIs(first.card.character, self.attacker)
         self.assertIs(first.card.use_state["marked"], self.holder)
-        self.assertEqual(first.card.use_state["spent_statuses"]["能源"], 4)
-        first.card.use_state["spent_statuses"]["能源"] += 2
-        self.assertEqual(template.create_die(self.game, self.attacker).card.use_state["spent_statuses"]["能源"], 4)
+        self.assertEqual(first.card.use_state["spent_statuses"]["Energy"], 4)
+        first.card.use_state["spent_statuses"]["Energy"] += 2
+        self.assertEqual(template.create_die(self.game, self.attacker).card.use_state["spent_statuses"]["Energy"], 4)
 
     def test_blocked_unpaid_and_successful_responses_apply_their_own_charge(self):
         card = self.card(self.holder, [dict(type="block", level=1, requires_skill_state="enabled"),
-                                      dict(type="block", level=2, resource_cost=dict(status="弹药", amount=1)),
+                                      dict(type="block", level=2, resource_cost=dict(status="Ammo", amount=1)),
                                       dict(type="evade", level=3)])
         self.grant(card)
         self.grant(card, position=2, count=4, spend_on="attempt", cost=2)
@@ -131,26 +132,26 @@ class DieResponseTests(unittest.TestCase):
         self.assertEqual(self.holder.reserved_dice, [gated, unaffordable])
 
     def test_failed_payment_can_be_retried_without_spending_a_use(self):
-        card = self.card(self.holder, [dict(type="block", level=2, resource_cost=dict(status="弹药", amount=1))])
+        card = self.card(self.holder, [dict(type="block", level=2, resource_cost=dict(status="Ammo", amount=1))])
         self.grant(card, count=1)
         self.assertIsNone(self.pipeline._accept_die_response(self.attack, self.holder, BEFORE_ONE_SIDED_ATTACK))
         self.assertEqual(self.holder.reserved_dice[0].remaining, 1)
-        self.holder.statuses["弹药"] = 1
+        self.holder.statuses["Ammo"] = 1
         die = self.pipeline._accept_die_response(self.attack, self.holder, BEFORE_ONE_SIDED_ATTACK)
         self.assertTrue(die.resource_paid)
         self.assertEqual(self.holder.reserved_dice, [])
 
     def test_a_printed_price_can_be_discounted_when_the_die_is_actually_used(self):
-        card = self.card(self.holder, [dict(type="block", level=2, resource_cost=dict(status="弹药", amount=2))])
-        self.holder.statuses["弹药"] = 1
+        card = self.card(self.holder, [dict(type="block", level=2, resource_cost=dict(status="Ammo", amount=2))])
+        self.holder.statuses["Ammo"] = 1
         self.game.context.register_entries(self.holder, [{"trigger": "BEFORE SPEND_STATUS", "subject": "target",
             "operation": {"op": "program", "code": [1, "SUB"]}}])
         self.grant(card, count=1)
         self.assertIsNotNone(self.pipeline._pending_response_die(self.attack))
-        self.assertEqual(self.holder.statuses["弹药"], 1)
+        self.assertEqual(self.holder.statuses["Ammo"], 1)
         used = self.pipeline._accept_die_response(self.attack, self.holder, BEFORE_ONE_SIDED_ATTACK)
         self.assertTrue(used.resource_paid)
-        self.assertEqual(self.holder.statuses.get("弹药", 0), 0)
+        self.assertEqual(self.holder.statuses.get("Ammo", 0), 0)
 
     def test_zero_stacks_or_missing_position_grants_nothing(self):
         card = self.card(self.holder, [dict(type="block", level=1)])

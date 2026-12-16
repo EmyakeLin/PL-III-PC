@@ -64,7 +64,7 @@ class QiZhengTests(unittest.TestCase):
 
     def test_unopposed_hook_applies_five_bleed_without_a_first_clash_win(self):
         card = self.fight("勾带")
-        self.assertEqual((self.enemy.hp, self.enemy.statuses["裂血"]), (97, 5))
+        self.assertEqual((self.enemy.hp, self.enemy.statuses["Bleed"]), (97, 5))
         self.assertEqual((card.level_bonus, card.final_bonus), (1, 2))
         self.assertEqual([die.landed_hits for die in card.instantiated_dice], [1, 1])
 
@@ -72,13 +72,13 @@ class QiZhengTests(unittest.TestCase):
         card = self.fight("勾带", [50, 50])
         self.assertEqual([die.clash_result for die in card.instantiated_dice], ["lose", "lose"])
         self.assertEqual([die.landed_hits for die in card.instantiated_dice], [1, 0])
-        self.assertEqual((self.enemy.hp, self.enemy.statuses["裂血"]), (99, 3))
+        self.assertEqual((self.enemy.hp, self.enemy.statuses["Bleed"]), (99, 3))
         self.assertEqual(len(self.left.cardspace.hand.content), 0)
 
     def test_late_first_win_starts_burst_after_the_last_hit(self):
         card = self.fight("勾带", [50, -50])
         self.assertEqual([die.clash_result for die in card.instantiated_dice], ["lose", "win"])
-        self.assertEqual((self.enemy.hp, self.enemy.statuses["裂血"]), (98, 6))
+        self.assertEqual((self.enemy.hp, self.enemy.statuses["Bleed"]), (98, 6))
         self.assertEqual(len(self.left.cardspace.hand.content), 1)
 
     def test_two_wins_call_one_free_copy_then_resume_the_parent_hit(self):
@@ -86,7 +86,7 @@ class QiZhengTests(unittest.TestCase):
         self.game.context.register_entries(self.boss, [
             dict(trigger="on_skill_use", operation=lambda ctx: seen.append(ctx.event["card"]))])
         hook = self.fight("勾带", [-50, -50])
-        self.assertEqual((self.enemy.hp, self.enemy.statuses["裂血"]), (92, 6))
+        self.assertEqual((self.enemy.hp, self.enemy.statuses["Bleed"]), (92, 6))
         self.assertEqual([card.id for card in seen], [hook.id, self.cards["过身"].id])
         self.assertTrue(seen[1].temporary)
         self.assertIn(self.cards["过身"], self.left.cardspace.draw.content)
@@ -99,21 +99,21 @@ class QiZhengTests(unittest.TestCase):
         # once-per-turn passives must become available again on the next turn.
         self.game.finish_turn()
         self.game.start_turn()
-        self.enemy.clear_status("裂血")
+        self.enemy.clear_status("Bleed")
         self.fight("勾带", [-50, -50])
-        self.assertEqual((self.enemy.hp, self.enemy.statuses["裂血"]), (84, 6))
+        self.assertEqual((self.enemy.hp, self.enemy.statuses["Bleed"]), (84, 6))
         self.assertEqual([card.temporary for card in seen], [False, True, False, True])
         self.assertIsNot(seen[1], seen[3])
 
     def test_finisher_cannot_unlock_repeats_in_the_middle_of_its_first_hit(self):
-        self.enemy.add_status("裂血", 3)
+        self.enemy.add_status("Bleed", 3)
         card = self.fight("刀过无声", [-50, -50])
         self.assertEqual((card.level_bonus, card.final_bonus), (1, 2))
         self.assertEqual([die.is_repeat for die in card.instantiated_dice], [False, False])
         self.assertIn("以「过身」进攻 陪练", self.log.getvalue())
 
     def test_finisher_repeats_twice_if_six_bleed_is_present_on_use(self):
-        self.enemy.add_status("裂血", 6)
+        self.enemy.add_status("Bleed", 6)
         card = self.fight("刀过无声")
         self.assertEqual((card.level_bonus, card.final_bonus), (2, 4))
         self.assertEqual([die.is_repeat for die in card.instantiated_dice], [False, True, True, False])

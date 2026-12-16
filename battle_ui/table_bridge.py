@@ -72,7 +72,7 @@ class TableBridge:
             modifiers = data["modifiers"]
             self._rolls.setdefault(data["side"], []).append({
                 "character_id": data["character_id"], "name": data["character_name"], "raw": data["raw"],
-                "haste": modifiers.get("迅捷", 0), "bind": modifiers.get("束缚", 0), "speed": data["speed"],
+                "haste": modifiers.get("Haste", 0), "bind": modifiers.get("Bind", 0), "speed": data["speed"],
             })
         elif kind == "team_speed":
             side = data["side"]
@@ -99,10 +99,10 @@ class TableBridge:
                          character_name=data["character_name"], passive_name=data["group"])
         elif kind == "stagger_resolved":
             self._append("stagger_check", target_side=data["side"], target_id=data["character_id"],
-                         stacks_before=data["before"].get("失衡", 0), triggered=data["passed"])
+                         stacks_before=data["before"].get("Stagger", 0), triggered=data["passed"])
         elif kind == "critical_resolved":
             self._append("breath_crit", side=data["side"], character_id=data["character_id"],
-                         target_id=data["target_id"], stacks=data["balances"].get("呼吸", 0))
+                         target_id=data["target_id"], stacks=data["balances"].get("Breath", 0))
         elif kind == "character_died":
             self._append("character_death", side=data["side"], character_id=data["character_id"],
                          name=data["character_name"])
@@ -114,7 +114,7 @@ class TableBridge:
             self._append("status_change", side=data["side"], character_id=data["character_id"],
                          character_name=data["character_name"], status=data["status"], before=data["before"],
                          after=data["after"], delta=data["after"] - data["before"],
-                         burst=data["status"] == "裂血" and data["active"])
+                         burst=data["status"] == "Bleed" and data["active"])
         elif kind in ("damage_settled", "health_lost", "health_recovered"):
             health = dict(target_side=data["side"], target_id=data["character_id"], target_name=data["character_name"],
                           hp_after=data["hp"], max_hp=data["maximum"])

@@ -1,18 +1,17 @@
 {
   "faction": "经值事务所",
-  "status_aliases": {"残雪·幽蓝流光·活化":["残雪·幽兰流光·活化"]},
-  "turn_end_statuses": ["电击","麻痹","电流"],
+  "turn_end_statuses": ["Shock","Paralysis","Current"],
   "status_rules": {
-    "电叉·回环舞·活化": {"cap":1,"description":"同名技能共享1次活化，重复获得不累积。"},
-    "电叉·极锐刺·活化": {"cap":1,"description":"同名技能共享1次活化，重复获得不累积。"},
-    "深秋·风卷残叶·活化": {"cap":1,"description":"同名技能共享1次活化，重复获得不累积。"},
-    "残雪·幽蓝流光·活化": {"cap":1,"description":"同名技能共享1次活化，重复获得不累积。"},
-    "电击": {"description":"每次实际被命中时获得等同层数的电流及一半层数（向下取整）的失衡。受到的麻痹至多额外增加3层，回合末解除。"},
-    "麻痹": {"description":"战斗骰的变动点数改取两枚同范围骰点差的绝对值，按正常下限处理，随后减少1层。回合末清空。"},
-    "电流": {"description":"回合末每4层（向上取整）造成1点穿甲伤害，至多3点。超出上限的每点由持有者选择弃置一张手牌，然后解除。"}
+    "ArcLoopDanceActive": {"display_name": "电叉·回环舞·活化", "cap":1,"description":"同名技能共享1次活化，重复获得不累积。"},
+    "ArcNeedleThrustActive": {"display_name": "电叉·极锐刺·活化", "cap":1,"description":"同名技能共享1次活化，重复获得不累积。"},
+    "AutumnGaleActive": {"display_name": "深秋·风卷残叶·活化", "cap":1,"description":"同名技能共享1次活化，重复获得不累积。"},
+    "SnowBlueGlimmerActive": {"display_name": "残雪·幽蓝流光·活化", "cap":1,"description":"同名技能共享1次活化，重复获得不累积。"},
+    "Shock": {"display_name": "电击", "description":"每次实际被命中时获得等同层数的电流及一半层数（向下取整）的失衡。受到的麻痹至多额外增加3层，回合末解除。"},
+    "Paralysis": {"display_name": "麻痹", "description":"战斗骰的变动点数改取两枚同范围骰点差的绝对值，按正常下限处理，随后减少1层。回合末清空。"},
+    "Current": {"display_name": "电流", "description":"回合末每4层（向上取整）造成1点穿甲伤害，至多3点。超出上限的每点由持有者选择弃置一张手牌，然后解除。"}
   },
   "status_entries": {
-    "电击": [
+    "Shock": [
       {
         "trigger": "AFTER RESOLVE_HIT",
         "description": "【命中时】被命中时按当前电击获得电流与失衡。",
@@ -21,8 +20,8 @@
         "operation": {
           "op": "program",
           "code": [
-            "$self", "电击", "STATUS_COUNT", "stacks", "STORE", "$self", "电流", "$local.stacks", "STATUS",
-            "$self", "失衡", "$local.stacks", 2, "FLOOR_DIV", "STATUS"
+            "$self", "Shock", "STATUS_COUNT", "stacks", "STORE", "$self", "Current", "$local.stacks", "STATUS",
+            "$self", "Stagger", "$local.stacks", 2, "FLOOR_DIV", "STATUS"
           ]
         }
       },
@@ -30,11 +29,11 @@
         "trigger": "BEFORE STATUS",
         "description": "被施加的麻痹数量增加电击层数，至多+3。",
         "subject": "target",
-        "when": [{"left":"$event.status","op":"eq","right":"麻痹"},{"left":"$pending.amount","op":"gt","right":0}],
-        "operation": {"op":"program","code":["$self","电击","STATUS_COUNT",3,"MIN","ADD"]}
+        "when": [{"left":"$event.status","op":"eq","right":"Paralysis"},{"left":"$pending.amount","op":"gt","right":0}],
+        "operation": {"op":"program","code":["$self","Shock","STATUS_COUNT",3,"MIN","ADD"]}
       }
     ],
-    "麻痹": [
+    "Paralysis": [
       {
         "trigger": "BEFORE RESOLVE_RAW_ROLL",
         "description": "本次战斗骰取两枚同范围骰的绝对差，随后减少1麻痹。",
@@ -44,22 +43,22 @@
           "op": "program",
           "code": [
             "$event.low", "$event.high", "SAMPLE_INT", "SUB", "DUP", 0, "LT", [-1,"MUL"], "WHEN", "$self",
-            "麻痹", -1, "STATUS"
+            "Paralysis", -1, "STATUS"
           ]
         }
       }
     ],
-    "电流": [
+    "Current": [
       {
         "trigger": "on_turn_closing",
         "description": "【回合结束】电流按层数造成穿甲伤害，持有者选择弃置溢出数量的手牌。",
         "subject": "any",
-        "damage_cause": "电流",
+        "damage_cause": "Current",
         "turn_limit": {"key":"电流回合末","count":1},
         "operation": {
           "op": "program",
           "code": [
-            "$self", "电流", "STATUS_COUNT", 4, "CEIL_DIV", "amount", "STORE", "$self", "$local.amount", 3,
+            "$self", "Current", "STATUS_COUNT", 4, "CEIL_DIV", "amount", "STORE", "$self", "$local.amount", 3,
             "MIN", "pierce", "none", "DAMAGE", "$local.amount", 3, "SUB", "$player.cardspace.hand.content",
             "SIZE", "MIN", ["$self.is_alive"],
             [
@@ -111,7 +110,7 @@
                  "operation":{"op":"program","code":["SWAP",3,"ADD","SWAP"]}},
                 {"trigger":"on_turn_start","operation":{"op":"program","code":["$self",3,"HEAL","DRAW 2"]}},
                 {"trigger":"AFTER STAGGER","subject":"source","when":[{"left":"$event.source","op":"eq","right":"$self"},{"left":"$event.result","op":"eq","right":true}],
-                 "operation":{"op":"program","code":["$event.target","致命失衡",1,"STATUS"]}},
+                 "operation":{"op":"program","code":["$event.target","FatalStagger",1,"STATUS"]}},
                 {"trigger":"BEFORE RESOLVE_DAMAGE_BASE","subject":"source",
                  "when":[{"left":"$event.damage_die","op":"eq","right":"$event.hit_die"},
                          {"left":"$event.damage_die.final_score","op":"ge","right":12}],
@@ -205,9 +204,9 @@
               "when": [
                 {"left":"$event.result","op":"eq","right":true},
                 {"left":"$event.target.player","op":"ne","right":"$self.player"},
-                {"left":{"field":"$event.target.statuses","key":"电击","default":0},"op":"gt","right":0}
+                {"left":{"field":"$event.target.statuses","key":"Shock","default":0},"op":"gt","right":0}
               ],
-              "operation": {"op":"program","code":["$event.target","虚弱",1,"STATUS"]}
+              "operation": {"op":"program","code":["$event.target","Weakness",1,"STATUS"]}
             }
           ]
         },
@@ -218,7 +217,7 @@
               "trigger": "BEFORE RESOLVE_DAMAGE_STATUS",
               "description": "自身造成的直伤在结算致命失衡前不足2点时不触发，不翻倍也不扣层。触发时该段转为穿甲。",
               "subject": "source",
-              "when": [{"left":"$event.status","op":"eq","right":"致命失衡"}],
+              "when": [{"left":"$event.status","op":"eq","right":"FatalStagger"}],
               "operation": {
                 "op": "program",
                 "code": [
@@ -326,7 +325,7 @@
             {
               "trigger": "on_skill_use",
               "description": "【使用时】活化「电叉·回环舞」1次，同名牌共享。",
-              "operation": {"op":"program","code":["$self","电叉·回环舞·活化",1,"STATUS"]}
+              "operation": {"op":"program","code":["$self","ArcLoopDanceActive",1,"STATUS"]}
             },
             {
               "trigger": "on_skill_use",
@@ -347,7 +346,7 @@
                         "require_source_alive": false,
                         "require_target_alive": true,
                         "when": [{"left":"$event.source","op":"eq","right":"$event.scheduled.target"}],
-                        "then": ["$event.observed.target","电击",2,"STATUS"]
+                        "then": ["$event.observed.target","Shock",2,"STATUS"]
                       }
                     }
                   ],
@@ -368,7 +367,7 @@
                     "op": "program",
                     "code": [
                       "$player", "OPPONENT", {"field":"characters"}, ["$event.item.is_alive"], "FILTER", "$event.target",
-                      "FIRST_IN_ORDER", ["$event.target","电击",1,"STATUS"], "FOR_EACH_TARGET"
+                      "FIRST_IN_ORDER", ["$event.target","Shock",1,"STATUS"], "FOR_EACH_TARGET"
                     ]
                   }
                 }
@@ -382,7 +381,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "【命中时】施加1麻痹。",
-                  "operation": {"op":"program","code":["$event.target","麻痹",1,"STATUS"]}
+                  "operation": {"op":"program","code":["$event.target","Paralysis",1,"STATUS"]}
                 }
               ]
             }
@@ -392,7 +391,7 @@
           "id": "lan_dance_2",
           "name": "电叉·回环舞",
           "cost": 2,
-          "form_when": {"status":"电叉·回环舞·活化","form":"active","snapshot":"use"},
+          "form_when": {"status":"ArcLoopDanceActive","form":"active","snapshot":"use"},
           "forms": {
             "active": {
               "name": "电叉·回环舞",
@@ -400,7 +399,7 @@
                 {
                   "trigger": "on_skill_use",
                   "description": "【使用时】本次使用活化态，消耗同名技能共享的1次活化。",
-                  "operation": {"op":"program","code":["$self","电叉·回环舞·活化",1,"SPEND_STATUS"]}
+                  "operation": {"op":"program","code":["$self","ArcLoopDanceActive",1,"SPEND_STATUS"]}
                 }
               ],
               "dice": [
@@ -411,7 +410,7 @@
                     {
                       "trigger": "on_clash_win",
                       "description": "【拼点胜利】施加3电击。",
-                      "operation": {"op":"program","code":["$event.target","电击",3,"STATUS"]}
+                      "operation": {"op":"program","code":["$event.target","Shock",3,"STATUS"]}
                     }
                   ]
                 },
@@ -436,7 +435,7 @@
                               "uses": 1,
                               "require_source_alive": false,
                               "require_target_alive": true,
-                              "then": ["$event.scheduled.target","麻痹",1,"STATUS"]
+                              "then": ["$event.scheduled.target","Paralysis",1,"STATUS"]
                             }
                           }
                         ]
@@ -451,7 +450,7 @@
                     {
                       "trigger": "on_dice_hit",
                       "description": "【命中时】施加1电击。",
-                      "operation": {"op":"program","code":["$event.target","电击",1,"STATUS"]}
+                      "operation": {"op":"program","code":["$event.target","Shock",1,"STATUS"]}
                     }
                   ]
                 }
@@ -467,7 +466,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "【命中时】施加1电击。",
-                  "operation": {"op":"program","code":["$event.target","电击",1,"STATUS"]}
+                  "operation": {"op":"program","code":["$event.target","Shock",1,"STATUS"]}
                 }
               ]
             },
@@ -492,7 +491,7 @@
                           "uses": 1,
                           "require_source_alive": false,
                           "require_target_alive": true,
-                          "then": ["$event.scheduled.target","麻痹",1,"STATUS"]
+                          "then": ["$event.scheduled.target","Paralysis",1,"STATUS"]
                         }
                       }
                     ]
@@ -511,7 +510,7 @@
           "id": "lan_dance_3",
           "name": "电叉·回环舞",
           "cost": 3,
-          "form_when": {"status":"电叉·回环舞·活化","form":"active","snapshot":"use"},
+          "form_when": {"status":"ArcLoopDanceActive","form":"active","snapshot":"use"},
           "forms": {
             "active": {
               "name": "电叉·回环舞",
@@ -520,7 +519,7 @@
                 {
                   "trigger": "on_skill_use",
                   "description": "【使用时】本次使用活化态，消耗同名技能共享的1次活化。",
-                  "operation": {"op":"program","code":["$self","电叉·回环舞·活化",1,"SPEND_STATUS"]}
+                  "operation": {"op":"program","code":["$self","ArcLoopDanceActive",1,"SPEND_STATUS"]}
                 }
               ],
               "dice": [
@@ -552,7 +551,7 @@
                     {
                       "trigger": "on_dice_hit",
                       "description": "【命中时】施加2电击。",
-                      "operation": {"op":"program","code":["$event.target","电击",2,"STATUS"]}
+                      "operation": {"op":"program","code":["$event.target","Shock",2,"STATUS"]}
                     }
                   ]
                 },
@@ -579,7 +578,7 @@
                                 "uses": 1,
                                 "require_source_alive": false,
                                 "require_target_alive": true,
-                                "then": ["$event.scheduled.target","麻痹",1,"STATUS"]
+                                "then": ["$event.scheduled.target","Paralysis",1,"STATUS"]
                               }
                             }
                           ],
@@ -617,7 +616,7 @@
                 {
                   "trigger": "on_clash_win",
                   "description": "【拼点胜利】施加3失衡。",
-                  "operation": {"op":"program","code":["$event.target","失衡",3,"STATUS"]}
+                  "operation": {"op":"program","code":["$event.target","Stagger",3,"STATUS"]}
                 }
               ]
             },
@@ -643,7 +642,7 @@
             {
               "trigger": "on_skill_use",
               "description": "【使用时】活化「电叉·极锐刺」1次，同名牌共享。",
-              "operation": {"op":"program","code":["$self","电叉·极锐刺·活化",1,"STATUS"]}
+              "operation": {"op":"program","code":["$self","ArcNeedleThrustActive",1,"STATUS"]}
             },
             {
               "trigger": "on_skill_use",
@@ -705,7 +704,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "【命中时】施加2失衡。",
-                  "operation": {"op":"program","code":["$event.target","失衡",2,"STATUS"]}
+                  "operation": {"op":"program","code":["$event.target","Stagger",2,"STATUS"]}
                 }
               ]
             },
@@ -730,7 +729,7 @@
           "id": "lan_spike_2",
           "name": "电叉·极锐刺",
           "cost": 2,
-          "form_when": {"status":"电叉·极锐刺·活化","form":"active","snapshot":"use"},
+          "form_when": {"status":"ArcNeedleThrustActive","form":"active","snapshot":"use"},
           "forms": {
             "active": {
               "name": "电叉·极锐刺",
@@ -738,7 +737,7 @@
                 {
                   "trigger": "on_skill_use",
                   "description": "【使用时】本次使用活化态，消耗同名技能共享的1次活化。",
-                  "operation": {"op":"program","code":["$self","电叉·极锐刺·活化",1,"SPEND_STATUS"]}
+                  "operation": {"op":"program","code":["$self","ArcNeedleThrustActive",1,"SPEND_STATUS"]}
                 },
                 {
                   "trigger": "before_dice_use",
@@ -789,7 +788,7 @@
                               "uses": 1,
                               "require_source_alive": false,
                               "require_target_alive": true,
-                              "then": ["$event.scheduled.target","电击",2,"STATUS"]
+                              "then": ["$event.scheduled.target","Shock",2,"STATUS"]
                             }
                           }
                         ]
@@ -816,7 +815,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "【命中时】施加1电击。",
-                  "operation": {"op":"program","code":["$event.target","电击",1,"STATUS"]}
+                  "operation": {"op":"program","code":["$event.target","Shock",1,"STATUS"]}
                 }
               ]
             },
@@ -837,7 +836,7 @@
           "id": "lan_spike_3",
           "name": "电叉·极锐刺",
           "cost": 3,
-          "form_when": {"status":"电叉·极锐刺·活化","form":"active","snapshot":"use"},
+          "form_when": {"status":"ArcNeedleThrustActive","form":"active","snapshot":"use"},
           "forms": {
             "active": {
               "name": "电叉·极锐刺",
@@ -846,7 +845,7 @@
                 {
                   "trigger": "on_skill_use",
                   "description": "【使用时】本次使用活化态，消耗同名技能共享的1次活化。",
-                  "operation": {"op":"program","code":["$self","电叉·极锐刺·活化",1,"SPEND_STATUS"]}
+                  "operation": {"op":"program","code":["$self","ArcNeedleThrustActive",1,"SPEND_STATUS"]}
                 },
                 {
                   "trigger": "before_dice_use",
@@ -916,7 +915,7 @@
                     {
                       "trigger": "on_dice_hit",
                       "description": "【命中时】施加4电击。",
-                      "operation": {"op":"program","code":["$event.target","电击",4,"STATUS"]}
+                      "operation": {"op":"program","code":["$event.target","Shock",4,"STATUS"]}
                     },
                     {
                       "trigger": "on_dice_hit",
@@ -941,7 +940,7 @@
                 "op": "program",
                 "code": [
                   "$player", "OPPONENT", {"field":"characters"}, ["$event.item.is_alive"], "FILTER", "$event.target",
-                  "FIRST_IN_ORDER", ["$event.target","电击",1,"STATUS"], "FOR_EACH_TARGET"
+                  "FIRST_IN_ORDER", ["$event.target","Shock",1,"STATUS"], "FOR_EACH_TARGET"
                 ]
               }
             }
@@ -968,7 +967,7 @@
                           "uses": 1,
                           "require_source_alive": false,
                           "require_target_alive": true,
-                          "then": ["$event.scheduled.target","麻痹",1,"STATUS"]
+                          "then": ["$event.scheduled.target","Paralysis",1,"STATUS"]
                         }
                       }
                     ]
@@ -999,7 +998,7 @@
                             "uses": 1,
                             "require_source_alive": false,
                             "require_target_alive": true,
-                            "then": ["$event.scheduled.target","麻痹",2,"STATUS"]
+                            "then": ["$event.scheduled.target","Paralysis",2,"STATUS"]
                           }
                         }
                       ],
@@ -1019,7 +1018,7 @@
             {
               "trigger": "on_skill_use",
               "description": "【使用时】活化「深秋·风卷残叶」1次，同名牌共享。",
-              "operation": {"op":"program","code":["$self","深秋·风卷残叶·活化",1,"STATUS"]}
+              "operation": {"op":"program","code":["$self","AutumnGaleActive",1,"STATUS"]}
             }
           ],
           "dice": [
@@ -1044,7 +1043,7 @@
                 {
                   "trigger": "on_clash_win",
                   "description": "【拼点胜利】施加2失衡。",
-                  "operation": {"op":"program","code":["$event.target","失衡",2,"STATUS"]}
+                  "operation": {"op":"program","code":["$event.target","Stagger",2,"STATUS"]}
                 }
               ]
             },
@@ -1060,7 +1059,7 @@
                 {
                   "trigger": "on_clash_win",
                   "description": "【拼点胜利】施加4失衡。",
-                  "operation": {"op":"program","code":["$event.target","失衡",4,"STATUS"]}
+                  "operation": {"op":"program","code":["$event.target","Stagger",4,"STATUS"]}
                 }
               ]
             },
@@ -1071,7 +1070,7 @@
                 {
                   "trigger": "on_clash_win",
                   "description": "【拼点胜利】施加4失衡。",
-                  "operation": {"op":"program","code":["$event.target","失衡",4,"STATUS"]}
+                  "operation": {"op":"program","code":["$event.target","Stagger",4,"STATUS"]}
                 }
               ]
             }
@@ -1081,7 +1080,7 @@
           "id": "lan_leaf_3",
           "name": "深秋·风卷残叶",
           "cost": 3,
-          "form_when": {"status":"深秋·风卷残叶·活化","form":"active","snapshot":"use"},
+          "form_when": {"status":"AutumnGaleActive","form":"active","snapshot":"use"},
           "forms": {
             "active": {
               "name": "深秋·风卷残叶",
@@ -1090,7 +1089,7 @@
                 {
                   "trigger": "on_skill_use",
                   "description": "【使用时】本次使用活化态，消耗同名技能共享的1次活化。",
-                  "operation": {"op":"program","code":["$self","深秋·风卷残叶·活化",1,"SPEND_STATUS"]}
+                  "operation": {"op":"program","code":["$self","AutumnGaleActive",1,"SPEND_STATUS"]}
                 },
                 {
                   "trigger": "on_skill_use",
@@ -1178,7 +1177,7 @@
           "id": "lan_leaf_4",
           "name": "深秋·风卷残叶",
           "cost": 4,
-          "form_when": {"status":"深秋·风卷残叶·活化","form":"active","snapshot":"use"},
+          "form_when": {"status":"AutumnGaleActive","form":"active","snapshot":"use"},
           "forms": {
             "active": {
               "name": "深秋·风卷残叶",
@@ -1186,7 +1185,7 @@
                 {
                   "trigger": "on_skill_use",
                   "description": "【使用时】本次使用活化态，消耗同名技能共享的1次活化。",
-                  "operation": {"op":"program","code":["$self","深秋·风卷残叶·活化",1,"SPEND_STATUS"]}
+                  "operation": {"op":"program","code":["$self","AutumnGaleActive",1,"SPEND_STATUS"]}
                 },
                 {
                   "trigger": "on_skill_use",
@@ -1294,7 +1293,7 @@
                               "uses": 1,
                               "require_source_alive": false,
                               "require_target_alive": true,
-                              "then": ["$event.scheduled.target","骰子等级降低",1,"STATUS"]
+                              "then": ["$event.scheduled.target","DieLevelDown",1,"STATUS"]
                             }
                           }
                         ]
@@ -1343,7 +1342,7 @@
                     "op": "program",
                     "code": [
                       "$player", "OPPONENT", {"field":"characters"}, ["$event.item.is_alive"], "FILTER", "$event.target",
-                      "FIRST_IN_ORDER", ["$event.target","失衡",2,"STATUS"], "FOR_EACH_TARGET"
+                      "FIRST_IN_ORDER", ["$event.target","Stagger",2,"STATUS"], "FOR_EACH_TARGET"
                     ]
                   }
                 }
@@ -1393,7 +1392,7 @@
           "id": "lan_light",
           "name": "残雪·幽蓝流光",
           "cost": 5,
-          "form_when": {"status":"残雪·幽蓝流光·活化","form":"active","snapshot":"use"},
+          "form_when": {"status":"SnowBlueGlimmerActive","form":"active","snapshot":"use"},
           "forms": {
             "active": {
               "name": "残雪·幽蓝流光",
@@ -1404,17 +1403,17 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$self", "电叉·回环舞·活化", "STATUS_COUNT", "$self", "电叉·极锐刺·活化", "STATUS_COUNT", "ADD", "$self",
-                      "深秋·风卷残叶·活化", "STATUS_COUNT", "ADD", 2, "GE", "$self", "残雪·幽蓝流光·活化", "STATUS_COUNT", 0, "EQ",
+                      "$self", "ArcLoopDanceActive", "STATUS_COUNT", "$self", "ArcNeedleThrustActive", "STATUS_COUNT", "ADD", "$self",
+                      "AutumnGaleActive", "STATUS_COUNT", "ADD", 2, "GE", "$self", "SnowBlueGlimmerActive", "STATUS_COUNT", 0, "EQ",
                       "AND",
                       [
-                        "$self", "残雪·幽蓝流光·活化", 1, "STATUS", "$self", "电叉·回环舞·活化", "all", "SPEND_STATUS", "$self",
-                        "电叉·极锐刺·活化", "all", "SPEND_STATUS", "$self", "深秋·风卷残叶·活化", "all", "SPEND_STATUS"
+                        "$self", "SnowBlueGlimmerActive", 1, "STATUS", "$self", "ArcLoopDanceActive", "all", "SPEND_STATUS", "$self",
+                        "ArcNeedleThrustActive", "all", "SPEND_STATUS", "$self", "AutumnGaleActive", "all", "SPEND_STATUS"
                       ],
                       [
-                        "$self", "电叉·回环舞·活化", "STATUS_COUNT", 0, "EQ", ["$self","电叉·回环舞·活化",1,"STATUS"], "WHEN", "$self",
-                        "电叉·极锐刺·活化", "STATUS_COUNT", 0, "EQ", ["$self","电叉·极锐刺·活化",1,"STATUS"], "WHEN", "$self",
-                        "深秋·风卷残叶·活化", "STATUS_COUNT", 0, "EQ", ["$self","深秋·风卷残叶·活化",1,"STATUS"], "WHEN"
+                        "$self", "ArcLoopDanceActive", "STATUS_COUNT", 0, "EQ", ["$self","ArcLoopDanceActive",1,"STATUS"], "WHEN", "$self",
+                        "ArcNeedleThrustActive", "STATUS_COUNT", 0, "EQ", ["$self","ArcNeedleThrustActive",1,"STATUS"], "WHEN", "$self",
+                        "AutumnGaleActive", "STATUS_COUNT", 0, "EQ", ["$self","AutumnGaleActive",1,"STATUS"], "WHEN"
                       ],
                       "IF_ELSE"
                     ]
@@ -1423,7 +1422,7 @@
                 {
                   "trigger": "on_skill_use",
                   "description": "【使用时】本次使用活化态，消耗同名技能共享的1次活化。",
-                  "operation": {"op":"program","code":["$self","残雪·幽蓝流光·活化",1,"SPEND_STATUS"]}
+                  "operation": {"op":"program","code":["$self","SnowBlueGlimmerActive",1,"SPEND_STATUS"]}
                 }
               ],
               "dice": [
@@ -1476,7 +1475,7 @@
                                 "uses": 1,
                                 "require_source_alive": false,
                                 "require_target_alive": true,
-                                "then": ["$event.scheduled.target","骰子等级降低",1,"STATUS"]
+                                "then": ["$event.scheduled.target","DieLevelDown",1,"STATUS"]
                               }
                             }
                           ],
@@ -1525,17 +1524,17 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "电叉·回环舞·活化", "STATUS_COUNT", "$self", "电叉·极锐刺·活化", "STATUS_COUNT", "ADD", "$self",
-                  "深秋·风卷残叶·活化", "STATUS_COUNT", "ADD", 2, "GE", "$self", "残雪·幽蓝流光·活化", "STATUS_COUNT", 0, "EQ",
+                  "$self", "ArcLoopDanceActive", "STATUS_COUNT", "$self", "ArcNeedleThrustActive", "STATUS_COUNT", "ADD", "$self",
+                  "AutumnGaleActive", "STATUS_COUNT", "ADD", 2, "GE", "$self", "SnowBlueGlimmerActive", "STATUS_COUNT", 0, "EQ",
                   "AND",
                   [
-                    "$self", "残雪·幽蓝流光·活化", 1, "STATUS", "$self", "电叉·回环舞·活化", "all", "SPEND_STATUS", "$self",
-                    "电叉·极锐刺·活化", "all", "SPEND_STATUS", "$self", "深秋·风卷残叶·活化", "all", "SPEND_STATUS"
+                    "$self", "SnowBlueGlimmerActive", 1, "STATUS", "$self", "ArcLoopDanceActive", "all", "SPEND_STATUS", "$self",
+                    "ArcNeedleThrustActive", "all", "SPEND_STATUS", "$self", "AutumnGaleActive", "all", "SPEND_STATUS"
                   ],
                   [
-                    "$self", "电叉·回环舞·活化", "STATUS_COUNT", 0, "EQ", ["$self","电叉·回环舞·活化",1,"STATUS"], "WHEN", "$self",
-                    "电叉·极锐刺·活化", "STATUS_COUNT", 0, "EQ", ["$self","电叉·极锐刺·活化",1,"STATUS"], "WHEN", "$self",
-                    "深秋·风卷残叶·活化", "STATUS_COUNT", 0, "EQ", ["$self","深秋·风卷残叶·活化",1,"STATUS"], "WHEN"
+                    "$self", "ArcLoopDanceActive", "STATUS_COUNT", 0, "EQ", ["$self","ArcLoopDanceActive",1,"STATUS"], "WHEN", "$self",
+                    "ArcNeedleThrustActive", "STATUS_COUNT", 0, "EQ", ["$self","ArcNeedleThrustActive",1,"STATUS"], "WHEN", "$self",
+                    "AutumnGaleActive", "STATUS_COUNT", 0, "EQ", ["$self","AutumnGaleActive",1,"STATUS"], "WHEN"
                   ],
                   "IF_ELSE"
                 ]
@@ -1571,7 +1570,7 @@
                     "op": "program",
                     "code": [
                       "$player", "OPPONENT", {"field":"characters"}, ["$event.item.is_alive"], "FILTER", "$event.target",
-                      "FIRST_IN_ORDER", ["$event.target","电击",2,"STATUS"], "FOR_EACH_TARGET"
+                      "FIRST_IN_ORDER", ["$event.target","Shock",2,"STATUS"], "FOR_EACH_TARGET"
                     ]
                   }
                 }
@@ -1603,7 +1602,7 @@
             {
               "trigger": "on_skill_use",
               "description": "【使用时】活化「残雪·幽蓝流光」1次，同名牌共享。",
-              "operation": {"op":"program","code":["$self","残雪·幽蓝流光·活化",1,"STATUS"]}
+              "operation": {"op":"program","code":["$self","SnowBlueGlimmerActive",1,"STATUS"]}
             },
             {
               "trigger": "on_skill_use",
@@ -1614,7 +1613,7 @@
                   0, "sum", "STORE", "$player", "OPPONENT", {"field":"characters"}, ["$event.item.is_alive"],
                   "FILTER",
                   [
-                    "$local.sum", "$event.item", "失衡", "STATUS_COUNT", "ADD", "$event.item", "致命失衡", "STATUS_COUNT", 4,
+                    "$local.sum", "$event.item", "Stagger", "STATUS_COUNT", "ADD", "$event.item", "FatalStagger", "STATUS_COUNT", 4,
                     "MUL", "ADD", "sum", "STORE"
                   ],
                   "EACH", "$event.card", "拼点加值", "$local.sum", 8, "FLOOR_DIV", 8, "MIN", "SET_SKILL_STATE"
@@ -1639,7 +1638,7 @@
                     "op": "program",
                     "code": [
                       "$event.target", {"call":"STAGGER","result":"result","default":false},
-                      ["$event.target","失衡",3,"STATUS"], "WHEN"
+                      ["$event.target","Stagger",3,"STATUS"], "WHEN"
                     ]
                   }
                 }
@@ -1656,7 +1655,7 @@
                     "op": "program",
                     "code": [
                       "$player", "OPPONENT", {"field":"characters"}, ["$event.item.is_alive"], "FILTER", "$event.target",
-                      "FIRST_IN_ORDER", ["$event.target","电击",2,"STATUS"], "FOR_EACH_TARGET"
+                      "FIRST_IN_ORDER", ["$event.target","Shock",2,"STATUS"], "FOR_EACH_TARGET"
                     ]
                   }
                 }
@@ -1688,7 +1687,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "【命中时】施加1麻痹。",
-                  "operation": {"op":"program","code":["$event.target","麻痹",1,"STATUS"]}
+                  "operation": {"op":"program","code":["$event.target","Paralysis",1,"STATUS"]}
                 }
               ]
             }

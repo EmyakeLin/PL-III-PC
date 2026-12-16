@@ -1,3 +1,4 @@
+import { setStatusVisuals } from '../../battle_ui/static/engine/design_system.js';
 // Deterministic tests for TimelineSequencer state machine, causal ordering, and FxDirector impactMs timing.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -13,7 +14,7 @@ test('normalizeBeatEvents keeps cost_pay, shield_gain, status_change and passive
     { seq: 3, kind: 'shield_gain', amount: 2 },
     { seq: 4, kind: 'damage', hp_lost: 3, cause: 'attack' },
     { seq: 5, kind: 'combat_strike', die_type: 'slash' },
-    { seq: 6, kind: 'damage', hp_lost: 2, cause: '烧伤' },
+    { seq: 6, kind: 'damage', hp_lost: 2, cause: 'Burn' },
   ];
   const out = normalizeBeatEvents(raw);
   assert.deepEqual(
@@ -432,7 +433,7 @@ test('TimelineSequencer freezes pre-hit shields, statuses, and alive state until
     frame: {
       players: [
         { side: 1, characters: [{ id: 'atk', hp: 20, max_hp: 20, alive: true, shields: {}, statuses: {} }] },
-        { side: 2, characters: [{ id: 'def', hp: 6, max_hp: 20, alive: true, shields: { normal: 4 }, statuses: { 烧伤: 1 }, status_details: {}, bleed_burst: false }] },
+        { side: 2, characters: [{ id: 'def', hp: 6, max_hp: 20, alive: true, shields: { normal: 4 }, statuses: { Burn: 1 }, status_details: {}, bleed_burst: false }] },
       ],
     },
   };
@@ -442,13 +443,13 @@ test('TimelineSequencer freezes pre-hit shields, statuses, and alive state until
     fx_events: [
       { seq: 1, kind: 'combat_strike', attacker_id: 'atk', attacker_side: 1, target_id: 'def', target_side: 2, die_type: 'slash' },
       { seq: 2, kind: 'damage', target_id: 'def', target_side: 2, hp_lost: 6, cause: 'attack' },
-      { seq: 3, kind: 'status_change', character_id: 'def', side: 2, status: '烧伤', delta: 2 },
+      { seq: 3, kind: 'status_change', character_id: 'def', side: 2, status: 'Burn', delta: 2 },
       { seq: 4, kind: 'character_death', character_id: 'def', side: 2, name: '守方' },
     ],
     frame: {
       players: [
         { side: 1, characters: [{ id: 'atk', hp: 20, max_hp: 20, alive: true, shields: {}, statuses: {} }] },
-        { side: 2, characters: [{ id: 'def', hp: 0, max_hp: 20, alive: false, shields: { normal: 0 }, statuses: { 烧伤: 3 }, status_details: {}, bleed_burst: false }] },
+        { side: 2, characters: [{ id: 'def', hp: 0, max_hp: 20, alive: false, shields: { normal: 0 }, statuses: { Burn: 3 }, status_details: {}, bleed_burst: false }] },
       ],
     },
   };
@@ -459,7 +460,7 @@ test('TimelineSequencer freezes pre-hit shields, statuses, and alive state until
   assert.ok(frozen, 'Expected pre-hit actor state to be frozen before strike contact');
   assert.equal(frozen.alive, true);
   assert.equal(frozen.shields.normal, 4);
-  assert.equal(frozen.statuses['烧伤'], 1);
+  assert.equal(frozen.statuses['Burn'], 1);
 
   seq.playBeat(plan);
   assert.equal(seq.deferredActorStateOverrides.has('2:def'), true, 'Still frozen during windup before impactMs');
@@ -496,7 +497,7 @@ test('FxDirector dispatches extended hooks, hitstop, zoom_punch, auras, and in-d
 
   fxd.sync({
     nova_lin_qiu: {
-      status_auras: { 隧道: { color: '#238a9e', style: 'ring', radius: 54 } },
+      status_auras: { Tunnel: { color: '#238a9e', style: 'ring', radius: 54 } },
       defaults: {
         on_heavy_hit: { threshold: 7, hitstop_ms: 80, camera: { zoom_punch: 0.025 } },
       },
@@ -516,7 +517,7 @@ test('FxDirector dispatches extended hooks, hitstop, zoom_punch, auras, and in-d
     },
   }, {});
 
-  assert.equal(fxd.resolveStatusAuras('nova_lin_qiu', { 隧道: 1, 强壮: 2 }).length, 1);
+  assert.equal(fxd.resolveStatusAuras('nova_lin_qiu', { Tunnel: 1, Strength: 2 }).length, 1);
   assert.equal(fxd.resolveHeavyHitRecipe({ characterId: 'nova_lin_qiu', amount: 6 }), null);
   assert.ok(fxd.resolveHeavyHitRecipe({ characterId: 'nova_lin_qiu', amount: 8 }));
   assert.equal(fxd.hasPreviewableFx('nova_lin_qiu', { cardName: '空断' }), true);
@@ -587,7 +588,7 @@ test('Chronicle view and card print render exact formulas, entity hover pills, a
             formula: '攻方7 → 入盾前7（普通伤害） → 实扣生命 7（剩余 23/30）',
             entities: [
               { kind: 'card', id: 'lin_qiu_void_cut', name: '空断', side: 1, character_id: 'nova_lin_qiu' },
-              { kind: 'status', id: '隧道', name: '隧道', side: null },
+              { kind: 'status', id: 'Tunnel', name: '隧道', side: null },
             ],
           }],
         }],
@@ -610,7 +611,7 @@ test('Chronicle view and card print render exact formulas, entity hover pills, a
     chronicle: sampleChronicle,
     catalog: {
       players: [{ side: 1, characters: [{ id: 'nova_lin_qiu', name: '林秋', skills: [{ id: 'lin_qiu_void_cut', name: '空断', cost: 2, dice: [] }] }] }],
-      statuses: { 隧道: ['隧道规则'] },
+      statuses: { Tunnel: ['隧道规则'] },
     },
     makeSealButton,
     onHoverCard: () => {},
@@ -624,13 +625,14 @@ test('Chronicle view and card print render exact formulas, entity hover pills, a
   assert.ok(bodyTexts.includes('澜清光点形态群崩塌'), `Expected canonical collapse text: ${bodyTexts}`);
 
   // Verify skipped vs destroyed card stamp distinction + form_when trait rendering
+  setStatusVisuals({ ArcLoopDanceActive: { display_name: '电叉·回环舞·活化' } });
   const skippedCard = buildFullCard({
     id: 'c_skip',
     name: '电叉·回环舞',
     cost: 2,
     skipped: true,
     destroyed: false,
-    form_when: { status: '电叉·回环舞·活化', form: 'active' },
+    form_when: { status: 'ArcLoopDanceActive', form: 'active' },
     forms: [{ form_key: 'active', name: '电叉·回环舞·活化态' }],
     dice: [{ type: 'slash', printed_level: 2, level: 3, roll_max: 8 }],
   }, { side: 1 });

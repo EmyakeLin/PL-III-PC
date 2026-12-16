@@ -86,11 +86,12 @@ class EntryAuthoringTests(unittest.TestCase):
             ["$event.target", "$event.key", "$event.cap", "$event.target", "$event.key",
              "STATUS_COUNT", "SUB", "STATUS"], "WHEN",
         ]}
-        for key, stacks, cap in itertools.product(("资源甲", "resource_b"), (0, 1, 5, 10**12), (0, 1, 4, 10**12)):
+        for key, stacks, cap in itertools.product(("ResourceA", "resource_b"), (0, 1, 5, 10**12), (0, 1, 4, 10**12)):
             for operation in (short, expanded):
                 with self.subTest(key=key, stacks=stacks, cap=cap, operation=operation):
                     ctx = TraceContext()
                     owner, target = actor_for(ctx, 1), actor_for(ctx, 2)
+                    target.game.status_rules[key] = {}
                     target.statuses[key] = stacks
                     owner.statuses[key] = 7
                     changes = []

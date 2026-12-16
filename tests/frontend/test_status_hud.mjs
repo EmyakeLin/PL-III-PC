@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { setStatusVisuals } from '../../battle_ui/static/engine/design_system.js';
 import { GameDirector } from '../../battle_ui/static/engine/game_director.js';
 import { Container, Text } from './pixi_stub.mjs';
 
@@ -8,6 +9,7 @@ function battleState(statuses, mode = 'combat') {
   return {
     mode,
     started: true,
+    status_visuals: { Burn: { display_name: '烧伤' }, Bleed: { display_name: '裂血' } },
     match_number: 1,
     frame: {
       turn: 1,
@@ -20,6 +22,7 @@ function battleState(statuses, mode = 'combat') {
 }
 
 function directorFor(state) {
+  setStatusVisuals(state.status_visuals);
   const director = Object.create(GameDirector.prototype);
   Object.assign(director, {
     state,
@@ -53,7 +56,7 @@ function allTexts(node) {
 }
 
 test('fighter badges use a second row at the exact height threshold and place stored dice below it', () => {
-  const statuses = { 烧伤: 2, 裂血: 2, 失衡: 2, 充能: 2, 纯能: 2, 能源: 2, 强壮: 2 };
+  const statuses = { Burn: 2, Bleed: 2, Stagger: 2, Charge: 2, PureEnergy: 2, Energy: 2, Strength: 2 };
   const state = battleState(statuses);
   const fighter = state.frame.players[0].characters[0];
   fighter.shields = { normal: 3, reinforced: 2 };
@@ -78,7 +81,7 @@ test('fighter badges use a second row at the exact height threshold and place st
 });
 
 test('a narrow fighter bar keeps a preview entry for effects crowded out by shields', () => {
-  const state = battleState({ 烧伤: 2, 裂血: 3 });
+  const state = battleState({ Burn: 2, Bleed: 3 });
   const fighter = state.frame.players[0].characters[0];
   fighter.shields = { normal: 3, reinforced: 2, concept: 1 };
   const director = directorFor(state);
@@ -94,7 +97,7 @@ test('a narrow fighter bar keeps a preview entry for effects crowded out by shie
 });
 
 test('status hover and scroll survive rebuilt fighters and follow the visible effects through impact', () => {
-  const statuses = Object.fromEntries(Array.from({ length: 18 }, (_, index) => [`状态${index + 1}`, 1]));
+  const statuses = Object.fromEntries(Array.from({ length: 18 }, (_, index) => [`Status${index + 1}`, 1]));
   const state = battleState(statuses);
   const director = directorFor(state);
   director._rebuildConfrontationWings();
@@ -110,7 +113,7 @@ test('status hover and scroll survive rebuilt fighters and follow the visible ef
   const scroll = before.getScroll();
   assert.ok(scroll > 0);
 
-  const afterImpact = battleState({ ...statuses, 状态1: 3 });
+  const afterImpact = battleState({ ...statuses, Status1: 3 });
   director.sequencer.deferredActorStateOverrides.set('fighter', { alive: true, shields: {}, statuses });
   director.applyState(afterImpact);
   assert.equal(director.statusPreview.node, before);
@@ -123,7 +126,7 @@ test('status hover and scroll survive rebuilt fighters and follow the visible ef
   director.sequencer.deferredActorStateOverrides.clear();
   director._releaseDeferredVitals({ rebuildActors: true });
   const after = director.statusPreview.node;
-  assert.ok(allTexts(after).includes('状态1 3'));
+  assert.ok(allTexts(after).includes('Status1 3'));
   assert.equal(after.getScroll(), scroll);
   director._onPointerMove({ global: { x: after.x + 12, y: after.y + 12 } });
   assert.equal(director.statusPreview.node, after);

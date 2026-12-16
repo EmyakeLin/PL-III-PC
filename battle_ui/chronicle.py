@@ -225,11 +225,14 @@ class BattleChronicle:
             }
         return {"kind": "card", "id": str(card_id or card_name), "name": str(card_name or card_id), "side": side}
 
-    @staticmethod
-    def _status_entity(status_name):
+    def _effect_label(self, key):
+        rule = self._game.status_rules.get(key) or self._game.ability_rules.get(key, {})
+        return rule.get("display_name", key)
+
+    def _status_entity(self, status_name):
         if not status_name:
             return None
-        return {"kind": "status", "id": status_name, "name": status_name, "side": None}
+        return {"kind": "status", "id": status_name, "name": self._effect_label(status_name), "side": None}
 
     def _ensure_turn(self, turn_num=None):
         num = turn_num if turn_num is not None else max(1, self._game.turn_number or 1)
@@ -450,6 +453,7 @@ class BattleChronicle:
         old, new = bal.get("before", 0), bal.get("after", 0)
         tgt_ent = self._char_entity(bal.get("character_id") or tgt_name, fallback_side=tgt_side)
         st_ent = self._status_entity(st_name)
+        st_name = self._effect_label(st_name)
         if old and new == 0:
             msg = f"{tgt_name} 清空 {old} 层 {st_name}。"
         else:
@@ -523,8 +527,8 @@ class BattleChronicle:
                 "character_id": data["character_id"],
                 "name": data["character_name"],
                 "raw": data["raw"],
-                "haste": mods.get("迅捷", 0),
-                "bind": mods.get("束缚", 0),
+                "haste": mods.get("Haste", 0),
+                "bind": mods.get("Bind", 0),
                 "speed": data["speed"],
             })
             return
@@ -734,7 +738,7 @@ class BattleChronicle:
                 parts.append(f"通用费 {data['common_paid']}")
             if res := data.get("resource_paid"):
                 if isinstance(res, dict) and res.get("status"):
-                    parts.append(f"{res['status']} {res.get('amount', 0)}")
+                    parts.append(f"{self._effect_label(res['status'])} {res.get('amount', 0)}")
             if parts:
                 self._add_item(
                     "card",
@@ -941,7 +945,7 @@ class BattleChronicle:
             cd_ent = self._card_entity(card_name=group, side=data.get("side")) if group in self._card_index else None
             self._add_item(
                 "passive",
-                f"{data.get('character_name', '')} 触发「{group}」。",
+                f"{data.get('character_name', '')} 触发「{self._effect_label(group)}」。",
                 side=data.get("side"),
                 entities=[ch_ent, cd_ent, st_ent],
             )
@@ -956,11 +960,11 @@ class BattleChronicle:
             init_str = (
                 f"「{data['card']}」第{data['position']}骰" if origin == "die"
                 else f"「{data['card']}」" if origin == "card"
-                else f"的{data['status']}" if data.get("status") else ""
+                else f"的{self._effect_label(data['status'])}" if data.get("status") else ""
             )
             self._add_item(
                 "passive",
-                f"{data.get('source') or '效果'}{init_str} 触发 {data['effect']}（{data['target']}，{data['count']} 层）。",
+                f"{data.get('source') or '效果'}{init_str} 触发 {self._effect_label(data['effect'])}（{data['target']}，{data['count']} 层）。",
                 side=ch_ent["side"] if ch_ent else None,
                 entities=[ch_ent, cd_ent, tgt_ent, st_ent],
             )
@@ -1138,7 +1142,7 @@ class BattleChronicle:
             self._last_status_fact = (data.get("target"), data.get("name"), total)
             self._add_item(
                 "status",
-                f"{data['target']} {data['name']} {sign} → {total} 层。",
+                f"{data['target']} {self._effect_label(data['name'])} {sign} → {total} 层。",
                 side=tgt_ent["side"] if tgt_ent else None,
                 entities=[tgt_ent, st_ent],
             )
@@ -1151,7 +1155,7 @@ class BattleChronicle:
             short = f"（需 {data['cost']}，未付足）" if data.get("amount", 0) < data.get("cost", 0) else ""
             self._add_item(
                 "status",
-                f"{data['target']} 消耗 {data['amount']} 层 {data['name']}{short} → 剩余 {data['total']} 层。",
+                f"{data['target']} 消耗 {data['amount']} 层 {self._effect_label(data['name'])}{short} → 剩余 {data['total']} 层。",
                 side=tgt_ent["side"] if tgt_ent else None,
                 entities=[tgt_ent, st_ent],
             )
@@ -1166,7 +1170,7 @@ class BattleChronicle:
             st_ent = self._status_entity(data.get("name"))
             self._add_item(
                 "status",
-                f"{data['target']} 清空 {data['amount']} 层 {data['name']}。",
+                f"{data['target']} 清空 {data['amount']} 层 {self._effect_label(data['name'])}。",
                 side=tgt_ent["side"] if tgt_ent else None,
                 entities=[tgt_ent, st_ent],
             )
@@ -1185,7 +1189,7 @@ class BattleChronicle:
         if kind == "status_blocked":
             tgt_ent = self._char_entity(data.get("target"))
             st_ent = self._status_entity(data.get("name"))
-            self._add_item("status", f"{data['target']} 未能获得 {data['name']}。", entities=[tgt_ent, st_ent])
+            self._add_item("status", f"{data['target']} 未能获得 {self._effect_label(data['name'])}。", entities=[tgt_ent, st_ent])
             return
 
         if kind == "shield_balance":
@@ -1217,9 +1221,9 @@ class BattleChronicle:
             tgt_ent = self._char_entity(data.get("target"))
             tgt_side = tgt_ent["side"] if tgt_ent else None
             if kind == "ability_spent":
-                msg = f"{data['target']} 使用 {data['amount']} 次{data['name']} → 剩余 {data['total']} 次。"
+                msg = f"{data['target']} 使用 {data['amount']} 次{self._effect_label(data['name'])} → 剩余 {data['total']} 次。"
             else:
-                msg = f"{data['target']} 的{data['name']}变为 {data['total']} 次。"
+                msg = f"{data['target']} 的{self._effect_label(data['name'])}变为 {data['total']} 次。"
             self._add_item("status", msg, side=tgt_side, entities=[tgt_ent])
             return
 
@@ -1227,12 +1231,12 @@ class BattleChronicle:
             if kind == "critical":
                 ch_ent = self._char_entity(data.get("actor"))
                 self._add_item("combat", f"{data['actor']} 呼吸判定成功，触发暴击。",
-                               side=ch_ent["side"] if ch_ent else None, entities=[ch_ent, self._status_entity("呼吸")])
+                               side=ch_ent["side"] if ch_ent else None, entities=[ch_ent, self._status_entity("Breath")])
             elif kind == "stagger_resolved":
                 ch_ent = self._char_entity(data.get("character_id") or data.get("character_name"), fallback_side=data.get("side"))
                 res = "触发致命失衡。" if data.get("passed") else "未触发致命失衡（失衡+2）。"
                 self._add_item("combat", f"失衡爆发检定：{data.get('character_name', '')} {res}",
-                               side=data.get("side"), entities=[ch_ent, self._status_entity("失衡")])
+                               side=data.get("side"), entities=[ch_ent, self._status_entity("Stagger")])
             else:
                 ch_ent = self._char_entity(data.get("source"))
                 self._add_item("combat", f"随机判定：{data.get('source') or '效果'} 投掷 {data['low']}~{data['high']} → 掷出 {data['roll']}。",
@@ -1439,7 +1443,7 @@ class BattleChronicle:
         grade_label = _grade_label(settled.get("grade", "normal"))
         self._add_item(
             "damage",
-            f"{tgt_name} 承受 {cause} {_fmt_num(settled.get('incoming', 0))} 点{grade_label}（实扣 {_fmt_num(hp_lost)} 生命）。",
+            f"{tgt_name} 承受 {self._effect_label(cause)} {_fmt_num(settled.get('incoming', 0))} 点{grade_label}（实扣 {_fmt_num(hp_lost)} 生命）。",
             side=tgt_side,
             formula=formula,
             entities=[tgt_ent, st_ent],

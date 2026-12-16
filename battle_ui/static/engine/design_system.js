@@ -129,27 +129,27 @@ export const SHIELD_STYLE = {
 };
 
 export const STATUS_COLORS = {
-  强壮: 0xc96516,
-  虚弱: 0x877764,
-  迅捷: 0x1a8a68,
-  束缚: 0x875f36,
-  烧伤: 0xd13f20,
-  裂血: 0xba2334,
-  呼吸: 0x1f8c73,
-  失衡: 0xb58714,
-  致命失衡: 0xcc1f36,
-  充能: 0x228a5c,
-  纯能: 0x4b9930,
-  能源: 0x6b911e,
-  能源封印: 0x826b58,
-  涡流: 0x17856b,
-  校准: 0xbd7412,
-  置卡机会: 0xb88116,
-  换卡机会: 0x22856a,
-  骰子等级降低: 0xa65044,
-  骰级免疫: 0x2d8c57,
-  凝聚: 0x248277,
-  余烬: 0xd96226,
+  Strength: 0xc96516,
+  Weakness: 0x877764,
+  Haste: 0x1a8a68,
+  Bind: 0x875f36,
+  Burn: 0xd13f20,
+  Bleed: 0xba2334,
+  Breath: 0x1f8c73,
+  Stagger: 0xb58714,
+  FatalStagger: 0xcc1f36,
+  Charge: 0x228a5c,
+  PureEnergy: 0x4b9930,
+  Energy: 0x6b911e,
+  EnergySeal: 0x826b58,
+  Vortex: 0x17856b,
+  Calibration: 0xbd7412,
+  PlaceCard: 0xb88116,
+  ReplaceCard: 0x22856a,
+  DieLevelDown: 0xa65044,
+  DieLevelImmunity: 0x2d8c57,
+  Concentration: 0x248277,
+  Ember: 0xd96226,
 };
 
 // Dynamic pack-provided status visuals (`status_visuals` from snapshot):
@@ -288,6 +288,10 @@ export function setStatusVisuals(visualsMap) {
   }
 }
 
+export function statusLabel(id) {
+  return CUSTOM_STATUS_VISUALS.get(id)?.display_name || id;
+}
+
 export function getStatusColor(name, fallback = INK.secondary) {
   const custom = name ? CUSTOM_STATUS_VISUALS.get(name) : null;
   if (custom?.color) return parseHexColor(custom.color, STATUS_COLORS[name] || fallback);
@@ -385,20 +389,20 @@ export const RANK_LABEL = {
 export const RANGE_LABELS = ['', '普通远程', '强化远程', '极限远程'];
 
 export const OFFICIAL_STATUS_RULES = {
-  强壮: '每层使持有者的非空白骰最终点数 +1。进攻骰、招架和闪避均适用。生效回合结束时清除。',
-  虚弱: '每层使持有者的非空白骰最终点数 −1。进攻骰、招架和闪避均适用。生效回合结束时清除。',
-  迅捷: '每层使持有角色的速度 +1。先修正各角色速度，再计算阵营速度。生效回合结束时清除。',
-  束缚: '每层使持有角色的速度 −1。先修正各角色速度，再计算阵营速度。生效回合结束时清除。',
-  烧伤: '持有至少 4 层烧伤时自动结算一次。引燃可立即结算任意正层数的烧伤。按触发时的层数，每满 4 层算一组。承受等于组数的普通伤害（原始伤害至多 3 点），随后减少「组数 + 2」层，最低到 0。减伤或护盾全额抵挡时照常扣层。',
-  裂血: '上限 9 层。持有至少 3 层时，每场实际开始结算的交锋开始时承受 1 点穿甲伤害。达到 6 层后进入爆发，直到归零或被解除；爆发期间每被一个伤害部分命中且仍存活，额外承受 1 点穿甲伤害并减少 2 层。',
-  呼吸: '上限 6 层。持有者的进攻骰命中时掷 1 枚六面骰，结果不高于层数则触发「暴击时」词条。',
-  失衡: '上限 20 层。被「失衡爆发」词条命中时掷 1 枚二十面骰；结果不高于现有层数则获得 1 层致命失衡并减少 5 层失衡，否则增加 2 层失衡。',
-  致命失衡: '仅骰子造成的直伤翻倍，多层仍为 ×2。受到至少 1 点骰子直伤后减少 1 层，每轮用骰至多减少 1 层，护盾全挡仍消耗。状态伤害不翻倍、不消耗层数。',
-  能源: '无通用层数上限。按明确点名「能源」的词条积累或使用，与充能、纯能分别记账。',
-  置卡机会: '将持有者的一张手牌置入友方第一个仍可结算的空常规交锋（仍占角色本回合常规交锋额度）。回合结束时清除未使用的次数。',
-  换卡机会: '在自身一项技能即将开始使用、尚未付款时，以同一角色的另一张手牌替换它。回合结束时清除未使用的次数。',
-  骰子等级降低: '每层使持有者的骰子下降 1 级，仍遵守骰级下限。生效回合结束时清除。',
-  骰级免疫: '使有效骰级等于该骰的印刷等级，升级和降级均不能改变它。生效回合结束时清除。',
+  Strength: '每层使持有者的非空白骰最终点数 +1。进攻骰、招架和闪避均适用。生效回合结束时清除。',
+  Weakness: '每层使持有者的非空白骰最终点数 −1。进攻骰、招架和闪避均适用。生效回合结束时清除。',
+  Haste: '每层使持有角色的速度 +1。先修正各角色速度，再计算阵营速度。生效回合结束时清除。',
+  Bind: '每层使持有角色的速度 −1。先修正各角色速度，再计算阵营速度。生效回合结束时清除。',
+  Burn: '持有至少 4 层烧伤时自动结算一次。引燃可立即结算任意正层数的烧伤。按触发时的层数，每满 4 层算一组。承受等于组数的普通伤害（原始伤害至多 3 点），随后减少「组数 + 2」层，最低到 0。减伤或护盾全额抵挡时照常扣层。',
+  Bleed: '上限 9 层。持有至少 3 层时，每场实际开始结算的交锋开始时承受 1 点穿甲伤害。达到 6 层后进入爆发，直到归零或被解除；爆发期间每被一个伤害部分命中且仍存活，额外承受 1 点穿甲伤害并减少 2 层。',
+  Breath: '上限 6 层。持有者的进攻骰命中时掷 1 枚六面骰，结果不高于层数则触发「暴击时」词条。',
+  Stagger: '上限 20 层。被「失衡爆发」词条命中时掷 1 枚二十面骰；结果不高于现有层数则获得 1 层致命失衡并减少 5 层失衡，否则增加 2 层失衡。',
+  FatalStagger: '仅骰子造成的直伤翻倍，多层仍为 ×2。受到至少 1 点骰子直伤后减少 1 层，每轮用骰至多减少 1 层，护盾全挡仍消耗。状态伤害不翻倍、不消耗层数。',
+  Energy: '无通用层数上限。按明确点名「能源」的词条积累或使用，与充能、纯能分别记账。',
+  PlaceCard: '将持有者的一张手牌置入友方第一个仍可结算的空常规交锋（仍占角色本回合常规交锋额度）。回合结束时清除未使用的次数。',
+  ReplaceCard: '在自身一项技能即将开始使用、尚未付款时，以同一角色的另一张手牌替换它。回合结束时清除未使用的次数。',
+  DieLevelDown: '每层使持有者的骰子下降 1 级，仍遵守骰级下限。生效回合结束时清除。',
+  DieLevelImmunity: '使有效骰级等于该骰的印刷等级，升级和降级均不能改变它。生效回合结束时清除。',
 };
 
 let _measureCtx = null;
@@ -480,7 +484,7 @@ export function exactSkillTraitSpecs(card, blanked = false) {
     specs.push({ label, style: label.includes('无视') ? TRAIT_STYLE.ignore_range : TRAIT_STYLE.range });
   }
   if (card.resource_cost) {
-    specs.push({ label: `使用须付 ${card.resource_cost.amount} ${card.resource_cost.status}`, style: TRAIT_STYLE.anytime });
+    specs.push({ label: `使用须付 ${card.resource_cost.amount} ${statusLabel(card.resource_cost.status)}`, style: TRAIT_STYLE.anytime });
   }
   for (const [name, count] of Object.entries(card.requires_status || {})) {
     specs.push({ label: `须持有 ${count} ${name}`, style: TRAIT_STYLE.anytime });
@@ -491,19 +495,19 @@ export function exactSkillTraitSpecs(card, blanked = false) {
       || (card.dual_forms || []).find((f) => f.form_key === fw.form)?.name
       || fw.form;
     const condLabel = fw.op && COMPARISON_SIGNS[fw.op]
-      ? `${fw.status}${COMPARISON_SIGNS[fw.op]}${fw.value}时使用「${formTitle}」形态`
-      : `持有${fw.status}时使用「${formTitle}」形态`;
+      ? `${statusLabel(fw.status)}${COMPARISON_SIGNS[fw.op]}${fw.value}时使用「${formTitle}」形态`
+      : `持有${statusLabel(fw.status)}时使用「${formTitle}」形态`;
     specs.push({ label: condLabel, style: TRAIT_STYLE.anytime });
   }
   if (card.unfold && card.unfold.status) {
     const uf = card.unfold;
     const sign = COMPARISON_SIGNS[uf.op] || '≥';
-    specs.push({ label: `展开（${uf.status}${sign}${uf.value ?? 1}）`, style: TRAIT_STYLE.anytime });
+    specs.push({ label: `展开（${statusLabel(uf.status)}${sign}${uf.value ?? 1}）`, style: TRAIT_STYLE.anytime });
   }
   if (card.before_duel_attack) specs.push({ label: '交锋开始前可进攻', style: TRAIT_STYLE.pre_reveal });
   const earlyConditions = Object.entries(card.pre_reveal_requires_status || {});
   if (earlyConditions.length) {
-    const terms = earlyConditions.map(([name, count]) => `${name}达到${count}层`);
+    const terms = earlyConditions.map(([name, count]) => `${statusLabel(name)}达到${count}层`);
     specs.push({ label: `${terms.join('、')}时可在开牌前进攻`, style: TRAIT_STYLE.pre_reveal });
   } else if (card.pre_reveal) {
     specs.push({ label: '开牌前打出', style: TRAIT_STYLE.pre_reveal });
@@ -770,19 +774,19 @@ export function drawUnifiedDieFrame(g, type, cx, cy, r, { muted = false, active 
 }
 
 export function drawStatusIcon(g, name, cx, cy, r, col) {
-  if (name === '烧伤') {
+  if (name === 'Burn') {
     g.poly([cx, cy - r * 0.85, cx + r * 0.55, cy + r * 0.15, cx + r * 0.28, cy + r * 0.75, cx - r * 0.28, cy + r * 0.75, cx - r * 0.55, cy + r * 0.15])
       .fill({ color: col });
     g.circle(cx, cy + r * 0.25, r * 0.26).fill({ color: INK.paper });
-  } else if (name === '裂血') {
+  } else if (name === 'Bleed') {
     g.poly([cx, cy - r * 0.85, cx + r * 0.52, cy + r * 0.12, cx, cy + r * 0.78, cx - r * 0.52, cy + r * 0.12])
       .fill({ color: col });
-  } else if (name === '涡流') {
+  } else if (name === 'Vortex') {
     g.circle(cx, cy, r * 0.72).stroke({ width: 1.8, color: col });
     g.circle(cx, cy, r * 0.34).stroke({ width: 1.6, color: col });
     g.moveTo(cx, cy - r * 0.72).lineTo(cx + r * 0.4, cy - r * 0.32).stroke({ width: 1.6, color: col });
     g.moveTo(cx, cy + r * 0.72).lineTo(cx - r * 0.4, cy + r * 0.32).stroke({ width: 1.6, color: col });
-  } else if (name === '充能' || name === '纯能' || name === '能源') {
+  } else if (name === 'Charge' || name === 'PureEnergy' || name === 'Energy') {
     g.poly([
       cx + r * 0.12, cy - r * 0.85,
       cx - r * 0.45, cy + r * 0.08,
@@ -791,47 +795,47 @@ export function drawStatusIcon(g, name, cx, cy, r, col) {
       cx + r * 0.48, cy - r * 0.1,
       cx + r * 0.02, cy - r * 0.1,
     ]).fill({ color: col });
-  } else if (name === '校准') {
+  } else if (name === 'Calibration') {
     g.circle(cx, cy, r * 0.58).stroke({ width: 1.6, color: col });
     g.moveTo(cx - r * 0.85, cy).lineTo(cx + r * 0.85, cy).stroke({ width: 1.3, color: col });
     g.moveTo(cx, cy - r * 0.85).lineTo(cx, cy + r * 0.85).stroke({ width: 1.3, color: col });
-  } else if (name === '强壮') {
+  } else if (name === 'Strength') {
     g.poly([cx, cy - r * 0.8, cx + r * 0.65, cy + r * 0.15, cx + r * 0.25, cy + r * 0.15, cx + r * 0.25, cy + r * 0.78, cx - r * 0.25, cy + r * 0.78, cx - r * 0.25, cy + r * 0.15, cx - r * 0.65, cy + r * 0.15])
       .fill({ color: col });
-  } else if (name === '虚弱') {
+  } else if (name === 'Weakness') {
     g.poly([cx, cy + r * 0.8, cx + r * 0.65, cy - r * 0.15, cx + r * 0.25, cy - r * 0.15, cx + r * 0.25, cy - r * 0.78, cx - r * 0.25, cy - r * 0.78, cx - r * 0.25, cy - r * 0.15, cx - r * 0.65, cy - r * 0.15])
       .fill({ color: col });
-  } else if (name === '迅捷') {
+  } else if (name === 'Haste') {
     g.moveTo(cx - r * 0.7, cy + r * 0.2).lineTo(cx + r * 0.1, cy - r * 0.55).lineTo(cx + r * 0.7, cy - r * 0.55)
       .stroke({ width: 2, color: col, cap: 'round' });
     g.moveTo(cx - r * 0.55, cy + r * 0.62).lineTo(cx + r * 0.25, cy - r * 0.12).lineTo(cx + r * 0.75, cy - r * 0.12)
       .stroke({ width: 1.8, color: col, cap: 'round' });
-  } else if (name === '束缚') {
+  } else if (name === 'Bind') {
     g.roundRect(cx - r * 0.68, cy - r * 0.32, r * 0.8, r * 0.64, 3).stroke({ width: 1.8, color: col });
     g.roundRect(cx - r * 0.12, cy - r * 0.32, r * 0.8, r * 0.64, 3).stroke({ width: 1.8, color: col });
-  } else if (name === '呼吸') {
+  } else if (name === 'Breath') {
     g.circle(cx, cy, r * 0.7).stroke({ width: 1.6, color: col });
     g.circle(cx, cy, r * 0.26).fill({ color: col });
-  } else if (name === '失衡' || name === '致命失衡') {
+  } else if (name === 'Stagger' || name === 'FatalStagger') {
     g.poly([cx, cy - r * 0.8, cx + r * 0.75, cy, cx, cy + r * 0.8, cx - r * 0.75, cy])
-      .fill({ color: col, alpha: name === '致命失衡' ? 0.92 : 0.35 })
+      .fill({ color: col, alpha: name === 'FatalStagger' ? 0.92 : 0.35 })
       .stroke({ width: 1.7, color: col });
     g.moveTo(cx - r * 0.3, cy - r * 0.25).lineTo(cx + r * 0.3, cy + r * 0.25).stroke({ width: 1.6, color: INK.paper });
-  } else if (name === '能源封印') {
+  } else if (name === 'EnergySeal') {
     g.roundRect(cx - r * 0.52, cy - r * 0.12, r * 1.04, r * 0.82, 2.5).fill({ color: col });
     g.circle(cx, cy - r * 0.28, r * 0.35).stroke({ width: 1.8, color: col });
-  } else if (name === '置卡机会') {
+  } else if (name === 'PlaceCard') {
     g.roundRect(cx - r * 0.5, cy - r * 0.68, r, r * 1.36, 2.5).stroke({ width: 1.6, color: col });
     g.moveTo(cx - r * 0.28, cy).lineTo(cx + r * 0.28, cy).stroke({ width: 1.8, color: col });
     g.moveTo(cx, cy - r * 0.28).lineTo(cx, cy + r * 0.28).stroke({ width: 1.8, color: col });
-  } else if (name === '换卡机会') {
+  } else if (name === 'ReplaceCard') {
     g.moveTo(cx - r * 0.65, cy - r * 0.22).lineTo(cx + r * 0.55, cy - r * 0.22).stroke({ width: 1.8, color: col });
     g.moveTo(cx + r * 0.25, cy - r * 0.55).lineTo(cx + r * 0.62, cy - r * 0.22).lineTo(cx + r * 0.25, cy + r * 0.1).stroke({ width: 1.6, color: col });
     g.moveTo(cx + r * 0.65, cy + r * 0.25).lineTo(cx - r * 0.55, cy + r * 0.25).stroke({ width: 1.8, color: col });
     g.moveTo(cx - r * 0.25, cy - r * 0.08).lineTo(cx - r * 0.62, cy + r * 0.25).lineTo(cx - r * 0.25, cy + r * 0.58).stroke({ width: 1.6, color: col });
-  } else if (name === '骰子等级降低' || name === '骰级免疫') {
+  } else if (name === 'DieLevelDown' || name === 'DieLevelImmunity') {
     g.roundRect(cx - r * 0.6, cy - r * 0.6, r * 1.2, r * 1.2, 3).stroke({ width: 1.7, color: col });
-    if (name === '骰子等级降低') {
+    if (name === 'DieLevelDown') {
       g.moveTo(cx, cy - r * 0.35).lineTo(cx, cy + r * 0.35).stroke({ width: 1.8, color: col });
       g.moveTo(cx - r * 0.3, cy + r * 0.08).lineTo(cx, cy + r * 0.38).lineTo(cx + r * 0.3, cy + r * 0.08).stroke({ width: 1.6, color: col });
     } else {
@@ -1252,7 +1256,7 @@ export function buildUnifiedDieRow(die, {
 
   const dieRules = isBlanked ? (die.no_hit_carrier ? ['无受击载体'] : []) : [...(die.range_traits || [])];
   if (!isBlanked && die.resource_cost) {
-    dieRules.push(`消耗${die.resource_cost.amount}${die.resource_cost.status}。`);
+    dieRules.push(`消耗${die.resource_cost.amount}${statusLabel(die.resource_cost.status)}。`);
   }
   if (destroyed) dieRules.unshift('已摧毁');
   dieRules.push(...restEntries);
@@ -1391,7 +1395,7 @@ export function buildUnifiedEntryPlate({
 
   if (isStatus) {
     mountStatusIcon(root, g, statusName, 19, Math.min(totalH / 2, 17), 9, accent, statusValue);
-    const titleStr = `${statusName}${statusValue !== null ? ' ' + statusValue : ''}${statusBurst ? '（爆发）' : ''}`;
+    const titleStr = `${statusLabel(statusName)}${statusValue !== null ? ' ' + statusValue : ''}${statusBurst ? '（爆发）' : ''}`;
     const hTxt = new PIXI.Text({
       text: titleStr,
       style: { fontFamily: FONT_UI, fontSize: compact ? 11.4 : 12.2, fontWeight: '800', fill: accent },

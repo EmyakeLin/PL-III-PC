@@ -76,7 +76,7 @@ class ChooseCharacterTests(unittest.TestCase):
                                                         "op": "program",
                                                         "code": [
                                                             "$event.chosen_character", 2, "normal", "none", "DAMAGE",
-                                                            "$event.chosen_character", "烧伤", 0, 3, "ADD", "STATUS",
+                                                            "$event.chosen_character", "Burn", 0, 3, "ADD", "STATUS",
                                                         ],
                                                     },
                                                 }
@@ -128,9 +128,9 @@ class ChooseCharacterTests(unittest.TestCase):
         self.assertIsNone(game.special.character_decision)
         self.assertIsNone(game.special.decision_owner)
         self.assertEqual(e2.hp, 8)
-        self.assertEqual(e2.statuses.get("烧伤", 0), 3)
+        self.assertEqual(e2.statuses.get("Burn", 0), 3)
         self.assertEqual(e1.hp, 12)
-        self.assertEqual(e1.statuses.get("烧伤", 0), 0)
+        self.assertEqual(e1.statuses.get("Burn", 0), 0)
 
     def test_optional_decline_and_dead_filtering(self):
         game, left, right = self._setup_game(

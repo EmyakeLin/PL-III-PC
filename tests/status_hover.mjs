@@ -46,4 +46,4 @@ for (const [index, fighter] of fighters.entries()) {
   assert.equal(director.statusPreviewLayer.children.length, 0);
 }
 // 折影 is applied to a skill. Only character statuses have a fighter HUD icon.
-assert.deepEqual(seen, new Set(Object.keys(printed).filter(name => name !== '折影')));
+assert.deepEqual(seen, new Set(Object.keys(printed).filter(name => name !== 'ShadowFold')));

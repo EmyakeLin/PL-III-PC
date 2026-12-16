@@ -150,8 +150,8 @@ class FxDslInterfaceTests(unittest.TestCase):
     def test_battle_snapshot_serves_each_approved_status_icon(self):
         visuals = BattleMatch(seed=37).table_assets()["status_visuals"]
         names = (
-            "麻痹", "弹药", "威压", "电击", "电流", "堆芯熔毁", "隧道", "星结",
-            "全开", "载体容器", "伤害提升",
+            "Paralysis", "Ammo", "Pressure", "Shock", "Current", "Meltdown", "Tunnel", "StarKnot",
+            "FullPower", "CarrierContainer", "DamageUp",
         )
         for name in names:
             with self.subTest(status=name):
@@ -182,15 +182,15 @@ class FxDslInterfaceTests(unittest.TestCase):
     def test_status_icons_discovery_inline_sanitization_and_static_serving(self):
         snap = BattleMatch(seed=37).table_assets()
         visuals = snap.get("status_visuals", {})
-        self.assertIn("凝聚", visuals)
-        self.assertIn("烧伤", visuals)
-        self.assertIn("限制", visuals)
-        self.assertEqual(visuals["凝聚"]["color"], "#248277")
-        self.assertTrue(visuals["凝聚"]["icon_url"].startswith("/status_icons/"))
-        self.assertIn("icon_path", visuals["限制"])
+        self.assertIn("Concentration", visuals)
+        self.assertIn("Burn", visuals)
+        self.assertIn("Restriction", visuals)
+        self.assertEqual(visuals["Concentration"]["color"], "#248277")
+        self.assertTrue(visuals["Concentration"]["icon_url"].startswith("/status_icons/"))
+        self.assertIn("icon_path", visuals["Restriction"])
 
         # Static resolver handles URL-encoded CJK SVG names and blocks traversal
-        resolved = _resolve_static(visuals["凝聚"]["icon_url"])
+        resolved = _resolve_static(visuals["Concentration"]["icon_url"])
         self.assertIsNotNone(resolved)
         self.assertEqual(resolved[1], "image/svg+xml")
         self.assertIsNone(_resolve_static("/status_icons/../wind_plan_b.json"))
@@ -222,12 +222,12 @@ class FxDslInterfaceTests(unittest.TestCase):
         from xml.etree import ElementTree
 
         visuals = BattleMatch(seed=37).table_assets()["status_visuals"]
-        for name in ("领域洞悉", "环境压制", "战甲"):
+        for name in ("DomainInsight", "EnvironmentalSuppression", "BattleArmor"):
             with self.subTest(status=name):
                 asset, mime = _resolve_static(visuals[name]["icon_url"])
                 self.assertEqual((asset.stem, mime), (name, "image/svg+xml"))
 
-        visual = visuals["环境同调"]
+        visual = visuals["EnvironmentalResonance"]
         variants = visual["icon_urls_by_stack"]
         self.assertEqual(set(variants), {"1", "2", "3"})
         self.assertEqual(visual["icon_url"], variants["1"])
@@ -243,10 +243,10 @@ class FxDslInterfaceTests(unittest.TestCase):
                 self.assertIsNone(svg.find(".//{*}animate"))
 
     def test_stack_icon_map_resolves_only_existing_files_and_positive_stack_keys(self):
-        mapping = {"7": "凝聚.svg", "0": "凝聚.svg", "1.5": "凝聚.svg", "2": "missing.svg"}
-        pool = {"fixture": {"status_rules": {"测试图标": {"icons_by_stack": mapping}}}}
+        mapping = {"7": "Concentration.svg", "0": "Concentration.svg", "1.5": "Concentration.svg", "2": "missing.svg"}
+        pool = {"fixture": {"status_rules": {"TestIcon": {"icons_by_stack": mapping}}}}
         visuals = discover_status_visuals(pool)
-        self.assertEqual(visuals["测试图标"]["icon_urls_by_stack"], {"7": visuals["凝聚"]["icon_url"]})
+        self.assertEqual(visuals["TestIcon"]["icon_urls_by_stack"], {"7": visuals["Concentration"]["icon_url"]})
 
     def test_extended_fx_hooks_primitives_hitstop_auras_and_fx_assets_security(self):
         rec = validate_fx_recipe({
@@ -303,8 +303,8 @@ class FxDslInterfaceTests(unittest.TestCase):
         )
 
         visuals = state["status_visuals"]
-        exclusive = ("羽流·势", "羽流·延攻", "羽流·反制", "羽流·制衡", "羽流·终", "铭刻", "折影化铭刻", "折影")
-        generic = ("裂伤", "裂伤拘束", "破甲")
+        exclusive = ("PlumeMomentum", "PlumePursuit", "PlumeCounter", "PlumeBalance", "PlumeFinale", "Inscription", "FoldedInscription", "ShadowFold")
+        generic = ("Wound", "WoundRestraint", "ArmorBreak")
         for name in (*exclusive, *generic):
             with self.subTest(status=name):
                 self.assertIn(name, visuals)
@@ -313,8 +313,8 @@ class FxDslInterfaceTests(unittest.TestCase):
                 self.assertEqual((icon.name, mime), (f"{name}.svg", "image/svg+xml"))
                 self.assertEqual(ElementTree.parse(icon).getroot().get("viewBox"), "0 0 32 32")
 
-        self.assertEqual(visuals["羽流·势"]["color"], "#ec2892")
-        for stance in ("羽流·延攻", "羽流·反制", "羽流·制衡", "羽流·终"):
+        self.assertEqual(visuals["PlumeMomentum"]["color"], "#ec2892")
+        for stance in ("PlumePursuit", "PlumeCounter", "PlumeBalance", "PlumeFinale"):
             self.assertEqual(visuals[stance]["color"], "#2563eb")
 
         empty_pool_visuals = discover_status_visuals({})

@@ -248,7 +248,6 @@ def handle_set_status_overflow(ctx):
         raise ValueError("状态累计溢出量须为非负整数")
     if holder is None:
         return
-    name = holder.canonical_status_name(name)
     if value:
         holder.status_overflow[name] = value
     else:
@@ -554,7 +553,8 @@ def handle_pay_cost(ctx):
         ctx.stack.extend((character, extra["status"], extra["amount"]))
         spend = ctx.execute_op(OpCode.SPEND_STATUS, require_full=True, result_field=None)
         if not spend or spend["result"] is None or not spend.get("paid_in_full"):
-            status = spend["status"] if spend else extra["status"]
+            key = spend["status"] if spend else extra["status"]
+            status = character.status_rules.get(key, {}).get("display_name", key)
             available = spend.get("available_before") if spend else None
             needed = spend.get("amount") if spend else None
             if isinstance(needed, int) and available is not None and available < needed:

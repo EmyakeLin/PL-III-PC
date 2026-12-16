@@ -1,25 +1,26 @@
 {
-  "turn_end_statuses": ["伤害提升"],
+  "turn_end_statuses": ["DamageUp"],
   "status_rules": {
-    "堆芯熔毁": {"cap":9,"track_overflow":true,"description":"回合末结算自伤并衰减。上限9，溢出记为无效堆芯熔毁。"}
+    "DamageUp": {"display_name": "伤害提升"},
+    "Meltdown": {"display_name": "堆芯熔毁", "cap":9,"track_overflow":true,"description":"回合末结算自伤并衰减。上限9，溢出记为无效堆芯熔毁。"}
   },
   "status_entries": {
-    "堆芯熔毁": [
+    "Meltdown": [
       {
         "trigger": "on_character_turn_end",
         "description": "【回合结束】当前熔毁除3造成伤害并无视冻结，再移除当前层数三分之一（向上取整）。",
-        "damage_cause": "堆芯熔毁",
+        "damage_cause": "Meltdown",
         "operation": {
           "op": "program",
           "code": [
-            "$self", "堆芯熔毁", "STATUS_COUNT", "stacks", "STORE", "$self.turn_state", "熔毁免伤", false, "LOOKUP", "NOT",
-            ["$self","$local.stacks",3,"FLOOR_DIV","normal","none",{"call":"DAMAGE","with":{"damage_cause":"堆芯熔毁"}}],
-            "WHEN", "$self", "堆芯熔毁", "$local.stacks", 3, "CEIL_DIV", "SPEND_STATUS"
+            "$self", "Meltdown", "STATUS_COUNT", "stacks", "STORE", "$self.turn_state", "熔毁免伤", false, "LOOKUP", "NOT",
+            ["$self","$local.stacks",3,"FLOOR_DIV","normal","none",{"call":"DAMAGE","with":{"damage_cause":"Meltdown"}}],
+            "WHEN", "$self", "Meltdown", "$local.stacks", 3, "CEIL_DIV", "SPEND_STATUS"
           ]
         }
       }
     ],
-    "伤害提升": [
+    "DamageUp": [
       {
         "trigger": "BEFORE DAMAGE",
         "description": "自身骰子每个直伤部分增加当前层数的伤害。",
@@ -31,7 +32,7 @@
         "operation": {
           "op": "program",
           "code": [
-            "$event.target", "$event.modifiers", "damage_add", "$self", "伤害提升", "STATUS_COUNT", "normal",
+            "$event.target", "$event.modifiers", "damage_add", "$self", "DamageUp", "STATUS_COUNT", "normal",
             "ADD_DAMAGE_MODIFIER"
           ]
         }
@@ -58,7 +59,7 @@
                 "op": "program",
                 "code": [
                   0, "total", "STORE", "$player", "OPPONENT", {"field":"characters"}, ["$event.item.is_alive"], "FILTER",
-                  ["$local.total","$event.item","威压","STATUS_COUNT","ADD","total","STORE"], "EACH", "$local.total", 6, "GT",
+                  ["$local.total","$event.item","Pressure","STATUS_COUNT","ADD","total","STORE"], "EACH", "$local.total", 6, "GT",
                   [1,"ADD"], "WHEN"
                 ]
               }
@@ -67,14 +68,14 @@
               "trigger": "on_status_changed",
               "description": "敌方威压合计12时常驻2强壮，其后每6额外常驻1，最多额外2。",
               "subject": "any",
-              "when": [{"left":"$event.status","op":"eq","right":"威压"}],
+              "when": [{"left":"$event.status","op":"eq","right":"Pressure"}],
               "operation": {"op":"program","code":["carrier_momentum",{"literal":{}},"PUBLISH"]}
             },
             {
               "trigger": "AFTER RESTORE_STATUS_STACKS",
               "description": "威压被回退时，按回退后的总数重算常驻强壮。",
               "subject": "any",
-              "when": [{"left":"$event.status","op":"eq","right":"威压"}],
+              "when": [{"left":"$event.status","op":"eq","right":"Pressure"}],
               "operation": {"op":"program","code":["carrier_momentum",{"literal":{}},"PUBLISH"]}
             },
             {
@@ -92,8 +93,8 @@
                 "op": "program",
                 "code": [
                   0, "total", "STORE", "$player", "OPPONENT", {"field":"characters"}, ["$event.item.is_alive"], "FILTER",
-                  ["$local.total","$event.item","威压","STATUS_COUNT","ADD","total","STORE"], "EACH",
-                  "$self", "强壮", "乘胜", "$local.total", 12, "GE",
+                  ["$local.total","$event.item","Pressure","STATUS_COUNT","ADD","total","STORE"], "EACH",
+                  "$self", "Strength", "乘胜", "$local.total", 12, "GE",
                   ["$local.total",12,"SUB",6,"FLOOR_DIV",2,"MIN",2,"ADD"], [0], "IF_ELSE", "SET_SUSTAINED_STACKS"
                 ]
               }
@@ -111,13 +112,13 @@
               "when": [
                 {"left":{"field":"$self.rule_state","key":"容器发射","default":false},"op":"eq","right":false},
                 {"left":{"field":"$self.rule_state","key":"休止恢复回合","default":0},"op":"eq","right":0},
-                {"left":"$event.damage_cause","op":"ne","right":"堆芯熔毁"}
+                {"left":"$event.damage_cause","op":"ne","right":"Meltdown"}
               ],
               "operation": {
                 "op": "program",
                 "code": [
                   "$event.damage_part", "$event.damage_die", null, "EQ", "NOT", "AND", "$event.amount", 1, "GT", "AND",
-                  ["$self","堆芯熔毁",2,"STATUS"], "WHEN",
+                  ["$self","Meltdown",2,"STATUS"], "WHEN",
                   {"op":"cancel"}
                 ]
               }
@@ -155,7 +156,7 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "堆芯熔毁", "STATUS_COUNT", "stacks", "STORE", "$local.stacks", 5, "GE",
+                  "$self", "Meltdown", "STATUS_COUNT", "stacks", "STORE", "$local.stacks", 5, "GE",
                   [
                     {
                       "schedule": {
@@ -167,11 +168,11 @@
                         "uses": 1,
                         "require_source_alive": false,
                         "require_target_alive": true,
-                        "then": ["$event.target","伤害提升",1,"STATUS"]
+                        "then": ["$event.target","DamageUp",1,"STATUS"]
                       }
                     }
                   ],
-                  "WHEN", "$local.stacks", 8, "GE", ["$self","载体容器",1,"STATUS"], "WHEN"
+                  "WHEN", "$local.stacks", 8, "GE", ["$self","CarrierContainer",1,"STATUS"], "WHEN"
                 ]
               }
             }
@@ -186,8 +187,8 @@
               "description": "容器达到2时发动。",
               "subject": "target",
               "when": [
-                {"left":"$event.status","op":"eq","right":"载体容器"},
-                {"left":{"field":"$self.statuses","key":"载体容器","default":0},"op":"ge","right":2},
+                {"left":"$event.status","op":"eq","right":"CarrierContainer"},
+                {"left":{"field":"$self.statuses","key":"CarrierContainer","default":0},"op":"ge","right":2},
                 {"left":{"field":"$self.rule_state","key":"容器发射","default":false},"op":"eq","right":false}
               ],
               "operation": {"op":"program","code":["carrier_launch",{"literal":{}},"PUBLISH"]}
@@ -196,7 +197,7 @@
               "trigger": "on_turn_prepared",
               "description": "若上次发射结束后仍有至少2容器，新回合再次发射。",
               "when": [
-                {"left":{"field":"$self.statuses","key":"载体容器","default":0},"op":"ge","right":2},
+                {"left":{"field":"$self.statuses","key":"CarrierContainer","default":0},"op":"ge","right":2},
                 {"left":{"field":"$self.rule_state","key":"容器发射","default":false},"op":"eq","right":false}
               ],
               "operation": {"op":"program","code":["carrier_launch",{"literal":{}},"PUBLISH"]}
@@ -208,7 +209,7 @@
               "when": [{"left":{"field":"$self.rule_state","key":"容器发射","default":false},"op":"eq","right":false}],
               "operation": {
                 "op": "program",
-                "code": ["$self","容器发射",true,"SET_CHARACTER_STATE","$self","堆芯熔毁",4,"STATUS","carrier_cool",{"literal":{}},"PUBLISH"]
+                "code": ["$self","容器发射",true,"SET_CHARACTER_STATE","$self","Meltdown",4,"STATUS","carrier_cool",{"literal":{}},"PUBLISH"]
               }
             },
             {
@@ -240,7 +241,7 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "载体容器", -2, "STATUS", "$self", "容器发射", false, "SET_CHARACTER_STATE", "carrier_check_rest", {"literal":{}},
+                  "$self", "CarrierContainer", -2, "STATUS", "$self", "容器发射", false, "SET_CHARACTER_STATE", "carrier_check_rest", {"literal":{}},
                   "PUBLISH"
                 ]
               }
@@ -255,7 +256,7 @@
               "trigger": "AFTER STATUS",
               "description": "堆芯熔毁溢出时检查休止。",
               "subject": "target",
-              "when": [{"left":"$event.status","op":"eq","right":"堆芯熔毁"},{"left":"$event.status_overflow","op":"gt","right":0}],
+              "when": [{"left":"$event.status","op":"eq","right":"Meltdown"},{"left":"$event.status_overflow","op":"gt","right":0}],
               "operation": {"op":"program","code":["carrier_check_rest",{"literal":{}},"PUBLISH"]}
             },
             {
@@ -266,9 +267,9 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self.status_overflow", "堆芯熔毁", 0, "LOOKUP", 8, "GE",
+                  "$self.status_overflow", "Meltdown", 0, "LOOKUP", 8, "GE",
                   [
-                    "$self", "堆芯熔毁", 0, "SET_STATUS_OVERFLOW", "$self", "休止恢复回合",
+                    "$self", "Meltdown", 0, "SET_STATUS_OVERFLOW", "$self", "休止恢复回合",
                     "$game.turn_number", 2, "ADD", "SET_CHARACTER_STATE"
                   ],
                   "WHEN"
@@ -316,7 +317,7 @@
               "trigger_type": "event",
               "operation": {
                 "op": "program",
-                "code": ["$self","堆芯熔毁","$self.status_overflow","堆芯熔毁",0,"LOOKUP",6,"SUB",0,"MAX","SET_STATUS_OVERFLOW"]
+                "code": ["$self","Meltdown","$self.status_overflow","Meltdown",0,"LOOKUP",6,"SUB",0,"MAX","SET_STATUS_OVERFLOW"]
               }
             }
           ]
@@ -499,7 +500,7 @@
                 "op": "program",
                 "code": [
                   "$event.opponent_card", "victim", "STORE", "$local.victim",
-                  {"call":"DESTROY","result":"result","default":false}, "destroyed", "STORE", "$self", "堆芯熔毁", 2, "STATUS",
+                  {"call":"DESTROY","result":"result","default":false}, "destroyed", "STORE", "$self", "Meltdown", 2, "STATUS",
                   "$local.destroyed",
                   [
                     "$local.victim.dice", "SIZE", 2, "GT",
@@ -546,7 +547,7 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "威压", 1, "STATUS",
+                      "$event.target", "Pressure", 1, "STATUS",
                       {
                         "schedule": {
                           "event": "on_turn_prepared",
@@ -557,7 +558,7 @@
                           "uses": 1,
                           "require_source_alive": false,
                           "require_target_alive": true,
-                          "then": ["$event.target","限制",1,"STATUS"]
+                          "then": ["$event.target","Restriction",1,"STATUS"]
                         }
                       }
                     ]
@@ -573,7 +574,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "【命中时】获得1堆芯熔毁。",
-                  "operation": {"op":"program","code":["$self","堆芯熔毁",1,"STATUS"]}
+                  "operation": {"op":"program","code":["$self","Meltdown",1,"STATUS"]}
                 }
               ]
             },
@@ -601,7 +602,7 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$event.card", "SELECT_SKILL_TARGET", "威压", "STATUS_COUNT", 4, "GT", ["$event.card",4,"SKILL_FINAL_ADD"],
+                  "$event.card", "SELECT_SKILL_TARGET", "Pressure", "STATUS_COUNT", 4, "GT", ["$event.card",4,"SKILL_FINAL_ADD"],
                   "WHEN"
                 ]
               }
@@ -616,7 +617,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "【命中时】施加1威压。",
-                  "operation": {"op":"program","code":["$event.target","威压",1,"STATUS"]}
+                  "operation": {"op":"program","code":["$event.target","Pressure",1,"STATUS"]}
                 },
                 {
                   "trigger": "on_dice_hit",
@@ -639,7 +640,7 @@
                 {
                   "trigger": "on_clash_lose",
                   "description": "【拼点失败】额外获得1堆芯熔毁。",
-                  "operation": {"op":"program","code":["$self","堆芯熔毁",1,"STATUS"]}
+                  "operation": {"op":"program","code":["$self","Meltdown",1,"STATUS"]}
                 }
               ]
             }
@@ -657,8 +658,8 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$event.card", "SELECT_SKILL_TARGET", "target", "STORE", "$local.target", "威压", "STATUS_COUNT", 6, "LT",
-                  ["$event.card",3,"SKILL_FINAL_ADD"], "WHEN", "$local.target", "威压", 2, "STATUS", "$self", "堆芯熔毁", 1,
+                  "$event.card", "SELECT_SKILL_TARGET", "target", "STORE", "$local.target", "Pressure", "STATUS_COUNT", 6, "LT",
+                  ["$event.card",3,"SKILL_FINAL_ADD"], "WHEN", "$local.target", "Pressure", 2, "STATUS", "$self", "Meltdown", 1,
                   "STATUS"
                 ]
               }
@@ -673,7 +674,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "【命中时】施加1威压。",
-                  "operation": {"op":"program","code":["$event.target","威压",1,"STATUS"]}
+                  "operation": {"op":"program","code":["$event.target","Pressure",1,"STATUS"]}
                 },
                 {
                   "trigger": "on_clash_lose",
@@ -690,7 +691,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "【命中时】施加1威压。",
-                  "operation": {"op":"program","code":["$event.target","威压",1,"STATUS"]}
+                  "operation": {"op":"program","code":["$event.target","Pressure",1,"STATUS"]}
                 }
               ]
             },
@@ -705,7 +706,7 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "威压", 1, "STATUS",
+                      "$event.target", "Pressure", 1, "STATUS",
                       {
                         "schedule": {
                           "event": "on_turn_prepared",
@@ -716,7 +717,7 @@
                           "uses": 1,
                           "require_source_alive": false,
                           "require_target_alive": true,
-                          "then": ["$event.target","限制",1,"STATUS"]
+                          "then": ["$event.target","Restriction",1,"STATUS"]
                         }
                       }
                     ]
@@ -735,7 +736,7 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "威压", 1, "STATUS",
+                      "$event.target", "Pressure", 1, "STATUS",
                       {
                         "schedule": {
                           "event": "on_turn_prepared",
@@ -746,7 +747,7 @@
                           "uses": 1,
                           "require_source_alive": false,
                           "require_target_alive": true,
-                          "then": ["$event.target","限制",1,"STATUS"]
+                          "then": ["$event.target","Restriction",1,"STATUS"]
                         }
                       }
                     ]
@@ -768,8 +769,8 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "堆芯熔毁", 1, "STATUS", "$player", "OPPONENT", {"field":"characters"}, ["$event.item.is_alive"],
-                  "FILTER", ["$event.target","威压",1,"STATUS"], "FOR_EACH_TARGET"
+                  "$self", "Meltdown", 1, "STATUS", "$player", "OPPONENT", {"field":"characters"}, ["$event.item.is_alive"],
+                  "FILTER", ["$event.target","Pressure",1,"STATUS"], "FOR_EACH_TARGET"
                 ]
               }
             }
@@ -786,7 +787,7 @@
                     "op": "program",
                     "code": [
                       "$player", "OPPONENT", {"field":"characters"}, ["$event.item.is_alive"], "FILTER",
-                      ["$event.target","威压",1,"STATUS"], "FOR_EACH_TARGET", "$event.target", "限制", 2, "STATUS"
+                      ["$event.target","Pressure",1,"STATUS"], "FOR_EACH_TARGET", "$event.target", "Restriction", 2, "STATUS"
                     ]
                   }
                 }
@@ -805,7 +806,7 @@
                     "op": "program",
                     "code": [
                       "$player", "OPPONENT", {"field":"characters"}, ["$event.item.is_alive"], "FILTER",
-                      ["$event.target","威压",1,"STATUS"], "FOR_EACH_TARGET"
+                      ["$event.target","Pressure",1,"STATUS"], "FOR_EACH_TARGET"
                     ]
                   }
                 },
@@ -848,7 +849,7 @@
                             "uses": 1,
                             "require_source_alive": false,
                             "require_target_alive": true,
-                            "then": ["$event.target","虚弱",1,"STATUS"]
+                            "then": ["$event.target","Weakness",1,"STATUS"]
                           }
                         }
                       ],
@@ -889,7 +890,7 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "威压", 1, "STATUS",
+                      "$event.target", "Pressure", 1, "STATUS",
                       {
                         "schedule": {
                           "event": "on_turn_prepared",
@@ -900,7 +901,7 @@
                           "uses": 1,
                           "require_source_alive": false,
                           "require_target_alive": true,
-                          "then": ["$event.target","虚弱",1,"STATUS"]
+                          "then": ["$event.target","Weakness",1,"STATUS"]
                         }
                       }
                     ]
@@ -918,7 +919,7 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "威压", 1, "STATUS",
+                      "$event.target", "Pressure", 1, "STATUS",
                       {
                         "schedule": {
                           "event": "on_turn_prepared",
@@ -929,7 +930,7 @@
                           "uses": 1,
                           "require_source_alive": false,
                           "require_target_alive": true,
-                          "then": ["$event.target","虚弱",1,"STATUS"]
+                          "then": ["$event.target","Weakness",1,"STATUS"]
                         }
                       }
                     ]
@@ -947,7 +948,7 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "威压", 1, "STATUS",
+                      "$event.target", "Pressure", 1, "STATUS",
                       {
                         "schedule": {
                           "event": "on_turn_prepared",
@@ -958,7 +959,7 @@
                           "uses": 1,
                           "require_source_alive": false,
                           "require_target_alive": true,
-                          "then": ["$event.target","虚弱",1,"STATUS"]
+                          "then": ["$event.target","Weakness",1,"STATUS"]
                         }
                       }
                     ]
@@ -987,7 +988,7 @@
                           "uses": 1,
                           "require_source_alive": false,
                           "require_target_alive": true,
-                          "then": ["$event.target","限制",1,"STATUS"]
+                          "then": ["$event.target","Restriction",1,"STATUS"]
                         }
                       }
                     ]
@@ -1039,7 +1040,7 @@
                 {
                   "trigger": "on_clash_win",
                   "description": "【拼点胜利】回复2生命值，减少4堆芯熔毁。",
-                  "operation": {"op":"program","code":["HEAL 2 $self","$self","堆芯熔毁",-4,"STATUS"]}
+                  "operation": {"op":"program","code":["HEAL 2 $self","$self","Meltdown",-4,"STATUS"]}
                 }
               ]
             },
@@ -1050,7 +1051,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "【命中时】回复1生命值，获得2堆芯熔毁，本回合末免受堆芯熔毁伤害。",
-                  "operation": {"op":"program","code":["HEAL 1 $self","$self","堆芯熔毁",2,"STATUS","$self","熔毁免伤",true,"SET_TURN_STATE"]}
+                  "operation": {"op":"program","code":["HEAL 1 $self","$self","Meltdown",2,"STATUS","$self","熔毁免伤",true,"SET_TURN_STATE"]}
                 }
               ]
             }
@@ -1070,7 +1071,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "【命中时】获得1堆芯熔毁。",
-                  "operation": {"op":"program","code":["$self","堆芯熔毁",1,"STATUS"]}
+                  "operation": {"op":"program","code":["$self","Meltdown",1,"STATUS"]}
                 }
               ]
             },
@@ -1095,10 +1096,10 @@
                           "uses": 1,
                           "require_source_alive": false,
                           "require_target_alive": true,
-                          "then": ["$event.target","虚弱",1,"STATUS"]
+                          "then": ["$event.target","Weakness",1,"STATUS"]
                         }
                       },
-                      "$event.target", "威压", 1, "STATUS"
+                      "$event.target", "Pressure", 1, "STATUS"
                     ]
                   }
                 }
@@ -1113,7 +1114,7 @@
                   "description": "【拼点胜利】对方威压高于3则反震1。",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target","威压","STATUS_COUNT",3,"GT",["$event.target",1,"normal","none","DAMAGE"],"WHEN"]
+                    "code": ["$event.target","Pressure","STATUS_COUNT",3,"GT",["$event.target",1,"normal","none","DAMAGE"],"WHEN"]
                   }
                 }
               ]
@@ -1132,7 +1133,7 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$event.card", "SELECT_SKILL_TARGET", "威压", "STATUS_COUNT", 4, "GT", ["$event.card",1,"SKILL_LEVEL_ADD"],
+                  "$event.card", "SELECT_SKILL_TARGET", "Pressure", "STATUS_COUNT", 4, "GT", ["$event.card",1,"SKILL_LEVEL_ADD"],
                   "WHEN"
                 ]
               }
@@ -1148,7 +1149,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "【命中时】施加2威压，获得2堆芯熔毁。",
-                  "operation": {"op":"program","code":["$event.target","威压",2,"STATUS","$self","堆芯熔毁",2,"STATUS"]}
+                  "operation": {"op":"program","code":["$event.target","Pressure",2,"STATUS","$self","Meltdown",2,"STATUS"]}
                 }
               ]
             },
@@ -1202,7 +1203,7 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "威压", 1, "STATUS",
+                      "$event.target", "Pressure", 1, "STATUS",
                       {
                         "schedule": {
                           "event": "on_turn_prepared",
@@ -1213,7 +1214,7 @@
                           "uses": 1,
                           "require_source_alive": false,
                           "require_target_alive": true,
-                          "then": ["$event.target","虚弱",1,"STATUS"]
+                          "then": ["$event.target","Weakness",1,"STATUS"]
                         }
                       }
                     ]
@@ -1228,7 +1229,7 @@
                 {
                   "trigger": "on_clash_win",
                   "description": "【拼点胜利】获得1堆芯熔毁。",
-                  "operation": {"op":"program","code":["$self","堆芯熔毁",1,"STATUS"]}
+                  "operation": {"op":"program","code":["$self","Meltdown",1,"STATUS"]}
                 }
               ]
             },
@@ -1241,7 +1242,7 @@
                   "description": "【拼点胜利】对方威压高于3则反震1。",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target","威压","STATUS_COUNT",3,"GT",["$event.target",1,"normal","none","DAMAGE"],"WHEN"]
+                    "code": ["$event.target","Pressure","STATUS_COUNT",3,"GT",["$event.target",1,"normal","none","DAMAGE"],"WHEN"]
                   }
                 }
               ]
@@ -1339,7 +1340,7 @@
                           "uses": 1,
                           "require_source_alive": false,
                           "require_target_alive": true,
-                          "then": ["$event.target","虚弱",3,"STATUS"]
+                          "then": ["$event.target","Weakness",3,"STATUS"]
                         }
                       }
                     ]
@@ -1355,7 +1356,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "【命中时】获得1载体容器。",
-                  "operation": {"op":"program","code":["$self","载体容器",1,"STATUS"]}
+                  "operation": {"op":"program","code":["$self","CarrierContainer",1,"STATUS"]}
                 },
                 {
                   "trigger": "on_clash_lose",
@@ -1378,8 +1379,8 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$event.card", "SELECT_SKILL_TARGET", "target", "STORE", "$local.target", "威压", 4, "STATUS", "$event.card",
-                  "骰数", "$local.target", "威压", "STATUS_COUNT", 2, "FLOOR_DIV", "SET_SKILL_STATE"
+                  "$event.card", "SELECT_SKILL_TARGET", "target", "STORE", "$local.target", "Pressure", 4, "STATUS", "$event.card",
+                  "骰数", "$local.target", "Pressure", "STATUS_COUNT", 2, "FLOOR_DIV", "SET_SKILL_STATE"
                 ]
               }
             }
@@ -1394,7 +1395,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "【命中时】获得1堆芯熔毁。",
-                  "operation": {"op":"program","code":["$self","堆芯熔毁",1,"STATUS"]}
+                  "operation": {"op":"program","code":["$self","Meltdown",1,"STATUS"]}
                 }
               ]
             },
@@ -1407,7 +1408,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "【命中时】获得1堆芯熔毁。",
-                  "operation": {"op":"program","code":["$self","堆芯熔毁",1,"STATUS"]}
+                  "operation": {"op":"program","code":["$self","Meltdown",1,"STATUS"]}
                 },
                 {
                   "trigger": "on_clash_lose",
@@ -1425,7 +1426,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "【命中时】获得1堆芯熔毁。",
-                  "operation": {"op":"program","code":["$self","堆芯熔毁",1,"STATUS"]}
+                  "operation": {"op":"program","code":["$self","Meltdown",1,"STATUS"]}
                 }
               ]
             },
@@ -1438,7 +1439,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "【命中时】施加1虚弱。",
-                  "operation": {"op":"program","code":["$event.target","虚弱",1,"STATUS"]}
+                  "operation": {"op":"program","code":["$event.target","Weakness",1,"STATUS"]}
                 },
                 {
                   "trigger": "on_clash_lose",
@@ -1456,7 +1457,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "【命中时】施加1虚弱。",
-                  "operation": {"op":"program","code":["$event.target","虚弱",1,"STATUS"]}
+                  "operation": {"op":"program","code":["$event.target","Weakness",1,"STATUS"]}
                 }
               ]
             }
@@ -1472,7 +1473,7 @@
             {
               "trigger": "on_skill_use",
               "description": "【使用时】获得2堆芯熔毁。",
-              "operation": {"op":"program","code":["$self","堆芯熔毁",2,"STATUS"]}
+              "operation": {"op":"program","code":["$self","Meltdown",2,"STATUS"]}
             }
           ],
           "dice": [
@@ -1485,7 +1486,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "【命中时】施加2威压。",
-                  "operation": {"op":"program","code":["$event.target","威压",2,"STATUS"]}
+                  "operation": {"op":"program","code":["$event.target","Pressure",2,"STATUS"]}
                 }
               ]
             },
@@ -1500,7 +1501,7 @@
                   "description": "【命中时】目标威压不低于6时追加2虚弱。",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target","威压","STATUS_COUNT",6,"GE",["$event.target","虚弱",2,"STATUS"],"WHEN"]
+                    "code": ["$event.target","Pressure","STATUS_COUNT",6,"GE",["$event.target","Weakness",2,"STATUS"],"WHEN"]
                   }
                 },
                 {
@@ -1509,7 +1510,7 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "威压", "STATUS_COUNT", 6, "GE", ["$event.target",1,"normal","$event.die.type","DAMAGE"],
+                      "$event.target", "Pressure", "STATUS_COUNT", 6, "GE", ["$event.target",1,"normal","$event.die.type","DAMAGE"],
                       "WHEN"
                     ],
                     "damage_part": true
@@ -1528,7 +1529,7 @@
             {
               "trigger": "on_skill_use",
               "description": "【使用时】获得2堆芯熔毁，施加2威压。",
-              "operation": {"op":"program","code":["$self","堆芯熔毁",2,"STATUS","$event.card","SELECT_SKILL_TARGET","威压",2,"STATUS"]}
+              "operation": {"op":"program","code":["$self","Meltdown",2,"STATUS","$event.card","SELECT_SKILL_TARGET","Pressure",2,"STATUS"]}
             },
             {
               "protection": true,
@@ -1552,7 +1553,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "【命中时】施加1威压。",
-                  "operation": {"op":"program","code":["$event.target","威压",1,"STATUS"]}
+                  "operation": {"op":"program","code":["$event.target","Pressure",1,"STATUS"]}
                 },
                 {
                   "trigger": "on_clash_win",
@@ -1584,8 +1585,8 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "carrier_launch", {"literal":{}}, "PUBLISH", "$self", "堆芯熔毁", 2, "STATUS", "$event.card",
-                  "SELECT_SKILL_TARGET", "威压", 2, "STATUS"
+                  "carrier_launch", {"literal":{}}, "PUBLISH", "$self", "Meltdown", 2, "STATUS", "$event.card",
+                  "SELECT_SKILL_TARGET", "Pressure", 2, "STATUS"
                 ]
               }
             }
@@ -1601,11 +1602,11 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "$event.target", "威压", "STATUS_COUNT", "normal", "$event.die.type", "DAMAGE",
+                      "$event.target", "$event.target", "Pressure", "STATUS_COUNT", "normal", "$event.die.type", "DAMAGE",
                       "$event.target.is_alive", "NOT",
                       [
                         "$player", "OPPONENT", {"field":"characters"}, ["$event.item.is_alive"], "FILTER",
-                        ["$event.target","威压",6,"STATUS"], "FOR_EACH_TARGET"
+                        ["$event.target","Pressure",6,"STATUS"], "FOR_EACH_TARGET"
                       ],
                       "WHEN"
                     ],

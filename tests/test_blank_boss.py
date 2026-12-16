@@ -65,17 +65,17 @@ class BlankBossTests(unittest.TestCase):
         self.assertEqual((self.actor.max_hp, self.actor.max_duels), (15, 3))
         self.assertEqual([c.cost for c in self.actor.skills], [1, 2, 3, 2, 2, 3, 4])
         self.actor.hp = 15
-        self.actor.add_status("能源", 7)
-        self.assertEqual((self.actor.statuses["能源"], self.actor.ability_effects["抽卡资格"]), (8, 2))
+        self.actor.add_status("Energy", 7)
+        self.assertEqual((self.actor.statuses["Energy"], self.actor.ability_effects["抽卡资格"]), (8, 2))
         self.actor.add_ability_effect("抽卡资格", -1)
-        self.actor.add_status("能源", -1)
+        self.actor.add_status("Energy", -1)
         self.actor.hp = 10
         self.actor.speed, self.right.speed = 5, 3
         cost = self.left.available_cost
         self.game.context.dispatch_pipeline("on_turn_start")
-        self.assertEqual((self.actor.statuses["能源"], self.actor.ability_effects["抽卡资格"]), (8, 1))
+        self.assertEqual((self.actor.statuses["Energy"], self.actor.ability_effects["抽卡资格"]), (8, 1))
         self.assertEqual((self.left.available_cost, self.actor.shield, self.actor.ability_effects["洞察"]), (cost + 1, 2, 1))
-        self.actor.add_status("能源", 4)
+        self.actor.add_status("Energy", 4)
         self.assertEqual(self.actor.ability_effects["抽卡资格"], 2)
         self.game.finish_turn()
         self.assertNotIn("抽卡资格", self.actor.ability_effects)
@@ -91,7 +91,7 @@ class BlankBossTests(unittest.TestCase):
             self.assertEqual(self.game.context.deal_damage(self.actor, self.enemy, 2), 3)
 
     def test_blank_prevents_death_at_zero_and_cashes_energy_once(self):
-        self.actor.add_status("能源", 5)
+        self.actor.add_status("Energy", 5)
         self.actor.hp = 4
         self.counter([self.slash(damage=3), self.slash(damage=3), self.slash(damage=2)])
         self.fight()
@@ -99,19 +99,19 @@ class BlankBossTests(unittest.TestCase):
         self.assertEqual((self.actor.hp, self.actor.statuses["空白已发动"]), (0, 1))
         self.game.context.dispatch_pipeline("before_turn_end")
         self.assertEqual(self.actor.hp, 6)  # 亡怒回复1，再将5能源转为5生命。
-        self.assertNotIn("能源", self.actor.statuses)
+        self.assertNotIn("Energy", self.actor.statuses)
         self.game.finish_turn()
         self.assertNotIn("本回合无法死亡", self.actor.statuses)
         self.game.context.deal_damage(self.enemy, self.actor, 6)
         self.assertFalse(self.actor.is_alive)
 
     def test_sequence_pays_then_hits_and_wins_defensive_die(self):
-        self.actor.add_status("能源", 2)
+        self.actor.add_status("Energy", 2)
         self.place("斩·突·闪")
         self.counter([self.slash(-3), self.slash(-3), self.slash(-3)])
         self.fight()
         self.assertEqual((self.actor.hp, self.enemy.hp), (11, 29))
-        self.assertEqual(self.actor.statuses["能源"], 4)
+        self.assertEqual(self.actor.statuses["Energy"], 4)
         self.assertEqual(len(self.left.cardspace.hand.content), 1)
 
     def test_blank_counts_shielded_damage_per_duel(self):
@@ -144,13 +144,13 @@ class BlankBossTests(unittest.TestCase):
         self.assertIs(self.game.winner, self.right)
 
     def test_offensive_snapshot_base_value_piercing_and_delayed_rewards(self):
-        self.actor.add_status("能源", 6)
+        self.actor.add_status("Energy", 6)
         self.enemy.shield = 5
         card = self.place("趁机攻势")
         self.counter([self.slash(-2), self.slash(-2)])
         self.fight()
         self.assertEqual([d.base_value for d in card.instantiated_dice], [2, 2, 2])
-        self.assertEqual((self.enemy.hp, self.enemy.shield, self.actor.statuses["能源"]), (27, 2, 5))
+        self.assertEqual((self.enemy.hp, self.enemy.shield, self.actor.statuses["Energy"]), (27, 2, 5))
         self.assertEqual((self.actor.next_turn_duels, self.left.next_turn_common_cost), (1, 1))
         self.game.finish_turn()
         self.game.start_turn()
@@ -162,24 +162,24 @@ class BlankBossTests(unittest.TestCase):
         self.counter([self.slash(-2), self.slash(-2)])
         self.fight()
         self.assertEqual(len(card.instantiated_dice), 3)
-        self.assertEqual(self.actor.statuses["能源"], 6)
+        self.assertEqual(self.actor.statuses["Energy"], 6)
         self.game.finish_turn()
         self.game.start_turn()
         self.game.context.dispatch_pipeline("on_turn_start")
         self.assertEqual(self.actor.shield, 3)
 
     def test_guard_changes_at_five_without_discount(self):
-        self.actor.add_status("能源", 5)
+        self.actor.add_status("Energy", 5)
         self.place("全面防守")
         self.fight()
-        self.assertEqual((self.actor.statuses["能源"], self.enemy.hp), (5, 26))
+        self.assertEqual((self.actor.statuses["Energy"], self.enemy.hp), (5, 26))
         self.assertEqual(self.actor.used_independent_cost + self.left.used_cost, 3)
 
     def test_guard_changes_form_and_pays_discount(self):
-        self.actor.add_status("能源", 9)
+        self.actor.add_status("Energy", 9)
         card = self.place("全面防守")
         self.fight()
-        self.assertEqual(self.actor.statuses["能源"], 5)
+        self.assertEqual(self.actor.statuses["Energy"], 5)
         self.assertEqual(self.actor.used_independent_cost + self.left.used_cost, 1)
         self.assertEqual((len(card.instantiated_dice), card.instantiated_dice[0].base_value, self.enemy.hp), (1, 6, 26))
 
@@ -202,8 +202,8 @@ class BlankBossTests(unittest.TestCase):
         self.assertEqual((self.actor.hp, self.enemy.hp), (6, 30))
 
     def test_pin_removes_shields_destroys_card_and_checks_target_energy(self):
-        self.actor.add_status("能源", 2)
-        self.enemy.add_status("能源", 8)
+        self.actor.add_status("Energy", 2)
+        self.enemy.add_status("Energy", 8)
         for kind in ("normal", "reinforced", "concept"):
             self.enemy.add_shield(kind, 4)
         self.place("牵制射击")
@@ -211,10 +211,10 @@ class BlankBossTests(unittest.TestCase):
         self.fight()
         self.assertTrue(foe.destroyed)
         self.assertEqual((self.enemy.shield, self.enemy.reinforced_shield, self.enemy.concept_shield), (0, 0, 0))
-        self.assertEqual((self.enemy.hp, self.enemy.statuses["虚弱"], self.enemy.statuses["能源"]), (30, 2, 10))
+        self.assertEqual((self.enemy.hp, self.enemy.statuses["Weakness"], self.enemy.statuses["Energy"]), (30, 2, 10))
 
     def test_pin_destroys_both_dice_before_result(self):
-        self.actor.add_status("能源", 2)
+        self.actor.add_status("Energy", 2)
         card = self.place("牵制射击")
         foe = self.counter([self.slash(3, 5)])
         self.fight()
@@ -224,49 +224,49 @@ class BlankBossTests(unittest.TestCase):
         self.assertEqual(self.actor.hp, 10)
 
     def test_sight_dormant_when_evade_unopposed(self):
-        self.actor.add_status("能源", 2)
+        self.actor.add_status("Energy", 2)
         self.place("空白准镜")
         self.fight()
         self.assertEqual(self.enemy.hp, 27)
 
     def test_sight_extra_dice_only_after_evade_wins(self):
-        self.actor.add_status("能源", 2)
+        self.actor.add_status("Energy", 2)
         self.place("空白准镜")
         self.counter([self.slash(-4), self.slash(-4)])
         self.fight()
         self.assertEqual(self.enemy.hp, 25)
 
     def test_sight_needs_full_energy_payment(self):
-        self.actor.add_status("能源", 1)
+        self.actor.add_status("Energy", 1)
         self.place("空白准镜")
         self.fight()
         self.assertEqual(self.enemy.hp, 30)
-        self.assertEqual(self.actor.statuses["能源"], 1)
+        self.assertEqual(self.actor.statuses["Energy"], 1)
         self.assertEqual(self.actor.used_independent_cost + self.left.used_cost, 0)
 
     def test_bloom_burns_opponents_energy_and_keeps_own(self):
-        self.actor.add_status("能源", 8)
-        self.enemy.add_status("能源", 5)
+        self.actor.add_status("Energy", 8)
+        self.enemy.add_status("Energy", 5)
         card = self.place("能源绽放")
         self.counter([self.slash(-1), self.slash(-1)])
         self.fight()
-        self.assertEqual((self.enemy.hp, self.actor.statuses["能源"]), (22, 10))
-        self.assertNotIn("能源", self.enemy.statuses)
+        self.assertEqual((self.enemy.hp, self.actor.statuses["Energy"]), (22, 10))
+        self.assertNotIn("Energy", self.enemy.statuses)
         self.assertEqual(card.instantiated_dice[1].final_score, 9)
 
     def test_lethal_energy_burst_clears_its_targets_energy(self):
         self.enemy.hp = 6
-        self.enemy.add_status("能源", 5)
+        self.enemy.add_status("Energy", 5)
         self.place("能源绽放")
         self.fight()
         self.assertFalse(self.enemy.is_alive)
-        self.assertNotIn("能源", self.enemy.statuses)
-        self.assertNotIn("能源", self.actor.statuses)
+        self.assertNotIn("Energy", self.enemy.statuses)
+        self.assertNotIn("Energy", self.actor.statuses)
 
     def test_bloom_lost_die_grants_four_plus_two_and_reduces_incoming_damage(self):
-        self.actor.add_status("能源", 8)
+        self.actor.add_status("Energy", 8)
         self.place("能源绽放")
         self.counter([self.slash(15, 3), self.slash(15, 3)])
         self.fight()
         self.assertEqual(self.actor.hp, 6)
-        self.assertEqual(self.actor.statuses["能源"], 14)
+        self.assertEqual(self.actor.statuses["Energy"], 14)

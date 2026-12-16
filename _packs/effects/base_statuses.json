@@ -1,17 +1,18 @@
 {
   "name": "基础状态效果包",
   "pack_type": "status_effects",
-  "turn_end_statuses": ["强壮", "虚弱", "迅捷", "束缚", "骰子等级提升", "骰子等级降低"],
+  "turn_end_statuses": ["Strength", "Weakness", "Haste", "Bind", "DieLevelUp", "DieLevelDown"],
   "status_rules": {
-    "光点碎裂": {"description":"受到有对位骰的攻击时，若自身变动点数不高于层数，承受1光点伤害并增加1计数。计数达到层数时解除。预留状态，当前没有发动词条。"},
-    "威压": {"cap":12,"description":"最多12层，跨回合保留。"},
-    "强壮": {"per_stack": {"final_score": 1}, "description": "每层使自身非空白骰最终点数+1。"},
-    "虚弱": {"per_stack": {"final_score": -1}, "description": "每层使自身非空白骰最终点数−1。"},
-    "迅捷": {"per_stack": {"speed": 1}, "description": "每层使持有角色的速度+1。"},
-    "束缚": {"per_stack": {"speed": -1}, "description": "每层使持有角色的速度−1。"},
-    "骰子等级提升": {},
-    "骰子等级降低": {},
-    "限制": {
+    "Energy": {"display_name": "能源"},
+    "LightcoreFracture": {"display_name": "光点碎裂", "description":"受到有对位骰的攻击时，若自身变动点数不高于层数，承受1光点伤害并增加1计数。计数达到层数时解除。预留状态，当前没有发动词条。"},
+    "Pressure": {"display_name": "威压", "cap":12,"description":"最多12层，跨回合保留。"},
+    "Strength": {"display_name": "强壮", "per_stack": {"final_score": 1}, "description": "每层使自身非空白骰最终点数+1。"},
+    "Weakness": {"display_name": "虚弱", "per_stack": {"final_score": -1}, "description": "每层使自身非空白骰最终点数−1。"},
+    "Haste": {"display_name": "迅捷", "per_stack": {"speed": 1}, "description": "每层使持有角色的速度+1。"},
+    "Bind": {"display_name": "束缚", "per_stack": {"speed": -1}, "description": "每层使持有角色的速度−1。"},
+    "DieLevelUp": {"display_name": "骰子等级提升"},
+    "DieLevelDown": {"display_name": "骰子等级降低"},
+    "Restriction": {"display_name": "限制",
       "pool": "team",
       "description": "全队共享X层，无法使用手牌中费用最高的X张，同费按手牌顺序。X不低于全队手牌数时，可任选一张全队最低费技能。任一队员用完一张技能减少1层。回合末保留。整队空过时，下回合开始先施加预约的限制，再清空一次。",
       "skill_use": [{
@@ -37,9 +38,9 @@
       "global_entries": [
         {
           "trigger": "after_skill_use",
-          "when": [{"left": {"field": "$event.source.player.team_statuses", "key": "限制", "default": 0}, "op": "gt", "right": 0}],
+          "when": [{"left": {"field": "$event.source.player.team_statuses", "key": "Restriction", "default": 0}, "op": "gt", "right": 0}],
           "description": "【使用后】任一队员每使用完一张技能，该队减少1层限制。",
-          "operation": {"op": "program", "code": ["$event.source", "限制", 1, "SPEND_STATUS"]}
+          "operation": {"op": "program", "code": ["$event.source", "Restriction", 1, "SPEND_STATUS"]}
         },
         {
           "trigger": "on_turn_prepared",
@@ -47,47 +48,47 @@
           "description": "上回合全队未打出手牌，在本回合预约效果生效后一次清空剩余限制。",
           "operation": {"op": "program", "code": [
             "$game.players",
-            ["$event.item.team_statuses", "限制", 0, "LOOKUP", 0, "GT"], "FILTER",
+            ["$event.item.team_statuses", "Restriction", 0, "LOOKUP", 0, "GT"], "FILTER",
             ["$game.turn_history.previous_played_sides", "$event.item.side", "CONTAINS", "NOT"], "FILTER",
             ["$event.item.characters", ["$event.item.is_alive"], "FILTER", "FIRST", "member", "STORE",
-             "$local.member", ["$local.member", "限制", "all", "SPEND_STATUS"], "WHEN"], "EACH"
+             "$local.member", ["$local.member", "Restriction", "all", "SPEND_STATUS"], "WHEN"], "EACH"
           ]}
         }
       ]
     },
-    "凝聚": {"description": "自身能源低于凝聚层数时，获得1能源，每回合至多触发1次。"}
+    "Concentration": {"display_name": "凝聚", "description": "自身能源低于凝聚层数时，获得1能源，每回合至多触发1次。"}
   },
   "status_entries": {
-    "骰子等级提升": [{
+    "DieLevelUp": [{
       "trigger": "BEFORE RESOLVE_DIE_LEVEL",
       "description": "每层使持有者本回合的骰子等级提升1级。",
-      "operation": {"op": "program", "code": ["$self", "骰子等级提升", "STATUS_COUNT", "ADD"]}
+      "operation": {"op": "program", "code": ["$self", "DieLevelUp", "STATUS_COUNT", "ADD"]}
     }],
-    "骰子等级降低": [{
+    "DieLevelDown": [{
       "trigger": "BEFORE RESOLVE_DIE_LEVEL",
       "description": "每层使持有者本回合的骰子等级降低1级。",
-      "operation": {"op": "program", "code": ["$self", "骰子等级降低", "STATUS_COUNT", "SUB"]}
+      "operation": {"op": "program", "code": ["$self", "DieLevelDown", "STATUS_COUNT", "SUB"]}
     }],
-    "凝聚": [
+    "Concentration": [
       {
         "trigger": "on_status_changed",
         "when": [{
-          "left": {"field": "$self.statuses", "key": "能源", "default": 0}, "op": "lt",
-          "right": {"field": "$self.statuses", "key": "凝聚", "default": 0}
+          "left": {"field": "$self.statuses", "key": "Energy", "default": 0}, "op": "lt",
+          "right": {"field": "$self.statuses", "key": "Concentration", "default": 0}
         }],
-        "turn_limit": {"key": "凝聚", "count": 1},
+        "turn_limit": {"key": "Concentration", "count": 1},
         "description": "层数变动后检查能源，低于凝聚时获得1能源。",
-        "operation": {"op": "program", "code": ["$self", "能源", 1, "STATUS"]}
+        "operation": {"op": "program", "code": ["$self", "Energy", 1, "STATUS"]}
       },
       {
         "trigger": "on_turn_limits_reset",
         "when": [{
-          "left": {"field": "$self.statuses", "key": "能源", "default": 0}, "op": "lt",
-          "right": {"field": "$self.statuses", "key": "凝聚", "default": 0}
+          "left": {"field": "$self.statuses", "key": "Energy", "default": 0}, "op": "lt",
+          "right": {"field": "$self.statuses", "key": "Concentration", "default": 0}
         }],
-        "turn_limit": {"key": "凝聚", "count": 1},
+        "turn_limit": {"key": "Concentration", "count": 1},
         "description": "刷新次数并立即检查一次。",
-        "operation": {"op": "program", "code": ["$self", "能源", 1, "STATUS"]}
+        "operation": {"op": "program", "code": ["$self", "Energy", 1, "STATUS"]}
       }
     ]
   }

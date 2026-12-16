@@ -46,8 +46,8 @@ class LightcoreTests(unittest.TestCase):
     def test_hit_and_followup_are_separate_segments_in_one_clash(self):
         self.game.start_turn()
         self.target.shield = self.target.reinforced_shield = self.target.concept_shield = 9
-        self.target.add_status("致命失衡", 1)
-        self.target.add_status("裂血", 6)
+        self.target.add_status("FatalStagger", 1)
+        self.target.add_status("Bleed", 6)
         # Cover the printed hit + separate on-hit clause, as played in a normal duel.
         card = Card(self.source.player, dict(id="split", name="分段", cost=0, dice=[dict(
             type="slash", level=1, entries=["7光点伤害", dict(trigger="on_dice_hit", operation=dict(
@@ -81,8 +81,8 @@ class LightcoreTests(unittest.TestCase):
     def test_special_damage_ignores_direct_damage_hooks_shields_and_bleed(self):
         self.listen(self.target, "BEFORE DAMAGE", "Cancel")
         self.listen(self.target, "AFTER DAMAGE", "Status: 受到直伤, 1")
-        self.target.add_status("致命失衡", 1)
-        self.target.add_status("裂血", 6)
+        self.target.add_status("FatalStagger", 1)
+        self.target.add_status("Bleed", 6)
         for kind in ("normal", "reinforced", "concept"):
             self.target.add_shield(kind, 2)
         card = Card(self.source.player, dict(id="real", name="真伤", cost=0, dice=[dict(
@@ -91,7 +91,7 @@ class LightcoreTests(unittest.TestCase):
         self.assertEqual((self.target.hp, self.target.lightcore_hp), (13, 21))
         self.assertEqual((self.target.shield, self.target.reinforced_shield, self.target.concept_shield),
                          (2, 2, 2))
-        self.assertEqual(self.target.statuses, {"致命失衡": 1, "裂血": 6})
+        self.assertEqual(self.target.statuses, {"FatalStagger": 1, "Bleed": 6})
         self.assertTrue(self.target.bleed_burst)
         self.assertEqual(parse_builtin_operation("5 点光点伤害"), ["target", 5, OpCode.LIGHTCORE_DAMAGE])
         self.assertEqual(parse_builtin_operation("4 真实伤害"), ["target", 4, OpCode.REAL_DAMAGE])

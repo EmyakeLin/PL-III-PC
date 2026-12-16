@@ -202,18 +202,19 @@ class CanvasBattleEngineTests(unittest.TestCase):
         selection = [cards[name] for name in ("机动·贯彻长空", "空断")]
         script = """
             import {readFileSync} from 'node:fs';
-            import {exactSkillTraits, exactSkillTraitSpecs, OFFICIAL_STATUS_RULES}
+            import {exactSkillTraits, exactSkillTraitSpecs, OFFICIAL_STATUS_RULES, setStatusVisuals}
                 from './engine/design_system.js';
-            const cards = JSON.parse(readFileSync(0, 'utf8'));
+            const [cards, visuals] = JSON.parse(readFileSync(0, 'utf8'));
+            setStatusVisuals(visuals);
             console.log(JSON.stringify({
                 traits: cards.map(exactSkillTraits),
                 badges: cards.map(card => exactSkillTraitSpecs(card).map(spec => spec.label)),
-                burn: OFFICIAL_STATUS_RULES['烧伤'],
+                burn: OFFICIAL_STATUS_RULES['Burn'],
             }));
         """
         result = subprocess.run(
             [shutil.which("node"), "--input-type=module", "-e", script], cwd=STATIC_DIR,
-            input=json.dumps(selection), capture_output=True, encoding="utf-8", check=True,
+            input=json.dumps([selection, state["status_visuals"]]), capture_output=True, encoding="utf-8", check=True,
         )
         rendered = json.loads(result.stdout)
         expected = [
@@ -222,7 +223,7 @@ class CanvasBattleEngineTests(unittest.TestCase):
         ]
         self.assertEqual(rendered["traits"], expected)
         self.assertEqual(rendered["badges"], expected)
-        self.assertIn(rendered["burn"], state["catalog"]["statuses"]["烧伤"])
+        self.assertIn(rendered["burn"], state["catalog"]["statuses"]["Burn"])
 
     @unittest.skipUnless(shutil.which("node"), "Status hover rendering requires JavaScript")
     def test_status_hover_in_new_lan_qing_challenge_shows_each_status_own_text(self):
@@ -237,9 +238,9 @@ class CanvasBattleEngineTests(unittest.TestCase):
         pack = json.loads((STATIC_DIR.parents[1] / "_packs/emyake_lin_yu.json").read_text(encoding="utf-8"))
         printed = {name: rule["description"] for name, rule in pack["status_rules"].items()}
         lin_yu, lan_qing = [player.characters[0] for player in room.engine.game.players]
-        for name in ("羽流·势", "羽流·延攻", "羽流·反制", "羽流·制衡", "羽流·终", "铭刻", "折影化铭刻"):
+        for name in ("PlumeMomentum", "PlumePursuit", "PlumeCounter", "PlumeBalance", "PlumeFinale", "Inscription", "FoldedInscription"):
             lin_yu.add_status(name, 1)
-        for name, stacks in (("裂伤", 8), ("裂伤拘束", 2), ("破甲", 1)):
+        for name, stacks in (("Wound", 8), ("WoundRestraint", 2), ("ArmorBreak", 1)):
             lan_qing.add_status(name, stacks)
         state = room.canvas_state(1)
         fighters = [player["characters"][0] for player in state["frame"]["players"]]
@@ -254,9 +255,9 @@ class CanvasBattleEngineTests(unittest.TestCase):
         liu = match.game.players[0].characters[0]
         levels = []
         for delta in (0, 1, 1, 1, -1, -2, 3):
-            liu.add_status("环境同调", delta)
+            liu.add_status("EnvironmentalResonance", delta)
             actor = match.snapshot()["frame"]["players"][0]["characters"][0]
-            levels.append(actor["statuses"].get("环境同调"))
+            levels.append(actor["statuses"].get("EnvironmentalResonance"))
         self.assertEqual(levels, [None, 1, 2, 3, 2, None, 3])
 
         # Give each fetched SVG its URL as a texture label so the assertion reads
@@ -279,7 +280,7 @@ class CanvasBattleEngineTests(unittest.TestCase):
             }};
             PIXI.Texture.from = canvas => new PIXI.Texture({label: canvas.label});
             setStatusVisuals(visuals);
-            const name = '环境同调';
+            const name = 'EnvironmentalResonance';
             async function mounted(status, level) {
                 const host = new PIXI.Container();
                 mountStatusIcon(host, null, status, 8, 8, 6, null, level);
@@ -295,12 +296,12 @@ class CanvasBattleEngineTests(unittest.TestCase):
             }
             assert.equal(await mounted(name), visuals[name].icon_url);
             assert.equal(await mounted(name, 7), visuals[name].icon_url);
-            assert.equal(await mounted('战甲', 1), visuals['战甲'].icon_url);
+            assert.equal(await mounted('BattleArmor', 1), visuals['BattleArmor'].icon_url);
         """
         visuals = match.table_assets()["status_visuals"]
         subprocess.run(
             [shutil.which("node"), "--input-type=module", "-e", script], cwd=STATIC_DIR,
-            input=json.dumps({"visuals": {key: visuals[key] for key in ("环境同调", "战甲")}, "levels": levels}),
+            input=json.dumps({"visuals": {key: visuals[key] for key in ("EnvironmentalResonance", "BattleArmor")}, "levels": levels}),
             encoding="utf-8", check=True,
         )
 

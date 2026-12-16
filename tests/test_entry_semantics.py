@@ -495,10 +495,10 @@ class CommandTests(unittest.TestCase):
         for filename in files:
             visit(json.loads((root / (filename + ".json")).read_text(encoding="utf-8")))
         self.assertEqual(compiled["获得1隧道，抽1卡，施加1星结。"], Program((
-            Field("self"), "隧道", 1, OpCode.STATUS, Field("recipient_player"), 1, OpCode.DRAW,
-            Field("skill_target"), "星结", 1, OpCode.STATUS)))
+            Field("self"), "Tunnel", 1, OpCode.STATUS, Field("recipient_player"), 1, OpCode.DRAW,
+            Field("skill_target"), "StarKnot", 1, OpCode.STATUS)))
         self.assertEqual(compiled["下回合获得2迅捷。"], Program((
-            Field("self"), Field("self"), "迅捷", 2, OpCode.QUEUE_STATUS)))
+            Field("self"), Field("self"), "Haste", 2, OpCode.QUEUE_STATUS)))
 
     def test_operand_types_and_extension(self):
         vocabulary = CommandSet()
@@ -693,7 +693,7 @@ class BattleFactTests(unittest.TestCase):
         for attempt, scores in enumerate(((3, 3), (0, 0), (-1, 2)), 1):
             for side, speed in enumerate(scores, 1):
                 vm.record("initiative_die", side=side, character_id=side, character_name=str(side),
-                          raw=7, speed=speed, modifiers={"迅捷": 3})
+                          raw=7, speed=speed, modifiers={"Haste": 3})
                 vm.record("team_speed", side=side, speed=speed, dropped=None)
             if scores[0] == scores[1]:
                 vm.record("speed_tied")
@@ -955,7 +955,7 @@ class ConditionExecutorTests(unittest.TestCase):
             actor.game = SimpleNamespace(rng=rng, is_over=False, status_rules={
                 name: {"check": {"event": "stagger", "sides": 4}} for name in checks})
             actor.is_alive, actor.id, actor.name, actor.player = True, "one", "甲", Player(3, "p")
-            actor.statuses = {**checks, "失衡": 8}
+            actor.statuses = {**checks, "Stagger": 8}
             table = TableBridge(vm)
             with vm.collect_facts() as facts:
                 outcome = actor.trigger_stagger()
@@ -990,7 +990,7 @@ class OverflowBatchTests(unittest.TestCase):
         from loader import EffectDefinitions, _add_effects
 
         pack = Path(__file__).resolve().parents[1] / "_packs" / "xinxing_lin_qiu.json"
-        printed = json.loads(pack.read_text(encoding="utf-8-sig"))["status_rules"]["星结"]["overflow_batch"]
+        printed = json.loads(pack.read_text(encoding="utf-8-sig"))["status_rules"]["StarKnot"]["overflow_batch"]
         clear = "SET_STATUS_OVERFLOW $item $event.status 0"
         cap = "CAP_STATUS $item $event.status 6"
         options = [
@@ -1006,7 +1006,7 @@ class OverflowBatchTests(unittest.TestCase):
             with self.subTest(batch=options_for_rule):
                 batch = {"threshold": 6, "event": "observe", **options_for_rule}
                 definitions = EffectDefinitions()
-                _add_effects(definitions, {"status_rules": {"星结": {"cap": 12, "overflow_batch": batch}}})
+                _add_effects(definitions, {"status_rules": {"StarKnot": {"cap": 12, "overflow_batch": batch}}})
                 vm = TracedContext()
                 left, right = Player(3, "甲"), Player(9, "乙")
                 game = SimpleNamespace(context=vm, players=[left, right], first_player=right, is_over=False,
@@ -1016,17 +1016,17 @@ class OverflowBatchTests(unittest.TestCase):
                 def make_actor(seat, name, stacks, overflow):
                     actor = Character({"id": name, "name": name, "rank": "NORMAL", "skills": [], "max_hp": 4}, seat)
                     seat.characters.append(actor)
-                    actor.statuses["星结"] = stacks
-                    actor.status_overflow["星结"] = overflow
+                    actor.statuses["StarKnot"] = stacks
+                    actor.status_overflow["StarKnot"] = overflow
                     return actor
                 first = make_actor(right, "first", 7, 6)
                 second = make_actor(left, "second", 4, 7)
                 late = make_actor(left, "late", 9, 5)
                 observed = []
                 def observe(ctx):
-                    observed.append((ctx.event["targets"], first.status_overflow["星结"]))
-                    first.statuses["星结"] = 12
-                    late.status_overflow["星结"] = 9
+                    observed.append((ctx.event["targets"], first.status_overflow["StarKnot"]))
+                    first.statuses["StarKnot"] = 12
+                    late.status_overflow["StarKnot"] = 9
                 vm.register_entries(None, [{"trigger": batch["event"], "operation": observe}])
                 Game.resolve_status_batches(game)
                 Game.resolve_status_batches(game)
@@ -1034,25 +1034,25 @@ class OverflowBatchTests(unittest.TestCase):
                 writes = [op for op, timing, _ in vm.trace if timing == "BEFORE"
                           and op in (OpCode.SET_STATUS_OVERFLOW, OpCode.STATUS)]
                 self.assertEqual(writes, expected_ops)
-                self.assertEqual((first.statuses["星结"], first.status_overflow.get("星结", 0)), expected_balance)
-                self.assertEqual((second.statuses["星结"], late.statuses["星结"], late.status_overflow["星结"]), (4, 9, 9))
+                self.assertEqual((first.statuses["StarKnot"], first.status_overflow.get("StarKnot", 0)), expected_balance)
+                self.assertEqual((second.statuses["StarKnot"], late.statuses["StarKnot"], late.status_overflow["StarKnot"]), (4, 9, 9))
                 self.assertEqual(vm.stack, [])
 
     def test_overflow_balance_is_independent_of_threshold_and_ordinary_stacks(self):
-        actor = SimpleNamespace(status_overflow={"other": 14}, statuses={"λ": 2}, canonical_status_name=lambda n: n,
-                                status_rules={"λ": {"overflow_batch": {"threshold": 37}}})
+        actor = SimpleNamespace(status_overflow={"other": 14}, statuses={"Probe": 2},
+                                status_rules={"Manual": {}, "Probe": {"overflow_batch": {"threshold": 37}}})
         vm = Context()
         for value in (1, 36, 37, 38, 2**173, 0):
-            vm.eval_block([actor, "λ", value, OpCode.SET_STATUS_OVERFLOW])
-            self.assertEqual(actor.status_overflow.get("λ", 0), value)
+            vm.eval_block([actor, "Probe", value, OpCode.SET_STATUS_OVERFLOW])
+            self.assertEqual(actor.status_overflow.get("Probe", 0), value)
             self.assertEqual(actor.status_overflow["other"], 14)
-            self.assertEqual(actor.statuses, {"λ": 2})
+            self.assertEqual(actor.statuses, {"Probe": 2})
         for invalid in (-1, 1.5, True):
             with self.assertRaises(ValueError):
-                vm.eval_block([actor, "λ", invalid, OpCode.SET_STATUS_OVERFLOW])
-        self.assertNotIn("λ", actor.status_overflow)
-        vm.eval_block([actor, "manually recorded", 19, OpCode.SET_STATUS_OVERFLOW])
-        self.assertEqual(actor.status_overflow["manually recorded"], 19)
+                vm.eval_block([actor, "Probe", invalid, OpCode.SET_STATUS_OVERFLOW])
+        self.assertNotIn("Probe", actor.status_overflow)
+        vm.eval_block([actor, "Manual", 19, OpCode.SET_STATUS_OVERFLOW])
+        self.assertEqual(actor.status_overflow["Manual"], 19)
 
     def test_tracking_a_capped_status_can_be_enabled_without_scheduling_a_batch(self):
         from loader import EffectDefinitions, _add_effects
@@ -1218,34 +1218,18 @@ class ExecutionBoundaryTests(unittest.TestCase):
                     self.assertNotIn(node.func.id, ("print", "input"), (source, node.lineno))
 
 
-class StatusAliasTests(unittest.TestCase):
-    def test_data_aliases_obey_canonical_name_precedence_and_keep_snapshot_compatibility(self):
-        import json
-        from pathlib import Path
-        from displayer import Displayer
+class StatusIdentifierTests(unittest.TestCase):
+    def test_only_the_registered_identifier_is_a_program_name(self):
         from loader import EffectDefinitions, _add_effects
-        aliases = json.loads((Path(__file__).resolve().parents[1] / "_packs/effects/status_aliases.json")
-                             .read_text(encoding="utf-8"))
-        for order in (True, False):
-            rules = {"status_rules": {"能源": {"aliases": ["battery"], "cap": 12}, "出血": {"aliases": ["bleed"]}}}
-            defs = EffectDefinitions()
-            for pack in ((aliases, rules) if order else (rules, aliases)):
-                _add_effects(defs, pack)
-            defs.resolve_aliases()
-            vm, seat = Context(), Player(2, "乙")
-            seat.game = vm.game = SimpleNamespace(context=vm, status_rules=defs.status_rules, status_entries={},
-                                                   ability_rules={}, turn_end_statuses=set(), cards_revealed=False)
-            actor = Character({"id": "one", "name": "一", "rank": "NORMAL", "skills": [], "max_hp": 4}, seat)
-            self.assertEqual([actor.canonical_status_name(n) for n in ("能源", "energy", "battery", "unknown")],
-                             ["能源", "能源", "能源", "unknown"])
-            actor.game.status_rules["energy"] = {}
-            self.assertEqual(actor.canonical_status_name("energy"), "energy")
-            for active in (True, False):
-                actor.statuses["出血"] = 2
-                actor.active_statuses = {"出血"} if active else set()
-                view = Displayer._character(SimpleNamespace(_game=seat.game), actor, True)
-                self.assertIs(view["bleed_burst"], active)
-            self.assertFalse(hasattr(Character, "bleed_burst"))
+        for invalid in ({"status_aliases": {"Energy": ["battery"]}},
+                        {"status_rules": {"Energy": {"aliases": ["battery"]}}},
+                        {"status_rules": {"旧名称": {}}}):
+            with self.assertRaises(ValueError):
+                _add_effects(EffectDefinitions(), invalid)
+        defs = EffectDefinitions()
+        _add_effects(defs, {"status_rules": {"Energy": {"display_name": "电池", "cap": 12}}})
+        self.assertEqual(list(defs.status_rules), ["Energy"])
+        self.assertEqual(defs.status_rules["Energy"]["cap"], 12)
 
 
 class PreRevealBindingTests(unittest.TestCase):

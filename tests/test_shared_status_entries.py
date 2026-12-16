@@ -46,19 +46,19 @@ class TeamRestrictionTests(unittest.TestCase):
         for n, expected in [(0, []), (1, [0]), (2, [0, 1]), (3, [0, 1, 2]), (4, [0, 1, 2, 3]),
                             (5, [0, 1, 2]), (6, [0, 1, 2]), (100, [0, 1, 2])]:
             with self.subTest(n=n):
-                self.b.add_status("限制", n - self.left.team_statuses.get("限制", 0))
+                self.b.add_status("Restriction", n - self.left.team_statuses.get("Restriction", 0))
                 for _ in range(2):
                     self.assertEqual([i for i, c in enumerate(cards) if c.character.skill_restricted(c)], expected)
-                self.assertEqual(self.a.statuses.get("限制", 0), n)
+                self.assertEqual(self.a.statuses.get("Restriction", 0), n)
                 self.assertEqual(self.right.team_statuses, {})
 
     def test_last_hand_card_at_one_layer_is_used_and_reduces_restriction(self):
         self.game.start_turn()
         only = self.in_hand(self.b, "独张", 1)
-        self.a.add_status("限制", 1)
+        self.a.add_status("Restriction", 1)
         self.assertFalse(self.b.skill_restricted(only))
         self.assertTrue(self.game.place_in_duel(1, only, 0))
-        self.assertEqual(self.a.statuses["限制"], 1)
+        self.assertEqual(self.a.statuses["Restriction"], 1)
         with self.ctx.collect_facts() as facts:
             self.game.reveal_cards()
             self.game.pipeline.start_duel_combat()
@@ -69,31 +69,31 @@ class TeamRestrictionTests(unittest.TestCase):
         self.assertEqual([(k, v.get("card", v.get("amount"))) for k, v in facts
                           if k in ("skill_used", "skill_unpaid", "status_spent")],
                          [("skill_used", only.name), ("status_spent", 1)])
-        self.assertNotIn("限制", self.left.team_statuses)
+        self.assertNotIn("Restriction", self.left.team_statuses)
 
     def test_pool_is_declared_by_the_status(self):
         definitions = EffectDefinitions()
-        _add_effects(definitions, {"status_rules": {"队伍计数": {"pool": "team"}, "本人计数": {"pool": "character"}}})
+        _add_effects(definitions, {"status_rules": {"TeamCount": {"pool": "team"}, "OwnCount": {"pool": "character"}}})
         self.game.status_rules.update(definitions.status_rules)
         for name in definitions.status_rules:
             self.a.add_status(name, 2)
             self.b.add_status(name, 1)
-        self.assertEqual(self.left.team_statuses, {"队伍计数": 3})
-        self.assertEqual((self.a.statuses["本人计数"], self.b.statuses["本人计数"]), (2, 1))
+        self.assertEqual(self.left.team_statuses, {"TeamCount": 3})
+        self.assertEqual((self.a.statuses["OwnCount"], self.b.statuses["OwnCount"]), (2, 1))
         with self.assertRaisesRegex(ValueError, "层数归属"):
-            _add_effects(definitions, {"status_rules": {"样本": {"pool": "other"}}})
+            _add_effects(definitions, {"status_rules": {"Sample": {"pool": "other"}}})
 
     def test_use_spends_one_after_completion_and_failed_use_spends_nothing(self):
         self.game.start_turn()
         expensive = self.in_hand(self.a, "四费", 4)
         cheap = self.in_hand(self.b, "一费", 1)
         self.in_hand(self.a, "同费", 1)
-        self.a.add_status("限制", 2)
-        self.b.add_status("限制", 2)
-        self.enemy.add_status("限制", 7)
+        self.a.add_status("Restriction", 2)
+        self.b.add_status("Restriction", 2)
+        self.enemy.add_status("Restriction", 7)
         self.assertTrue(self.game.place_in_duel(1, expensive, 0))
         self.assertTrue(self.game.place_in_duel(1, cheap, 1))
-        self.assertEqual(self.left.team_statuses["限制"], 4)
+        self.assertEqual(self.left.team_statuses["Restriction"], 4)
         self.assertTrue(self.a.skill_restricted(expensive))
         self.assertFalse(self.b.skill_restricted(cheap))
         with self.ctx.collect_facts() as facts:
@@ -107,80 +107,80 @@ class TeamRestrictionTests(unittest.TestCase):
         self.assertEqual([(k, v.get("card", v.get("amount"))) for k, v in facts
                           if k in ("skill_unpaid", "skill_used", "status_spent")],
                          [("skill_unpaid", expensive.name), ("skill_used", cheap.name), ("status_spent", 1)])
-        self.assertEqual(self.left.team_statuses["限制"], 3)
-        self.assertEqual(self.right.team_statuses["限制"], 7)
+        self.assertEqual(self.left.team_statuses["Restriction"], 3)
+        self.assertEqual(self.right.team_statuses["Restriction"], 7)
         self.game.finish_turn()
         self.game.prepare_turn()
-        self.assertEqual(self.left.team_statuses, {"限制": 3})
+        self.assertEqual(self.left.team_statuses, {"Restriction": 3})
         self.assertEqual(self.right.team_statuses, {})
 
     def test_snapshot_and_original_recipient_death(self):
-        self.a.add_status("限制", 2)
-        self.b.add_status("限制", 1)
+        self.a.add_status("Restriction", 2)
+        self.b.add_status("Restriction", 1)
         self.ctx.eval_block([self.a, self.a.hp, OpCode.REAL_DAMAGE])
         self.assertTrue(self.b.is_alive)
-        self.assertEqual(self.ctx.eval_block([self.b, "限制", 1, OpCode.SPEND_STATUS]), 1)
+        self.assertEqual(self.ctx.eval_block([self.b, "Restriction", 1, OpCode.SPEND_STATUS]), 1)
         for side in (None, 1, 2):
             team, enemy = Displayer(self.game, viewer_side=side).snapshot()["players"]
-            self.assertEqual(team["team_statuses"], {"限制": 2})
+            self.assertEqual(team["team_statuses"], {"Restriction": 2})
             self.assertEqual(enemy["team_statuses"], {})
-            self.assertTrue(all("限制" not in c["statuses"] for c in team["characters"]))
+            self.assertTrue(all("Restriction" not in c["statuses"] for c in team["characters"]))
 
     def test_first_turn_and_empty_turn_cleanup_happens_once_after_scheduled_grants(self):
-        self.a.add_status("限制", 1)
+        self.a.add_status("Restriction", 1)
         self.game.start_turn()
-        self.assertEqual(self.left.team_statuses, {"限制": 1})
+        self.assertEqual(self.left.team_statuses, {"Restriction": 1})
         discarded = self.in_hand(self.a, "弃牌", 1)
         self.ctx.eval_block([self.left, discarded, OpCode.DISCARD])
         resolve_entry(self.ctx, self.enemy, {"trigger": "fixture", "operation": {"schedule": {
             "event": "on_turn_prepared", "source": "$self", "target": "$event.target",
             "after_turns": 1, "through_turns": 1, "uses": 1, "require_source_alive": False,
-            "require_target_alive": True, "then": ["$event.target", "限制", 2, "STATUS"]}}},
+            "require_target_alive": True, "then": ["$event.target", "Restriction", 2, "STATUS"]}}},
             source=self.enemy, target=self.b)
         self.game.finish_turn()
-        self.assertEqual(self.left.team_statuses, {"限制": 1})
+        self.assertEqual(self.left.team_statuses, {"Restriction": 1})
         with self.ctx.collect_facts() as facts:
             self.game.prepare_turn()
-        self.assertEqual([(k, v["total"]) for k, v in facts if v.get("name") == "限制"],
+        self.assertEqual([(k, v["total"]) for k, v in facts if v.get("name") == "Restriction"],
                          [("status_changed", 3), ("status_spent", 0)])
-        self.assertTrue(all(v["target"] == self.left.name for _, v in facts if v.get("name") == "限制"))
-        self.a.add_status("限制", 1)
+        self.assertTrue(all(v["target"] == self.left.name for _, v in facts if v.get("name") == "Restriction"))
+        self.a.add_status("Restriction", 1)
         self.game.prepare_turn()
-        self.assertEqual(self.left.team_statuses, {"限制": 1})
+        self.assertEqual(self.left.team_statuses, {"Restriction": 1})
 
     def test_play_from_deck_keeps_the_team_active_without_counting_as_hand_play(self):
         self.game.start_turn()
         card = Card(self.left, dict(id="机操", name="机操", cost=0, dice=[]), self.b)
         self.left.cardspace.draw.add_card(card)
-        self.a.add_status("限制", 2)
+        self.a.add_status("Restriction", 2)
         self.assertTrue(self.game.place_in_duel(1, card, 0))
         self.assertFalse(self.game.turn_history.hand_plays)
         self.game.finish_turn()
         self.game.prepare_turn()
-        self.assertEqual(self.left.team_statuses, {"限制": 2})
+        self.assertEqual(self.left.team_statuses, {"Restriction": 2})
 
 
 class SharedStatusTests(unittest.TestCase):
 
     def test_focus_compares_both_balances_and_shares_one_turn_quota(self):
         ctx, actor = holder()
-        actor.add_status("能源", 2)
-        actor.add_status("凝聚", 2)
-        self.assertEqual(actor.statuses["能源"], 2)
-        actor.add_status("凝聚", 2)
-        self.assertEqual(actor.statuses["能源"], 3)
+        actor.add_status("Energy", 2)
+        actor.add_status("Concentration", 2)
+        self.assertEqual(actor.statuses["Energy"], 2)
+        actor.add_status("Concentration", 2)
+        self.assertEqual(actor.statuses["Energy"], 3)
         ctx.dispatch_pipeline("on_turn_limits_reset", source=actor)
-        self.assertEqual(actor.statuses["能源"], 3)
+        self.assertEqual(actor.statuses["Energy"], 3)
         ctx.turn_entry_uses.clear()
         ctx.dispatch_pipeline("on_turn_limits_reset", source=actor)
-        self.assertEqual(actor.statuses["能源"], 4)
+        self.assertEqual(actor.statuses["Energy"], 4)
 
     def test_burn_resolves_damage_then_reduces_stacks_even_if_shielded(self):
         for count in (1, 3, 4, 12, 20):
             for shield in (0, 99):
                 with self.subTest(count=count, shield=shield):
                     ctx, actor = holder()
-                    actor.add_status("烧伤", count)
+                    actor.add_status("Burn", count)
                     actor.shield = shield
                     ctx.operations.clear()
                     ctx.dispatch_pipeline("on_character_turn_end", source=actor, target=actor)
@@ -188,7 +188,7 @@ class SharedStatusTests(unittest.TestCase):
                     expected = [OpCode.ACTIVATE_STATUS, OpCode.DAMAGE, OpCode.STATUS] if count >= 4 else []
                     self.assertEqual(path, expected)
                     damage = min(3, count // 4)
-                    self.assertEqual(actor.statuses.get("烧伤", 0), count - (count // 4 + 2) if count >= 4 else count)
+                    self.assertEqual(actor.statuses.get("Burn", 0), count - (count // 4 + 2) if count >= 4 else count)
                     self.assertEqual(actor.hp, actor.max_hp - max(0, damage - shield))
                     self.assertEqual(ctx.stack, [])
 
@@ -197,22 +197,22 @@ class SharedStatusTests(unittest.TestCase):
             with self.subTest(count=count):
                 ctx, target = holder()
                 source = actor_for(ctx, 2)
-                source.statuses["烧伤"] = 8
-                target.add_status("烧伤", count)
+                source.statuses["Burn"] = 8
+                target.add_status("Burn", count)
                 ctx.operations.clear()
                 resolve_entry(ctx, source, {"trigger": "on_dice_hit", "operation": {"keyword": "ignite"}},
                               source=source, target=target)
                 self.assertEqual(ctx.operations.count(OpCode.ACTIVATE_STATUS), 1)
                 self.assertEqual(ctx.operations.count(OpCode.DAMAGE), int(count >= 4))
                 self.assertEqual(target.hp, target.max_hp - min(3, count // 4))
-                self.assertEqual(target.statuses.get("烧伤", 0), max(0, count - count // 4 - 2))
-                self.assertEqual(source.statuses["烧伤"], 8)
+                self.assertEqual(target.statuses.get("Burn", 0), max(0, count - count // 4 - 2))
+                self.assertEqual(source.statuses["Burn"], 8)
                 self.assertEqual(ctx.stack, [])
 
     def test_bleed_compares_its_own_layers_before_duel_damage(self):
         for stacks in (1, 2, 3, 6, 9):
             ctx, actor = holder()
-            actor.add_status("裂血", stacks)
+            actor.add_status("Bleed", stacks)
             actor.shield = 3
             ctx.operations.clear()
             ctx.dispatch_pipeline("on_character_duel_start", source=actor, target=actor)
@@ -225,9 +225,9 @@ class SharedStatusTests(unittest.TestCase):
         game.deploy_rosters([[dict(id=name, name=name, rank="NORMAL", max_hp=30, skills=[])]
                              for name in ("攻", "守")])
         source, target = left.characters[0], right.characters[0]
-        target.add_status("致命失衡", 2)
-        target.add_status("烧伤", 8)
-        target.add_status("裂血", 6)
+        target.add_status("FatalStagger", 2)
+        target.add_status("Burn", 8)
+        target.add_status("Bleed", 6)
         card = Card(left, dict(id="mix", name="混合", cost=0, dice=[dict(
             type="slash", level=1, entries=["引燃", "2物理", "1穿甲"])]), source)
         die = card.get_current_die(game)
@@ -236,23 +236,23 @@ class SharedStatusTests(unittest.TestCase):
         def observe(ctx):
             e = ctx.event
             segments.append((e["damage_die"] is die, e["damage_cause"], e["damage_amount"],
-                             target.statuses.get("致命失衡", 0)))
+                             target.statuses.get("FatalStagger", 0)))
 
         game.context.register_entries(target, [dict(trigger="AFTER DAMAGE", subject="target", operation=observe)])
         game.context.resolve_hit(die, target)
         # 引燃归功于骰子。裂血嵌套在骰子的 DAMAGE 里。两者均为状态伤害。
-        self.assertEqual(segments, [(True, "烧伤", 2, 2),
+        self.assertEqual(segments, [(True, "Burn", 2, 2),
                                     (False, "裂血爆发", 1, 1), (True, None, 4, 1),
                                     (False, "裂血爆发", 1, 1), (True, None, 2, 1)])
         self.assertEqual(target.hp, 20)
 
     def test_fatal_stagger_ignores_independent_damage_and_bleed(self):
         ctx, actor = holder()
-        actor.add_status("致命失衡", 1)
-        actor.add_status("裂血", 3)
+        actor.add_status("FatalStagger", 1)
+        actor.add_status("Bleed", 3)
         actor.on_duel_start()
         actor.take_damage(1)
-        self.assertEqual((actor.hp, actor.statuses.get("致命失衡")), (actor.max_hp - 2, 1))
+        self.assertEqual((actor.hp, actor.statuses.get("FatalStagger")), (actor.max_hp - 2, 1))
         self.assertNotIn(OpCode.RECORD_ROUND_TRIGGER, ctx.operations)
 
     def test_fatal_stagger_charges_only_once_per_round_even_on_full_absorption(self):
@@ -260,16 +260,16 @@ class SharedStatusTests(unittest.TestCase):
         die = Dice(dict(type="slash", level=1))
         die.card = Card(actor.player, dict(id="hit", name="伤害", cost=0, dice=[die.data]), actor)
         actor.shield = 20
-        actor.add_status("致命失衡", 2)
+        actor.add_status("FatalStagger", 2)
         ctx.operations.clear()
         for amount in (0, 1, 1):
             ctx.deal_damage(actor, actor, amount, damage_die=die)
         self.assertEqual(actor.shield, 16)
         self.assertEqual(actor.hp, actor.max_hp)
-        self.assertEqual(actor.statuses["致命失衡"], 1)
+        self.assertEqual(actor.statuses["FatalStagger"], 1)
         self.assertEqual(ctx.operations.count(OpCode.ROUND_TRIGGER_COUNT), 2)
         self.assertEqual(ctx.operations.count(OpCode.RECORD_ROUND_TRIGGER), 1)
         actor.begin_dice_round()
         ctx.deal_damage(actor, actor, 1, damage_die=die)
-        self.assertNotIn("致命失衡", actor.statuses)
+        self.assertNotIn("FatalStagger", actor.statuses)
         self.assertEqual(ctx.operations.count(OpCode.RECORD_ROUND_TRIGGER), 2)

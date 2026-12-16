@@ -5,8 +5,8 @@
     "edge": "#195c6b"
   },
   "status_auras": {
-    "隧道": { "color": "#238a9e", "style": "ring", "radius": 54, "period_ms": 1500 },
-    "星结": { "color": "#d99b26", "style": "pulse", "radius": 50, "period_ms": 1300 }
+    "Tunnel": { "color": "#238a9e", "style": "ring", "radius": 54, "period_ms": 1500 },
+    "StarKnot": { "color": "#d99b26", "style": "pulse", "radius": 50, "period_ms": 1300 }
   },
   "defaults": {
     "slash": "星青疾速剑弧挥斩与清脆金属蜂鸣",

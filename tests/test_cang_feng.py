@@ -108,24 +108,24 @@ class CangFengTests(unittest.TestCase):
         # Burn base units = 20 // 4 = 5; cap = 3 + 2 = 5 -> deals 5 dmg (NOT doubled by Fatal Stagger!),
         # Fatal Stagger remains 1, Deflagration drops 2 -> 1, Burn drops 20 -> 13.
         with game.context.binding(source=left.characters[0], side=1):
-            game.context.eval_block([enemy, "烧伤", 20, OpCode.STATUS])
-            game.context.eval_block([enemy, "爆燃", 2, OpCode.STATUS])
-            game.context.eval_block([enemy, "致命失衡", 1, OpCode.STATUS])
+            game.context.eval_block([enemy, "Burn", 20, OpCode.STATUS])
+            game.context.eval_block([enemy, "Deflagration", 2, OpCode.STATUS])
+            game.context.eval_block([enemy, "FatalStagger", 1, OpCode.STATUS])
         # Note: gaining Fatal Stagger immediately ignited once via faction passive!
         # Before fatal stagger ignite: burn 20, deflag 2 -> cap 5, units 5 -> dealt 5 dmg, deflag 2->1, burn 20->13.
         self.assertEqual(enemy.hp, 25)
-        self.assertEqual(enemy.statuses.get("爆燃", 0), 1)
-        self.assertEqual(enemy.statuses.get("烧伤", 0), 13)
-        self.assertEqual(enemy.statuses.get("致命失衡", 0), 1)
+        self.assertEqual(enemy.statuses.get("Deflagration", 0), 1)
+        self.assertEqual(enemy.statuses.get("Burn", 0), 13)
+        self.assertEqual(enemy.statuses.get("FatalStagger", 0), 1)
 
         # 2. Explicit ignite when burn < 4 (units == 0) must NOT consume Deflagration
         with game.context.binding(source=left.characters[0], side=1):
-            game.context.eval_block([enemy, "烧伤", -10, OpCode.STATUS])  # 13 -> 3
-            self.assertEqual(enemy.statuses.get("烧伤", 0), 3)
-            game.context.eval_block([enemy, "烧伤", OpCode.ACTIVATE_STATUS])
+            game.context.eval_block([enemy, "Burn", -10, OpCode.STATUS])  # 13 -> 3
+            self.assertEqual(enemy.statuses.get("Burn", 0), 3)
+            game.context.eval_block([enemy, "Burn", OpCode.ACTIVATE_STATUS])
         self.assertEqual(enemy.hp, 25)
-        self.assertEqual(enemy.statuses.get("爆燃", 0), 1)
-        self.assertEqual(enemy.statuses.get("烧伤", 0), 1)
+        self.assertEqual(enemy.statuses.get("Deflagration", 0), 1)
+        self.assertEqual(enemy.statuses.get("Burn", 0), 1)
 
     def test_faction_passive_turn_start_shield_and_cost_cap_two(self):
         team = [
@@ -141,7 +141,7 @@ class CangFengTests(unittest.TestCase):
         # yet team common cost bonus from 藏锋事务所 is capped at +2.
         for ch in (he_lian, ji_lan, ji_xia):
             ch.shield = 0
-            ch.statuses["偏转力场"] = 1
+            ch.statuses["DeflectionField"] = 1
         left.reset_on_turn_start()
         base_cost = left.available_cost
         left.calculate_speed()
@@ -164,7 +164,7 @@ class CangFengTests(unittest.TestCase):
         he_lian = left.characters[0]
         attacker = right.characters[0]
         he_lian.shield = 4
-        he_lian.statuses["偏转力场"] = 2
+        he_lian.statuses["DeflectionField"] = 2
 
         left.max_cost = right.max_cost = 10
         p1 = right.characters[0].skills[0]
@@ -180,10 +180,10 @@ class CangFengTests(unittest.TestCase):
         self._run_combat(game, decisions=[SpecialAction("choose_option", option_id="he_lian_counter")])
         self.assertEqual(he_lian.hp, 16)  # 0 lost from first 2-pierce hit, 2 lost from second
         self.assertEqual(he_lian.shield, 0)
-        self.assertEqual(he_lian.statuses.get("偏转力场", 0), 1)
+        self.assertEqual(he_lian.statuses.get("DeflectionField", 0), 1)
         # Attacker received 2 burn + 2 stagger from Deflection + 1 pierce + 3 burn + 1 deflagration from 寸火返
-        self.assertGreaterEqual(attacker.statuses.get("烧伤", 0), 5)
-        self.assertGreaterEqual(attacker.statuses.get("失衡", 0), 4)
+        self.assertGreaterEqual(attacker.statuses.get("Burn", 0), 5)
+        self.assertGreaterEqual(attacker.statuses.get("Stagger", 0), 4)
         self.assertEqual(attacker.hp, 24)
 
         # Part B: Team ally shield borrowing + decline 【防反】
@@ -194,7 +194,7 @@ class CangFengTests(unittest.TestCase):
         game2, l2, r2 = self._setup_game(left_specs=team, right_specs=[enemy2], rng_val=2)
         hl2, jx2 = l2.characters
         hl2.shield = 4
-        hl2.statuses["偏转力场"] = 1
+        hl2.statuses["DeflectionField"] = 1
         jx2.shield = 0
         r2.default_target_character = jx2  # Aim one-sided attack at Ji Xia
         atk2 = self._card_by_id(r2, "s_hit")
@@ -202,7 +202,7 @@ class CangFengTests(unittest.TestCase):
         self._run_combat(game2, decisions=[SpecialAction("decline_option")])
         self.assertEqual(jx2.hp, 9)  # Unharmed via borrowed shield from He Lian!
         self.assertEqual(hl2.shield, 1)  # 4 - 3 = 1
-        self.assertEqual(hl2.statuses.get("偏转力场", 0), 0)
+        self.assertEqual(hl2.statuses.get("DeflectionField", 0), 0)
 
     def test_he_lian_drawcore_overheat_shell_throw_recall_and_fly_city(self):
         he_lian_spec = self.pack_pool["cang_feng_he_lian"]
@@ -220,11 +220,11 @@ class CangFengTests(unittest.TestCase):
         pick_e2 = next(o for o in game.special.options(left) if o.kind == "choose_character" and o.character is e2)
         self.assertTrue(game.special.apply(left, pick_e2))
 
-        self.assertEqual(he_lian.statuses.get("拔芯", 0), 1)
+        self.assertEqual(he_lian.statuses.get("CoreExtraction", 0), 1)
         self.assertEqual(he_lian.max_duels, 4)
         self.assertEqual(e2.hp, 28)
-        self.assertEqual(e2.statuses.get("失衡", 0), 4)
-        self.assertEqual(e2.statuses.get("剑壳镇压", 0), 1)
+        self.assertEqual(e2.statuses.get("Stagger", 0), 4)
+        self.assertEqual(e2.statuses.get("ScabbardSuppression", 0), 1)
         self.assertEqual(e1.hp, 30)
 
         # Verify 剑壳镇压 locks 拔芯 & switches 掷城镇压 -> 归城回斩 (cost 1)
@@ -232,8 +232,8 @@ class CangFengTests(unittest.TestCase):
         self.assertEqual(throw_recall_card.name, "归城回斩")
         self.assertEqual(throw_recall_card.cost, 1)
         with game.context.binding(source=he_lian, target=he_lian, side=1):
-            game.context.eval_block([he_lian, "拔芯", -1, OpCode.STATUS])
-        self.assertEqual(he_lian.statuses.get("拔芯", 0), 1)  # Blocked while 剑壳镇压 active
+            game.context.eval_block([he_lian, "CoreExtraction", -1, OpCode.STATUS])
+        self.assertEqual(he_lian.statuses.get("CoreExtraction", 0), 1)  # Blocked while 剑壳镇压 active
 
         # Verify Overheat HP loss when using 烛芯掠火 twice
         he_lian.shield = 5
@@ -246,17 +246,17 @@ class CangFengTests(unittest.TestCase):
         self._run_combat(game)
         # 1st skill: heat 0 -> lose 0 HP, heat -> 1. 2nd skill: heat 1 -> lose 1 HP (ignores shield!), heat -> 2.
         self.assertEqual(he_lian.hp, 17)
-        self.assertEqual(he_lian.statuses.get("剑芯过热", 0), 2)
+        self.assertEqual(he_lian.statuses.get("BladeCoreOverheat", 0), 2)
 
         # Test 飞城破阵·踏鞘归火 in a fresh duel: exempt from HP loss, removes old 剑壳镇压, delays opponent, repeats Die 2, sheaths Die 3
         game2, l2, r2 = self._setup_game(left_specs=[he_lian_spec], right_specs=[self._dummy_spec("boss_e", "铁靶", hp=40)], rng_val=1)
         hl2 = l2.characters[0]
         eb = r2.characters[0]
         with game2.context.binding(source=hl2, target=hl2, side=1):
-            game2.context.eval_block([hl2, "拔芯", 1, OpCode.STATUS])
+            game2.context.eval_block([hl2, "CoreExtraction", 1, OpCode.STATUS])
         with game2.context.binding(source=eb, target=eb, side=2):
-            game2.context.eval_block([eb, "剑壳镇压", 1, OpCode.STATUS])
-        hl2.statuses["剑芯过热"] = 4
+            game2.context.eval_block([eb, "ScabbardSuppression", 1, OpCode.STATUS])
+        hl2.statuses["BladeCoreOverheat"] = 4
         l2.max_cost = r2.max_cost = 15
         fly = self._card_by_id(l2, "cang_feng_he_lian_fly_city")
         enemy_card = Card(r2, {
@@ -268,9 +268,9 @@ class CangFengTests(unittest.TestCase):
         game2.place_in_duel(2, enemy_card, 0)
         self._run_combat(game2)
         self.assertEqual(hl2.hp, 18)  # Exempt from overheat HP loss
-        self.assertEqual(hl2.statuses.get("拔芯", 0), 0)  # Sheathed by Die 3
-        self.assertEqual(hl2.statuses.get("剑芯过热", 0), 0)  # Cleared on sheath
-        self.assertEqual(eb.statuses.get("剑壳镇压", 0), 0)  # Removed by Die 3
+        self.assertEqual(hl2.statuses.get("CoreExtraction", 0), 0)  # Sheathed by Die 3
+        self.assertEqual(hl2.statuses.get("BladeCoreOverheat", 0), 0)  # Cleared on sheath
+        self.assertEqual(eb.statuses.get("ScabbardSuppression", 0), 0)  # Removed by Die 3
         self.assertTrue(enemy_card.destroyed)  # Destroyed by Die 3
         # Die 1: 2 phys + Die 2 repeated twice: 2*(1 pierce) + Die 3: 2 pierce + Fatal Stagger ignite (1 burn) = 7 dmg (40 -> 33)
         self.assertEqual(eb.hp, 33)
@@ -294,7 +294,7 @@ class CangFengTests(unittest.TestCase):
 
         # Redirected to Ji Lan (-2 shield cost -> 4, then enemy hit dealt 3 physical? wait 重盾顶退 1~12 vs 1~8 clash -> both roll 3!)
         self.assertEqual(ji_xia.hp, 9)  # Completely protected!
-        self.assertGreaterEqual(enemy.statuses.get("失衡", 0), 0)
+        self.assertGreaterEqual(enemy.statuses.get("Stagger", 0), 0)
 
         # Twin Furnace: 3 ally shield-loss hits -> 炉温 reaches 3 -> spends 3 for 1 爆燃 AND unlocks 合炉·焦土锻葬 (-1 cost -> 3)
         game2, l2, r2 = self._setup_game(left_specs=[self.pack_pool["cang_feng_ji_lan"]], right_specs=[self._dummy_spec("dummy", "木桩", hp=30)], rng_val=2)
@@ -304,10 +304,10 @@ class CangFengTests(unittest.TestCase):
         for _ in range(3):
             with game2.context.binding(source=en2, side=2):
                 en2.player and game2.context.deal_damage(en2, jl2, 1, "normal", "slash")
-        self.assertEqual(jl2.statuses.get("烧伤", 0), 0)
-        self.assertEqual(en2.statuses.get("烧伤", 0), 6)
-        self.assertEqual(en2.statuses.get("爆燃", 0), 1)
-        self.assertEqual(jl2.statuses.get("炉温", 0), 0)
+        self.assertEqual(jl2.statuses.get("Burn", 0), 0)
+        self.assertEqual(en2.statuses.get("Burn", 0), 6)
+        self.assertEqual(en2.statuses.get("Deflagration", 0), 1)
+        self.assertEqual(jl2.statuses.get("FurnaceHeat", 0), 0)
         burial = self._card_by_id(l2, "cang_feng_ji_lan_furnace_burial", hand=False)
         self.assertIn(burial, l2.cardspace.hand.content)
 
@@ -329,7 +329,7 @@ class CangFengTests(unittest.TestCase):
         ji_xia = left.characters[0]
         enemy = right.characters[0]
         left.max_cost = right.max_cost = 15
-        enemy.statuses["失衡"] = 6  # Enable 顺丝叩响 counter!
+        enemy.statuses["Stagger"] = 6  # Enable 顺丝叩响 counter!
 
         # Enemy declares pre-reveal attack with range 1; Ji Xia passively intercepts with melee card cost 1 ->
         # 红线缠缚 reduces cost 1 -> 0 AND ignores 1 range deficit (0 deficit)!
@@ -348,7 +348,7 @@ class CangFengTests(unittest.TestCase):
         # Note RNG=6 vs max 10 / 6: Ji Xia Evade rolls 6, Enemy rolls 6 (draw on equal — use fixed rng in separate or test intercept cost + range)
         # Let's test win by bumping Ji Xia Evade score via 迅捷/强壮 or FixedRng(5) vs D6 opponent!
         # Since enemy die is level 2 (D6, max 6) and slip's Evade is roll_max 10: with rng=5 both roll 5; let's add 1 强壮 so Evade = 6 > 5!
-        ji_xia.statuses["强壮"] = 1
+        ji_xia.statuses["Strength"] = 1
         game.pre_reveal.begin_resolution()
         decided = [SpecialAction("choose_option", option_id="counter_slide_shot")]
         for _ in range(500):
@@ -372,7 +372,7 @@ class CangFengTests(unittest.TestCase):
         self.assertEqual(ji_xia.hp, 8)  # Healed 1 on Evade win!
         # Opponent took 滑步点射 immediate counterattack (1 pierce) + 侧身卸劲 pre-reveal pierce (1 pierce) + burn/deflagration!
         self.assertLessEqual(enemy.hp, 33)
-        self.assertGreaterEqual(enemy.statuses.get("爆燃", 0), 1)
+        self.assertGreaterEqual(enemy.statuses.get("Deflagration", 0), 1)
 
         # Verify BattleMatch catalog builds cleanly for all 3 藏锋事务所 characters
         match = BattleMatch(roster=(("cang_feng_he_lian", "cang_feng_ji_lan", "cang_feng_ji_xia"), ("plan_b_annolin", "plan_b_heck", "plan_b_li_ling")), seed=1)
@@ -402,8 +402,8 @@ class CangFengTests(unittest.TestCase):
 
         # 2. Check 季夏 unlocks 千丝收束·零距礼花 after 2 enemy Fatal Staggers & upgrades Die 3 to concept!
         with game.context.binding(source=ji_xia, side=1):
-            game.context.eval_block([enemy, "致命失衡", 1, OpCode.STATUS])
-            game.context.eval_block([enemy, "致命失衡", 1, OpCode.STATUS])
+            game.context.eval_block([enemy, "FatalStagger", 1, OpCode.STATUS])
+            game.context.eval_block([enemy, "FatalStagger", 1, OpCode.STATUS])
         fireworks = self._card_by_id(left, "cang_feng_ji_xia_fireworks", hand=False)
         self.assertIn(fireworks, left.cardspace.hand.content)
         self.assertEqual(ji_xia.max_duels, 3)  # Unlocked +1 duel on unlock turn!
@@ -412,7 +412,7 @@ class CangFengTests(unittest.TestCase):
         # Die 3 converts pierce -> concept (ignores reinforced shield, x2 Fatal Stagger = 6 HP loss!)
         enemy.hp = 40
         enemy.reinforced_shield = 10
-        enemy.statuses["致命失衡"] = 2
+        enemy.statuses["FatalStagger"] = 2
         # Place fireworks in duel 1 (empty opponent) to test Die 1+2 (pierce absorbed by reinforced) + Die 3 (concept ignores reinforced!)
         game.place_in_duel(1, fireworks, 1)
         game.duelspace.space[0].remove_card(shift_card)
@@ -470,7 +470,7 @@ class CangFengTests(unittest.TestCase):
         enter_opt = next(i for i, o in enumerate(snap["special_options"]) if o.get("option_id") == "enter_core")
         snap = match.act("use_special", snap["revision"], option=enter_opt)
         self.assertEqual(snap["mode"], "placement")
-        self.assertEqual(match.game.players[0].characters[0].statuses.get("拔芯", 0), 1)
+        self.assertEqual(match.game.players[0].characters[0].statuses.get("CoreExtraction", 0), 1)
         self.assertFalse(any(a["ability_id"] == "he_lian_core_command" for a in snap["table_actions"]))
 
 

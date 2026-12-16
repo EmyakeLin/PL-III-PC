@@ -175,7 +175,7 @@ class BattleChronicleAndPresentationTests(unittest.TestCase):
         self.assertIn("造成 4 点光点伤害（完整度 6/10）", md)
         self.assertIn("新光点生命条扣除 2 点（完整度 8/10）", md)
         self.assertIn(f"{c2.name} 的光点形态群崩塌。", md)
-        for forbidden in ("光核", "崩解", "结构战报", "迷雾", "☠", "⚔", "★"):
+        for forbidden in ("光核", "Disintegration", "结构战报", "迷雾", "☠", "⚔", "★"):
             self.assertNotIn(forbidden, md)
 
     def test_displayer_projects_runtime_die_level_and_dual_form_traits_and_team_statuses(self):
@@ -186,7 +186,7 @@ class BattleChronicleAndPresentationTests(unittest.TestCase):
         printed_lvl = int(card.dice[0]["level"])
         card.level_bonus = 1
         card.final_bonus = 2
-        p1.team_statuses["隧道开启"] = 1
+        p1.team_statuses["TunnelOpen"] = 1
 
         disp = Displayer(game, viewer_side=1)
         frame = disp.snapshot()
@@ -201,9 +201,9 @@ class BattleChronicleAndPresentationTests(unittest.TestCase):
 
         # Verify Lin Qiu's `空断` carries `resource_cost` & `range_traits`, and Lan Qing's `电叉·回环舞` carries `form_when`
         void_cut = next(s for s in disp.catalog()["players"][0]["characters"][0]["skills"] if s["id"] == "lin_qiu_void_cut")
-        self.assertEqual(void_cut["resource_cost"], {"status": "隧道", "amount": 2})
+        self.assertEqual(void_cut["resource_cost"], {"status": "Tunnel", "amount": 2})
         lan_dance = next(s for s in disp.catalog()["players"][1]["characters"][0]["skills"] if s["id"] == "lan_dance_2")
-        self.assertEqual(lan_dance["form_when"], {"status": "电叉·回环舞·活化", "form": "active", "snapshot": "use"})
+        self.assertEqual(lan_dance["form_when"], {"status": "ArcLoopDanceActive", "form": "active", "snapshot": "use"})
 
     def test_displayer_projects_the_dies_effective_ignore_range_against_its_opponent(self):
         game = self._make_simple_game()

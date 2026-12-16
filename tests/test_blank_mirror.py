@@ -20,7 +20,7 @@ class MirrorPlayer(Player):
 
     def place_card(self, game):
         actor = self.characters[0]
-        energy = actor.statuses.get("能源", 0)
+        energy = actor.statuses.get("Energy", 0)
         # Leave an attack in hand when we can afford to declare it after placement.
         cards = [card for card in self.cardspace.hand.content if card.cost <= self.cost_left(game)
                  and not card.data.get("pre_reveal") and (energy >= 2 or not card.data.get("resource_cost"))]
@@ -52,7 +52,7 @@ def mirror_match(seed=40):
                 if action.kind == "ability":
                     spec = next(s for s in actor.action_specs() if s["id"] == action.ability_id)
                     if spec["target"] == "own_hand" and (len(player.cardspace.hand.content) < 2
-                            or actor.statuses.get("能源", 0) >= 6 or action.target_card.cost > 2):
+                            or actor.statuses.get("Energy", 0) >= 6 or action.target_card.cost > 2):
                         continue
                 elif action.kind == "attack":
                     if not action.character or action.card.cost > player.cost_left(game):
@@ -69,7 +69,7 @@ def mirror_match(seed=40):
             actor = phase.attacker
             if actor:
                 cards = [c for c in phase.attack_cards(actor) if c.cost <= actor.cost_left(game)
-                         and (not c.data.get("resource_cost") or actor.characters[0].statuses.get("能源", 0) >= 2)]
+                         and (not c.data.get("resource_cost") or actor.characters[0].statuses.get("Energy", 0) >= 2)]
                 if cards:
                     card = cards[0]
                     enemy, slot = phase.attack_targets(card)[0]

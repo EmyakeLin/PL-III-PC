@@ -7,6 +7,7 @@ from entry.effects import GRADES, damage_part, independent_damage_part, run_effe
 from entry.authority import Action, NORMAL, action_by, player_of
 from entry.entry import Entry, EntryExecution, TriggerType, character_of, kind_of
 from entry.scheduling import deliver_scheduled
+from loader import require_status_id
 from models.opcode import OpCode
 from models.opcodes import DISPATCH_TABLE, OPERANDS, VALUE_RESOLVERS, reduction_blocked
 from models.values import ValueBounds
@@ -377,6 +378,16 @@ class Context:
         fields.update(zip(names, self.stack[mark:]))
         originating_entry = self.executions[-1] if self.executions else None
         fields["issuer"] = originating_entry.entry if originating_entry else None
+        if "status" in names and fields["target"] is not None:
+            holder, key = fields["target"], fields["status"]
+            if key in getattr(holder, "ability_rules", ()):
+                del self.stack[mark:]
+                return None
+            try:
+                require_status_id(holder.status_rules, key)
+            except ValueError:
+                del self.stack[mark:]
+                raise
         if opcode in (OpCode.ABILITY_EFFECT, OpCode.SPEND_ABILITY_EFFECT):
             holder = fields["target"]
             if holder is None or not holder.is_alive or fields["ability"] not in holder.ability_rules:
@@ -384,13 +395,6 @@ class Context:
                 return None
             fields["status"] = None
         elif opcode in (OpCode.STATUS, OpCode.SPEND_STATUS, OpCode.ACTIVATE_STATUS):
-            holder = fields["target"]
-            if holder is not None:
-                name = holder.canonical_status_name(fields["status"])
-                if name in holder.ability_rules:
-                    del self.stack[mark:]
-                    return None
-                fields["status"] = self.stack[mark + names.index("status")] = name
             fields["ability"] = None
         if opcode == OpCode.NEGATE_SKILL:
             mode = fields.setdefault("invalidation", "negate")

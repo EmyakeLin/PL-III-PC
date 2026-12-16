@@ -416,7 +416,7 @@ class RearDuelSemanticTests(unittest.TestCase):
                         "$event.item.character", "$self", "IS",
                         "$event.item.destroyed", "NOT", "AND",
                         "$self", "$event.item", "SKILL_RESTRICTED", "NOT", "AND",
-                        "$self", "能源", "STATUS_COUNT", "$event.item", "CARD_COST", 2, "MUL", "GE", "AND",
+                        "$self", "Energy", "STATUS_COUNT", "$event.item", "CARD_COST", 2, "MUL", "GE", "AND",
                     ],
                     "FILTER",
                     {
@@ -427,7 +427,7 @@ class RearDuelSemanticTests(unittest.TestCase):
                                 "op": "program",
                                 "code": [
                                     "$event.chosen_card", "CARD_COST", 2, "MUL", "req_energy", "STORE",
-                                    "$self", "能源", {"local": "req_energy"},
+                                    "$self", "Energy", {"local": "req_energy"},
                                     {"call": "SPEND_STATUS", "result": "result", "default": 0},
                                     {"local": "req_energy"}, "EQ",
                                     [
@@ -449,7 +449,7 @@ class RearDuelSemanticTests(unittest.TestCase):
             },
         }
         colossus = self.recruit(self.left, "余晖巨像", max_duels=1, passives=[colossus_passive])
-        colossus.add_status("能源", 7)
+        colossus.add_status("Energy", 7)
 
         front = self.make_card(colossus, "巨像主炮", [self.slash_die(6, damage=4)], cost=2)
         affordable_rear = self.make_card(colossus, "副炮齐射", [self.slash_die(7, damage=5)], cost=3)
@@ -483,7 +483,7 @@ class RearDuelSemanticTests(unittest.TestCase):
 
         # Verify:
         # 1. Paid 6 能源 (7 -> 1), team used_cost stayed at 2, used_duels stayed at 1!
-        self.assertEqual(colossus.statuses.get("能源", 0), 1)
+        self.assertEqual(colossus.statuses.get("Energy", 0), 1)
         self.assertEqual(self.left.used_cost, 2)
         self.assertEqual(colossus.used_duels, 1)
         # 2. `affordable_rear` paired immediately in Round 1 alongside `front`:

@@ -57,7 +57,7 @@ class BlankDecisionTests(unittest.TestCase):
         first, second = (self.take(self.a, name) for name in ("斩·突·闪", "趁机攻势"))
         for card in (first, second):
             self.game.special.apply(self.left, self.ability(self.a, "deduce_discard", card))
-        self.assertEqual(self.a.statuses["能源"], 6)
+        self.assertEqual(self.a.statuses["Energy"], 6)
         self.assertEqual(self.a.ability_effects["抽卡资格"], 1)
         self.assertFalse(any(o.ability_id == "deduce_discard" for o in self.game.special.options(self.left)))
         draw = self.left.cardspace.draw.content
@@ -69,12 +69,12 @@ class BlankDecisionTests(unittest.TestCase):
         self.game.special.apply(self.left, self.ability(self.a, "deduce_draw"))
         self.assertEqual(self.left.cardspace.hand.content, [seen])
         self.assertNotIn("抽卡资格", self.a.ability_effects)
-        self.assertEqual(self.a.statuses["能源"], 5)
+        self.assertEqual(self.a.statuses["Energy"], 5)
         self.assertTrue(phase.declare_attack(seen, character=self.b).interceptable)
 
     def test_deduce_draw_only_spends_when_both_costs_can_be_paid(self):
         self.a.hp = 10
-        self.a.add_status("能源", 1)
+        self.a.add_status("Energy", 1)
         self.a.add_ability_effect("抽卡资格", 1)
         ctx = self.game.context
         move = self.ability(self.a, "deduce_draw")
@@ -85,7 +85,7 @@ class BlankDecisionTests(unittest.TestCase):
                 operation=lambda current: receipts.append((current.event["opcode"], current.event["result"])))])
 
         for guard in (
-            dict(trigger="BEFORE SPEND_STATUS", when={"status": "能源"},
+            dict(trigger="BEFORE SPEND_STATUS", when={"status": "Energy"},
                  operation={"op": "program", "code": [1, "ADD"]}),
             dict(trigger="BEFORE SPEND_ABILITY_EFFECT", when={"ability": "抽卡资格"}, operation="Cancel"),
         ):
@@ -93,14 +93,14 @@ class BlankDecisionTests(unittest.TestCase):
                 listener, = ctx.register_entries(self.a, [guard])
                 self.assertFalse(self.game.special.apply(self.left, move))
                 self.assertEqual(self.a.ability_effects["抽卡资格"], 1)
-                self.assertEqual(self.a.statuses["能源"], 1)
+                self.assertEqual(self.a.statuses["Energy"], 1)
                 self.assertEqual(self.left.cardspace.hand.content, before_hand)
                 self.assertEqual(receipts, [])
                 ctx.entries.remove(listener)
 
         self.assertTrue(self.game.special.apply(self.left, move))
         self.assertNotIn("抽卡资格", self.a.ability_effects)
-        self.assertNotIn("能源", self.a.statuses)
+        self.assertNotIn("Energy", self.a.statuses)
         self.assertEqual(len(self.left.cardspace.hand.content), len(before_hand) + 1)
         self.assertCountEqual(receipts, [("SPEND_STATUS", 1), ("SPEND_ABILITY_EFFECT", 1)])
 
@@ -164,21 +164,21 @@ class BlankDecisionTests(unittest.TestCase):
     def test_web_status_animation_follows_committed_payments(self):
         game = BattleMatch(["blank_boss", "iron_qi_zheng"], seed=11).game
         actor = game.players[0].characters[0]
-        actor.add_status("能源", 2)
+        actor.add_status("Energy", 2)
         actor.add_ability_effect("抽卡资格", 1)
-        energy = actor.statuses["能源"]
+        energy = actor.statuses["Energy"]
         permits = actor.ability_effects["抽卡资格"]
         game.fx_events.clear()
         pay = game.context.pay_action_costs
 
-        self.assertTrue(pay(actor, {}, {"能源": 1}))
-        self.assertFalse(pay(actor, {"抽卡资格": 1}, {"能源": energy}))
+        self.assertTrue(pay(actor, {}, {"Energy": 1}))
+        self.assertFalse(pay(actor, {"抽卡资格": 1}, {"Energy": energy}))
         self.assertEqual(actor.ability_effects["抽卡资格"], permits)
-        self.assertTrue(pay(actor, {"抽卡资格": 1}, {"能源": 1}))
+        self.assertTrue(pay(actor, {"抽卡资格": 1}, {"Energy": 1}))
         self.assertEqual(actor.ability_effects.get("抽卡资格", 0), permits - 1)
-        self.assertEqual(actor.statuses.get("能源", 0), energy - 2)
+        self.assertEqual(actor.statuses.get("Energy", 0), energy - 2)
         energy_changes = [(event["before"], event["after"]) for event in game.fx_events
-                          if event["kind"] == "status_change" and event["status"] == "能源"]
+                          if event["kind"] == "status_change" and event["status"] == "Energy"]
         self.assertEqual(energy_changes, [(energy, energy - 1), (energy - 1, energy - 2)])
 
     def test_web_mirror_can_select_second_copy_of_same_printed_card(self):

@@ -1,9 +1,10 @@
 {
   "faction": "新星组织",
-  "turn_end_statuses": ["本回合羽流判定成功"],
+  "turn_end_statuses": ["PlumeSuccessThisTurn"],
   "status_rules": {
-    "隧道": {"description": "新星组织资源。林秋在回合开始时持有至少8层即可开启隧道。"},
-    "星结": {
+    "PlumeSuccessThisTurn": {"display_name": "本回合羽流判定成功"},
+    "Tunnel": {"display_name": "隧道", "description": "新星组织资源。林秋在回合开始时持有至少8层即可开启隧道。"},
+    "StarKnot": {"display_name": "星结",
       "cap": 12,
       "track_overflow": true,
       "overflow_threshold": 6,
@@ -17,15 +18,15 @@
             "code": [
               "$game.players", "$game.first_player", "FIRST_IN_ORDER", ["$event.item.characters"], "MAP",
               "FLATTEN",
-              ["$event.item.is_alive","$event.item.status_overflow","星结",0,"LOOKUP",
-               "$game.status_rules.星结.overflow_threshold","GE","AND"],
+              ["$event.item.is_alive","$event.item.status_overflow","StarKnot",0,"LOOKUP",
+               "$game.status_rules.StarKnot.overflow_threshold","GE","AND"],
               "FILTER", "targets", "STORE", "$local.targets",
               [
                 "$local.targets", {"literal":["targets"]}, ["on_star_lock","$event.bindings","PUBLISH"],
                 "WITH_BINDINGS", "$local.targets",
                 [
-                  "SET_STATUS_OVERFLOW $event.item 星结 0", "$event.item.is_alive",
-                  ["CAP_STATUS $event.item 星结 6"], "WHEN"
+                  "SET_STATUS_OVERFLOW $event.item StarKnot 0", "$event.item.is_alive",
+                  ["CAP_STATUS $event.item StarKnot 6"], "WHEN"
                 ],
                 "EACH"
               ],
@@ -36,9 +37,9 @@
       ],
       "description": "上限12。累计溢出跨回合保留。达到6点溢出的角色在回合结束前一同成为锁定目标，结算完毕清零累计，各目标星结至多保留6层。"
     },
-    "羽流·林秋": {"cap": 12, "description": "上限12。拼赢即将命中时，d12不高于层数则追加一次命中。本回合判定至少成功三次，回合末清空。"},
-    "隧道开启": {
-      "requires_status": "隧道", "sustain": {"强壮": 2},
+    "AutumnPlume": {"display_name": "羽流·林秋", "cap": 12, "description": "上限12。拼赢即将命中时，d12不高于层数则追加一次命中。本回合判定至少成功三次，回合末清空。"},
+    "TunnelOpen": {"display_name": "隧道开启",
+      "requires_status": "Tunnel", "sustain": {"Strength": 2},
       "description": "持续至隧道归零。林秋获得2强壮，骰子等级+1，每次获得隧道的数量−1，并激活带有开启条件的词条。"
     }
   },
@@ -57,7 +58,7 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "隧道", 1, "$self.skills",
+                  "$self", "Tunnel", 1, "$self.skills",
                   [
                     "$event.item.out_of_combat", "NOT", "$player.cardspace.hand.content", "$event.item",
                     "CONTAINS", "AND"
@@ -77,8 +78,8 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "隧道", "STATUS_COUNT", 8, "GE", "$self", "隧道开启", "STATUS_COUNT", 0, "EQ", "AND",
-                  ["$self", "隧道开启", 1, "STATUS"], "WHEN"
+                  "$self", "Tunnel", "STATUS_COUNT", 8, "GE", "$self", "TunnelOpen", "STATUS_COUNT", 0, "EQ", "AND",
+                  ["$self", "TunnelOpen", 1, "STATUS"], "WHEN"
                 ]
               },
               "description": "【回合开始】隧道至少8层即开启，持续至隧道解除。"
@@ -87,8 +88,8 @@
               "trigger": "BEFORE STATUS",
               "subject": "target",
               "when": [
-                {"left":{"field":"$self.statuses","key":"隧道开启","default":0},"op":"ge","right":1},
-                {"left":"$event.status","op":"eq","right":"隧道"},
+                {"left":{"field":"$self.statuses","key":"TunnelOpen","default":0},"op":"ge","right":1},
+                {"left":"$event.status","op":"eq","right":"Tunnel"},
                 {"left":"$pending.amount","op":"ge","right":1}
               ],
               "operation": {
@@ -104,7 +105,7 @@
           "entries": [
             {
               "trigger": "BEFORE RESOLVE_DIE_LEVEL",
-              "when": [{"left":{"field":"$self.statuses","key":"隧道开启","default":0},"op":"ge","right":1}],
+              "when": [{"left":{"field":"$self.statuses","key":"TunnelOpen","default":0},"op":"ge","right":1}],
               "operation": {
                 "op": "program",
                 "code": [1, "ADD"]
@@ -113,13 +114,13 @@
             },
             {
               "trigger": "before_dice_hit",
-              "when": [{"left":{"field":"$self.statuses","key":"隧道开启","default":0},"op":"ge","right":1}],
+              "when": [{"left":{"field":"$self.statuses","key":"TunnelOpen","default":0},"op":"ge","right":1}],
               "operation": {
                 "op": "program",
                 "code": [
                   "$event.die.has_damage_part",
                   [
-                    "$self", "隧道", 1,
+                    "$self", "Tunnel", 1,
                     {
                       "call": "SPEND_STATUS",
                       "with": {"require_full":true},
@@ -141,22 +142,22 @@
           "entries": [
             {
               "trigger": "on_dice_clash",
-              "operation": "STATUS 羽流·林秋 1 $self",
+              "operation": "STATUS AutumnPlume 1 $self",
               "description": "每实际参与一次拼点，获得1羽流·林秋（至多12）。"
             },
             {
               "trigger": "before_dice_hit",
-              "when": [{"left":{"field":"$self.statuses","key":"羽流·林秋","default":0},"op":"ge","right":1}],
+              "when": [{"left":{"field":"$self.statuses","key":"AutumnPlume","default":0},"op":"ge","right":1}],
               "operation": {
                 "op": "program",
                 "code": [
                   "$event.die.use_state", "羽流额外命中", false, "LOOKUP", "NOT", "$event.die.clash_result",
                   "win", "EQ", "AND",
                   [
-                    1, 12, "RANDOM_INT", "$self", "羽流·林秋", "STATUS_COUNT", "LE",
+                    1, 12, "RANDOM_INT", "$self", "AutumnPlume", "STATUS_COUNT", "LE",
                     [
                       "$event.die", "羽流额外命中", true, "SET_DIE_STATE", "$event.die", "full", "羽流",
-                      "QUEUE_HIT", "$self", "本回合羽流判定成功", 1, "STATUS"
+                      "QUEUE_HIT", "$self", "PlumeSuccessThisTurn", 1, "STATUS"
                     ],
                     "WHEN"
                   ],
@@ -167,10 +168,10 @@
             },
             {
               "trigger": "before_turn_end",
-              "when": [{"left":{"field":"$self.statuses","key":"本回合羽流判定成功","default":0},"op":"ge","right":3}],
+              "when": [{"left":{"field":"$self.statuses","key":"PlumeSuccessThisTurn","default":0},"op":"ge","right":3}],
               "operation": {
                 "op": "program",
-                "code": ["$self","羽流·林秋","all",{"call":"SPEND_STATUS","result":"result","default":0},"POP"]
+                "code": ["$self","AutumnPlume","all",{"call":"SPEND_STATUS","result":"result","default":0},"POP"]
               },
               "description": "【回合结束】本回合判定至少成功三次，回合结束时清空羽流。"
             }
@@ -181,13 +182,13 @@
           "entries": [
             {
               "trigger": "on_dice_clash",
-              "when": [{"left":{"field":"$event.target.statuses","key":"星结","default":0},"op":"ge","right":8}],
+              "when": [{"left":{"field":"$event.target.statuses","key":"StarKnot","default":0},"op":"ge","right":8}],
               "operation": {"op":"program","code":["$event.die",1,"DIE_BASE_ADD"]},
               "description": "与至少8星结的目标拼点时，基础值+1。"
             },
             {
               "trigger": "before_clash_result",
-              "when": [{"left":{"field":"$event.target.statuses","key":"星结","default":0},"op":"ge","right":8}],
+              "when": [{"left":{"field":"$event.target.statuses","key":"StarKnot","default":0},"op":"ge","right":8}],
               "operation": {
                 "op": "program",
                 "code": [
@@ -227,9 +228,9 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$event.targets", ["$event.target","星结",2,"STATUS"], "FOR_EACH_TARGET",
+                  "$event.targets", ["$event.target","StarKnot",2,"STATUS"], "FOR_EACH_TARGET",
                   "$player.characters", ["$event.item.is_alive"], "FILTER", ["$event.target",1,"HEAL"],
-                  "FOR_EACH_TARGET", "$self", "隧道", 3, "STATUS"
+                  "FOR_EACH_TARGET", "$self", "Tunnel", 3, "STATUS"
                 ]
               },
               "description": "对名单中各目标施加2星结，全体存活友方各回复1，自身获得3隧道。",
@@ -248,12 +249,12 @@
             {
               "trigger": "on_skill_use",
               "operation": [
-                "STATUS 隧道 1 $self", "DRAW 1",
+                "STATUS Tunnel 1 $self", "DRAW 1",
                 {
                   "op": "program",
                   "code": [
                     "$event.target", "DUP", "NOT", ["POP","$event.card","SELECT_SKILL_TARGET"], "WHEN",
-                    "selected", "STORE", "$local.selected", ["$local.selected","星结",1,"STATUS"], "WHEN"
+                    "selected", "STORE", "$local.selected", ["$local.selected","StarKnot",1,"STATUS"], "WHEN"
                   ]
                 }
               ],
@@ -268,7 +269,7 @@
                 "1物理",
                 {
                   "trigger": "on_dice_hit",
-                  "operation": ["STATUS 隧道 1 $self","STATUS 星结 1 $event.target"],
+                  "operation": ["STATUS Tunnel 1 $self","STATUS StarKnot 1 $event.target"],
                   "description": "【命中时】获得1隧道，施加1星结。"
                 }
               ]
@@ -279,7 +280,7 @@
               "entries": [
                 {
                   "trigger": "on_clash_win",
-                  "operation": ["DRAW 1","STATUS 隧道 1 $self","REPEAT_DIE $event.die"],
+                  "operation": ["DRAW 1","STATUS Tunnel 1 $self","REPEAT_DIE $event.die"],
                   "description": "【拼点胜利】抽1卡，获得1隧道，重复使用本骰。"
                 }
               ]
@@ -293,7 +294,7 @@
           "entries": [
             {
               "trigger": "on_skill_use",
-              "operation": "STATUS 隧道 2 $self",
+              "operation": "STATUS Tunnel 2 $self",
               "description": "【使用时】获得2隧道。"
             }
           ],
@@ -305,7 +306,7 @@
               "entries": [
                 {
                   "trigger": "on_dice_hit",
-                  "operation": "STATUS 隧道 2 $self",
+                  "operation": "STATUS Tunnel 2 $self",
                   "description": "【命中时】获得2隧道。"
                 }
               ]
@@ -316,7 +317,7 @@
               "entries": [
                 {
                   "trigger": "on_dice_hit",
-                  "operation": ["HEAL 1","STATUS 星结 1 $event.target"],
+                  "operation": ["HEAL 1","STATUS StarKnot 1 $event.target"],
                   "description": "【命中时】回复1生命，施加1星结。"
                 }
               ]
@@ -336,7 +337,7 @@
                   "$event.target", "DUP", "NOT", ["POP","$event.card","SELECT_SKILL_TARGET"], "WHEN",
                   "skill_recipient", "STORE", "$local.skill_recipient",
                   [
-                    "$event.card", "$local.skill_recipient", "星结", "STATUS_COUNT", 6, "FLOOR_DIV", 2,
+                    "$event.card", "$local.skill_recipient", "StarKnot", "STATUS_COUNT", 6, "FLOOR_DIV", 2,
                     "MIN", "SKILL_LEVEL_ADD"
                   ],
                   "WHEN"
@@ -346,11 +347,11 @@
             },
             {
               "trigger": "on_skill_use",
-              "when": [{"left":{"field":"$self.statuses","key":"隧道开启","default":0},"op":"ge","right":1}],
+              "when": [{"left":{"field":"$self.statuses","key":"TunnelOpen","default":0},"op":"ge","right":1}],
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "隧道", 2,
+                  "$self", "Tunnel", 2,
                   {
                     "call": "SPEND_STATUS",
                     "with": {"require_full":true},
@@ -373,7 +374,7 @@
                   "trigger": "on_dice_hit",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target", "星结", 2, "STATUS",
+                    "code": ["$event.target", "StarKnot", 2, "STATUS",
                       {"schedule": {
                         "event": "before_dice_use", "source": "$self", "target": "$event.target",
                         "after_turns": 0, "through_turns": null, "uses": 1,
@@ -421,9 +422,9 @@
                     "op": "program",
                     "code": [
                       "$event.target.player", "DUP", {"field":"cardspace.hand.content"}, "FIRST",
-                      "DISCARD", "$event.target", "星结", 1, "STATUS", "$event.die.is_repeat",
+                      "DISCARD", "$event.target", "StarKnot", 1, "STATUS", "$event.die.is_repeat",
                       [
-                        "$event.target", "星结", "STATUS_COUNT", 4, "FLOOR_DIV", 3, "MIN", "extra",
+                        "$event.target", "StarKnot", "STATUS_COUNT", 4, "FLOOR_DIV", 3, "MIN", "extra",
                         "STORE", {"local":"extra"}, 0, "GT",
                         ["$event.target",{"local":"extra"},"concept","pierce","DAMAGE"], "WHEN"
                       ],
@@ -449,7 +450,7 @@
                   "$event.target", "DUP", "NOT", ["POP","$event.card","SELECT_SKILL_TARGET"], "WHEN",
                   "skill_recipient", "STORE", "$local.skill_recipient",
                   [
-                    "$event.card", "$local.skill_recipient", "星结", "STATUS_COUNT", 6, "FLOOR_DIV", 2,
+                    "$event.card", "$local.skill_recipient", "StarKnot", "STATUS_COUNT", 6, "FLOOR_DIV", 2,
                     "MIN", "SKILL_LEVEL_ADD"
                   ],
                   "WHEN"
@@ -459,11 +460,11 @@
             },
             {
               "trigger": "on_skill_use",
-              "when": [{"left":{"field":"$self.statuses","key":"隧道开启","default":0},"op":"ge","right":1}],
+              "when": [{"left":{"field":"$self.statuses","key":"TunnelOpen","default":0},"op":"ge","right":1}],
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "隧道", 3,
+                  "$self", "Tunnel", 3,
                   {
                     "call": "SPEND_STATUS",
                     "with": {"require_full":true},
@@ -502,7 +503,7 @@
                 "0物理",
                 {
                   "trigger": "on_dice_hit",
-                  "operation": ["STATUS 星结 2 $event.target","STATUS 隧道 1 $self"],
+                  "operation": ["STATUS StarKnot 2 $event.target","STATUS Tunnel 1 $self"],
                   "description": "【命中时】施加2星结，获得1隧道。"
                 }
               ]
@@ -518,7 +519,7 @@
                     "event": "on_turn_prepared", "source": "$self", "target": "$event.target",
                     "after_turns": 1, "through_turns": 1, "uses": 1,
                     "require_source_alive": false, "require_target_alive": true,
-                    "then": ["$event.scheduled.target","虚弱",1,"STATUS"]
+                    "then": ["$event.scheduled.target","Weakness",1,"STATUS"]
                   }},
                   "description": "【命中时】下回合施加1虚弱。"
                 }
@@ -533,7 +534,7 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target.player", -1, "NEXT_TURN_COST", "$event.target", "星结",
+                      "$event.target.player", -1, "NEXT_TURN_COST", "$event.target", "StarKnot",
                       "STATUS_COUNT", 6, "FLOOR_DIV", 2, "MIN", "extra", "STORE", {"local":"extra"}, 0,
                       "GT", ["$event.target",{"local":"extra"},"concept","slash","DAMAGE"], "WHEN"
                     ]
@@ -557,7 +558,7 @@
                   "$event.target", "DUP", "NOT", ["POP","$event.card","SELECT_SKILL_TARGET"], "WHEN",
                   "skill_recipient", "STORE", "$local.skill_recipient",
                   [
-                    "$local.skill_recipient", "星结", "STATUS_COUNT", 6, "GE",
+                    "$local.skill_recipient", "StarKnot", "STATUS_COUNT", 6, "GE",
                     ["$event.card",1,"SKILL_LEVEL_ADD"], "WHEN"
                   ],
                   "WHEN"
@@ -568,7 +569,7 @@
             {
               "trigger": "before_clash_result",
               "when": [
-                {"left":{"field":"$self.statuses","key":"隧道开启","default":0},"op":"ge","right":1},
+                {"left":{"field":"$self.statuses","key":"TunnelOpen","default":0},"op":"ge","right":1},
                 {"left":"$event.prospective_result","op":"eq","right":"lose"}
               ],
               "operation": {
@@ -577,7 +578,7 @@
                   "$event.card.use_state", "round_skipped", false, "LOOKUP", "NOT",
                   [
                     "$event.card", "round_skipped", 1, "SET_SKILL_STATE", "$event.die", "SKIP_ROUND",
-                    "$self", "隧道", 3, {"call":"SPEND_STATUS","result":"result","default":0}, "POP"
+                    "$self", "Tunnel", 3, {"call":"SPEND_STATUS","result":"result","default":0}, "POP"
                   ],
                   "WHEN"
                 ]
@@ -678,7 +679,7 @@
                 },
                 {
                   "trigger": "on_dice_hit",
-                  "when": [{"left":{"field":"$event.target.statuses","key":"星结","default":0},"op":"ge","right":10}],
+                  "when": [{"left":{"field":"$event.target.statuses","key":"StarKnot","default":0},"op":"ge","right":10}],
                   "operation": {"op":"program","code":["$event.target",1,"concept","pierce","DAMAGE"]},
                   "description": "【命中时】目标至少10星结，追加1 超穿甲。"
                 }
@@ -693,13 +694,13 @@
           "range_level": 1,
           "range_level_amount": {
             "value": {
-              "if": {"left":{"field":"$self.statuses","key":"隧道开启","default":0},"op":"ge","right":1},
+              "if": {"left":{"field":"$self.statuses","key":"TunnelOpen","default":0},"op":"ge","right":1},
               "then": 3,
               "else": 0
             },
             "description": "隧道开启时，获得3级远程。"
           },
-          "resource_cost": {"status": "隧道", "amount": 2},
+          "resource_cost": {"status": "Tunnel", "amount": 2},
           "dice": [
             {
               "type": "pierce",
@@ -708,12 +709,12 @@
                 "2物理",
                 {
                   "trigger": "on_dice_hit",
-                  "when": [{"left":{"field":"$self.statuses","key":"隧道开启","default":0},"op":"ge","right":1}],
+                  "when": [{"left":{"field":"$self.statuses","key":"TunnelOpen","default":0},"op":"ge","right":1}],
                   "operation": {"schedule": {
                     "event": "on_turn_prepared", "source": "$self", "target": "$event.target",
                     "after_turns": 1, "through_turns": 1, "uses": 1,
                     "require_source_alive": false, "require_target_alive": true,
-                    "then": ["$event.scheduled.target","限制",2,"STATUS"]
+                    "then": ["$event.scheduled.target","Restriction",2,"STATUS"]
                   }},
                   "description": "【命中时】隧道开启时，下回合施加2限制。"
                 }
@@ -727,11 +728,11 @@
                 "1超穿甲",
                 {
                   "trigger": "on_dice_use",
-                  "when": [{"left":{"field":"$self.statuses","key":"隧道开启","default":0},"op":"ge","right":1}],
+                  "when": [{"left":{"field":"$self.statuses","key":"TunnelOpen","default":0},"op":"ge","right":1}],
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$self", "隧道", 2, {"call":"SPEND_STATUS","result":"result","default":0}, "POP",
+                      "$self", "Tunnel", 2, {"call":"SPEND_STATUS","result":"result","default":0}, "POP",
                       "$event.card", "sever_die", "$event.die", "SET_SKILL_STATE"
                     ]
                   },
@@ -743,7 +744,7 @@
                     "op": "program",
                     "code": [
                       "$event.card.use_state", "sever_die", null, "LOOKUP", "$event.die", "EQ",
-                      ["$event.opponent_die",0,"$event.target","星结","STATUS_COUNT","SUB","DIE_FINAL_ADD"],
+                      ["$event.opponent_die",0,"$event.target","StarKnot","STATUS_COUNT","SUB","DIE_FINAL_ADD"],
                       "WHEN"
                     ]
                   },
@@ -756,13 +757,13 @@
                     "code": [
                       "$event.card.use_state", "sever_die", null, "LOOKUP", "$event.die", "EQ",
                       "$event.card.use_state", "duel_penalties", 0, "LOOKUP", 2, "LT", "AND",
-                      "$event.target", "星结", "STATUS_COUNT", 5, "GE", "AND",
+                      "$event.target", "StarKnot", "STATUS_COUNT", 5, "GE", "AND",
                       [
-                        "$event.target", 0, "$event.target", "星结", "STATUS_COUNT", 5, "FLOOR_DIV", "SUB",
+                        "$event.target", 0, "$event.target", "StarKnot", "STATUS_COUNT", 5, "FLOOR_DIV", "SUB",
                         "NEXT_TURN_DUELS", "$event.card", "duel_penalties", "$event.card.use_state",
                         "duel_penalties", 0, "LOOKUP", 1, "ADD", "SET_SKILL_STATE"
                       ],
-                      "WHEN", "$event.target", "星结", -2, "STATUS"
+                      "WHEN", "$event.target", "StarKnot", -2, "STATUS"
                     ]
                   },
                   "description": "【命中时】激活时，目标每5星结，下回合减少1交锋，本技能至多触发两次。本骰每次命中都使目标减少2星结。"
@@ -778,18 +779,18 @@
           "pre_reveal": true,
           "ignore_range_amount": {
             "value": {
-              "if": {"left":{"field":"$self.statuses","key":"隧道开启","default":0},"op":"ge","right":1},
+              "if": {"left":{"field":"$self.statuses","key":"TunnelOpen","default":0},"op":"ge","right":1},
               "then": 3,
               "else": 0
             },
             "description": "隧道开启时，无视3级远程。"
           },
-          "resource_cost": {"status": "隧道", "amount": 2},
+          "resource_cost": {"status": "Tunnel", "amount": 2},
           "entries": [
             {
               "protection": true,
               "trigger": "BEFORE DESTROY",
-              "when": [{"left":{"field":"$self.statuses","key":"隧道开启","default":0},"op":"ge","right":1}],
+              "when": [{"left":{"field":"$self.statuses","key":"TunnelOpen","default":0},"op":"ge","right":1}],
               "subject": "target",
               "operation": {"op":"program","code":["$event.target","$owner","EQ",[{"op":"cancel"}],"WHEN"]},
               "description": "开启期间本技能具有常规话语权的防摧毁。"
@@ -804,7 +805,7 @@
                 "3超穿甲",
                 {
                   "trigger": "on_dice_hit",
-                  "operation": {"op":"program","code":["$event.target","星结",-3,"STATUS"]},
+                  "operation": {"op":"program","code":["$event.target","StarKnot",-3,"STATUS"]},
                   "description": "【命中时】使目标减少3星结。"
                 },
                 {

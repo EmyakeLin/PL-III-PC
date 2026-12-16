@@ -1081,9 +1081,9 @@ function drawStatusAuras(g, ch, radius, time) {
   const r = radius;
 
   // 涡流: Swirling emerald cyclone ribbons whose speed & density scale with stacks
-  const vortex = statuses['涡流'] || 0;
+  const vortex = statuses['Vortex'] || 0;
   if (vortex > 0) {
-    const col = STATUS_COLORS['涡流'];
+    const col = STATUS_COLORS['Vortex'];
     const rings = Math.min(3, 1 + Math.floor(vortex / 2));
     const speed = 1.8 + vortex * 0.35;
     for (let i = 0; i < rings; i++) {
@@ -1098,9 +1098,9 @@ function drawStatusAuras(g, ch, radius, time) {
   }
 
   // 充能: Orbiting jade-gold energy arcs & crackling diamond nodes
-  const charge = statuses['充能'] || 0;
+  const charge = statuses['Charge'] || 0;
   if (charge > 0) {
-    const col = STATUS_COLORS['充能'];
+    const col = STATUS_COLORS['Charge'];
     const nodes = Math.min(6, Math.max(2, Math.ceil(charge / 2)));
     for (let i = 0; i < nodes; i++) {
       const a = time * 2.3 + (i * Math.PI * 2) / nodes;
@@ -1112,9 +1112,9 @@ function drawStatusAuras(g, ch, radius, time) {
   }
 
   // 纯能: Orbiting glowing hexagonal prisms (golden-amber flare when >= 3)
-  const pure = statuses['纯能'] || 0;
+  const pure = statuses['PureEnergy'] || 0;
   if (pure > 0) {
-    const col = pure >= 3 ? 0xd48e1a : STATUS_COLORS['纯能'];
+    const col = pure >= 3 ? 0xd48e1a : STATUS_COLORS['PureEnergy'];
     const count = Math.min(5, pure);
     for (let i = 0; i < count; i++) {
       const a = -time * 1.9 + (i * Math.PI * 2) / count;
@@ -1125,9 +1125,9 @@ function drawStatusAuras(g, ch, radius, time) {
   }
 
   // 校准: Precision rotating golden sighting rings & crosshair ticks
-  const calib = statuses['校准'] || 0;
+  const calib = statuses['Calibration'] || 0;
   if (calib > 0) {
-    const col = STATUS_COLORS['校准'];
+    const col = STATUS_COLORS['Calibration'];
     for (let i = 0; i < Math.min(3, calib); i++) {
       const rr = r * (0.72 + i * 0.14);
       g.circle(0, -r * 0.08, rr).stroke({ width: 1.4, color: col, alpha: 0.65 - i * 0.12 });
@@ -1142,9 +1142,9 @@ function drawStatusAuras(g, ch, radius, time) {
   }
 
   // 烧伤: Rising vermilion-amber embers
-  const burn = statuses['烧伤'] || 0;
+  const burn = statuses['Burn'] || 0;
   if (burn > 0) {
-    const col = STATUS_COLORS['烧伤'];
+    const col = STATUS_COLORS['Burn'];
     const count = Math.min(6, 2 + Math.ceil(burn / 2));
     for (let i = 0; i < count; i++) {
       const phase = (time * 1.3 + i * 0.27) % 1;
@@ -1157,9 +1157,9 @@ function drawStatusAuras(g, ch, radius, time) {
   }
 
   // 裂血: Pulsing crimson thorns / burst ring
-  const bleed = statuses['裂血'] || 0;
+  const bleed = statuses['Bleed'] || 0;
   if (bleed > 0) {
-    const col = STATUS_COLORS['裂血'];
+    const col = STATUS_COLORS['Bleed'];
     const burst = ch.bleed_burst;
     const count = burst ? 8 : Math.min(5, Math.max(2, bleed));
     for (let i = 0; i < count; i++) {
@@ -1172,23 +1172,23 @@ function drawStatusAuras(g, ch, radius, time) {
   }
 
   // 呼吸: Expanding soft teal breath mist ring
-  const breath = statuses['呼吸'] || 0;
+  const breath = statuses['Breath'] || 0;
   if (breath > 0) {
     const ph = (time * 0.9) % 1;
     g.circle(0, 0, r * (0.62 + ph * 0.45))
-      .stroke({ width: 2, color: STATUS_COLORS['呼吸'], alpha: (1 - ph) * 0.65 });
+      .stroke({ width: 2, color: STATUS_COLORS['Breath'], alpha: (1 - ph) * 0.65 });
   }
 
   // 强壮 / 虚弱
-  if ((statuses['强壮'] || 0) > 0) {
+  if ((statuses['Strength'] || 0) > 0) {
     const up = (time * 1.1) % 1;
     const cy = r * 0.2 - up * r * 0.9;
     g.moveTo(-r * 0.26, cy + 6).lineTo(0, cy - 5).lineTo(r * 0.26, cy + 6)
-      .stroke({ width: 2.2, color: STATUS_COLORS['强壮'], alpha: (1 - up) * 0.82, cap: 'round' });
+      .stroke({ width: 2.2, color: STATUS_COLORS['Strength'], alpha: (1 - up) * 0.82, cap: 'round' });
   }
-  if ((statuses['致命失衡'] || 0) > 0 || (statuses['失衡'] || 0) >= 6) {
-    const fatal = (statuses['致命失衡'] || 0) > 0;
-    const col = fatal ? STATUS_COLORS['致命失衡'] : STATUS_COLORS['失衡'];
+  if ((statuses['FatalStagger'] || 0) > 0 || (statuses['Stagger'] || 0) >= 6) {
+    const fatal = (statuses['FatalStagger'] || 0) > 0;
+    const col = fatal ? STATUS_COLORS['FatalStagger'] : STATUS_COLORS['Stagger'];
     const jitter = Math.sin(time * 24) * (fatal ? 2.5 : 1.0);
     g.poly(drawPolygon(g, jitter, -r * 0.78, fatal ? 11 : 8, 4, Math.PI / 4))
       .fill({ color: col, alpha: fatal ? 0.82 : 0.35 })

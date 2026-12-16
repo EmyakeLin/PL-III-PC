@@ -1,7 +1,7 @@
 {
   "faction": "藏锋事务所",
   "status_rules": {
-    "偏转力场": {
+    "DeflectionField": {"display_name": "偏转力场",
       "cap": 3,
       "polarity": "positive",
       "description": "上限 3 层，跨回合保留。其他友方角色承受伤害时，可将自身的护盾一并用于抵挡（无其他存活友方角色时，自身每 2 点普通护盾可抵挡 1 点穿甲伤害，尾数不足 2 点仍受磨损）。敌方进攻型骰子使用后，若受击的友方角色（含自身）未实际失去生命值，则消耗 1 层偏转力场，对攻击者施加 2 烧伤与 2 失衡并触发【防反】（每轮至多触发 1 次，每次至多由 1 名友方角色响应）。",
@@ -18,7 +18,7 @@
             "op": "program",
             "code": [
               "$event.target.player.characters",
-              ["$event.item.is_alive", "$event.item", "偏转力场", "STATUS_COUNT", 0, "GT", "AND"],
+              ["$event.item.is_alive", "$event.item", "DeflectionField", "STATUS_COUNT", 0, "GT", "AND"],
               "FILTER",
               [
                 "$event.item", "holder", "STORE",
@@ -114,19 +114,19 @@
                 {"local": "already_used"}, 0, "EQ",
                 [
                   "$event.target.player.characters",
-                  ["$event.item.is_alive", "$event.item", "偏转力场", "STATUS_COUNT", 0, "GT", "AND"],
+                  ["$event.item.is_alive", "$event.item", "DeflectionField", "STATUS_COUNT", 0, "GT", "AND"],
                   "FILTER", "FIRST", "field_holder", "STORE",
                   {"local": "field_holder"}, null, "EQ", "NOT",
                   [
-                    {"local": "field_holder"}, "偏转力场", 1,
+                    {"local": "field_holder"}, "DeflectionField", 1,
                     {"call": "SPEND_STATUS", "result": "result", "default": 0, "with": {"require_full": true}},
                     1, "EQ",
                     [
                       "$event.target.player.characters",
                       ["$event.item.is_alive"], "FILTER",
                       ["$event.item", "偏转力场触发", "RECORD_ROUND_TRIGGER"], "EACH",
-                      "$event.die.card.character", "烧伤", 2, "STATUS",
-                      "$event.die.card.character", "失衡", 2, "STATUS",
+                      "$event.die.card.character", "Burn", 2, "STATUS",
+                      "$event.die.card.character", "Stagger", 2, "STATUS",
                       {
                         "literal": {
                           "chooser": "target",
@@ -262,7 +262,7 @@
         }
       ]
     },
-    "拔芯": {
+    "CoreExtraction": {"display_name": "拔芯",
       "cap": 1,
       "polarity": "positive",
       "per_stack": {"speed": 1},
@@ -271,7 +271,7 @@
         {
           "trigger": "AFTER STATUS",
           "subject": "any",
-          "when": [{"left": "$event.status", "op": "eq", "right": "拔芯"}],
+          "when": [{"left": "$event.status", "op": "eq", "right": "CoreExtraction"}],
           "description": "拔芯态变化时即时同步交锋数，解除拔芯时清空剑芯过热。",
           "operation": {
             "op": "program",
@@ -281,46 +281,46 @@
               "$event.previous_stacks", 0, "GT", "$event.current_stacks", 0, "EQ", "AND",
               [
                 "$event.target", -1, "TURN_DUELS_ADD",
-                "$event.target", "剑芯过热", 0, "$event.target", "剑芯过热", "STATUS_COUNT", "SUB", "STATUS"
+                "$event.target", "BladeCoreOverheat", 0, "$event.target", "BladeCoreOverheat", "STATUS_COUNT", "SUB", "STATUS"
               ], "WHEN"
             ]
           }
         }
       ]
     },
-    "剑芯过热": {
+    "BladeCoreOverheat": {"display_name": "剑芯过热",
       "polarity": "negative",
       "description": "拔芯状态下每次使用技能前先失去等同于此层数的生命值，随后+1 层。解除拔芯时清空。"
     },
-    "剑壳外置": {
+    "ExternalScabbard": {"display_name": "剑壳外置",
       "cap": 1,
       "hidden": true,
       "polarity": "neutral",
       "description": "场上存在剑壳镇压时同步标记，使「掷城镇压」切换为「归城回斩」。"
     },
-    "剑壳镇压": {
+    "ScabbardSuppression": {"display_name": "剑壳镇压",
       "cap": 1,
       "polarity": "negative",
       "per_stack": {"speed": -2},
       "description": "全场至多存在 1 份。速度−2，被施加失衡时层数+1；场上有角色带有此状态时，贺敛无法解除拔芯。"
     },
-    "炉温": {
+    "FurnaceHeat": {"display_name": "炉温",
       "polarity": "positive",
       "description": "双生炉门记录的蓄热状态；每达到 3 层自动消耗 3 层并为护盾冲击来源施加 1 层爆燃。"
     }
   },
   "status_entries": {
-    "拔芯": [
+    "CoreExtraction": [
       {
         "trigger": "on_turn_prepared",
         "description": "【拔芯】持有时本回合交锋数+1。",
-        "when": [{"left": {"field": "$self.statuses", "key": "拔芯", "default": 0}, "op": "gt", "right": 0}],
+        "when": [{"left": {"field": "$self.statuses", "key": "CoreExtraction", "default": 0}, "op": "gt", "right": 0}],
         "operation": {"op": "program", "code": ["$self", 1, "TURN_DUELS_ADD"]}
       },
       {
         "trigger": "on_skill_use",
         "when": [
-          {"left": {"field": "$self.statuses", "key": "拔芯", "default": 0}, "op": "gt", "right": 0},
+          {"left": {"field": "$self.statuses", "key": "CoreExtraction", "default": 0}, "op": "gt", "right": 0},
           {"left": {"field": "$event.card.data", "key": "skip_drawcore_cost", "default": false}, "op": "eq", "right": false}
         ],
         "description": "【拔芯】使用技能时，失去等同于剑芯过热层数的生命值（未标记豁免时），随后获得 1 层剑芯过热。",
@@ -329,21 +329,21 @@
           "code": [
             "$event.card.data", "skip_drawcore_hp", false, "LOOKUP", "NOT",
             [
-              "$self", "剑芯过热", "STATUS_COUNT", "heat", "STORE",
+              "$self", "BladeCoreOverheat", "STATUS_COUNT", "heat", "STORE",
               {"local": "heat"}, 0, "GT", ["$self", {"local": "heat"}, "LOSE_HP"], "WHEN"
             ], "WHEN",
-            "$self", "剑芯过热", 1, "STATUS"
+            "$self", "BladeCoreOverheat", 1, "STATUS"
           ]
         }
       }
     ],
-    "剑壳镇压": [
+    "ScabbardSuppression": [
       {
         "trigger": "BEFORE STATUS",
         "subject": "any",
         "hidden": true,
         "when": [
-          {"left": "$event.status", "op": "eq", "right": "剑壳镇压"},
+          {"left": "$event.status", "op": "eq", "right": "ScabbardSuppression"},
           {"left": "$pending.amount", "op": "gt", "right": 0}
         ],
         "description": "全场至多存在 1 份剑壳镇压。",
@@ -352,8 +352,8 @@
           "code": [
             "$game.players", ["$event.item.characters"], "MAP", "FLATTEN",
             ["$event.item.is_alive", "$event.item", "$event.target", "IS", "NOT", "AND",
-             "$event.item", "剑壳镇压", "STATUS_COUNT", 0, "GT", "AND"], "FILTER",
-            ["$event.item", "剑壳镇压", -1, "STATUS"], "EACH"
+             "$event.item", "ScabbardSuppression", "STATUS_COUNT", 0, "GT", "AND"], "FILTER",
+            ["$event.item", "ScabbardSuppression", -1, "STATUS"], "EACH"
           ]
         }
       },
@@ -361,13 +361,13 @@
         "trigger": "AFTER STATUS",
         "subject": "any",
         "hidden": true,
-        "when": [{"left": "$event.status", "op": "eq", "right": "剑壳镇压"}],
+        "when": [{"left": "$event.status", "op": "eq", "right": "ScabbardSuppression"}],
         "description": "同步场上是否存在剑壳镇压。",
         "operation": {
           "op": "program",
           "code": [
             "$game.players", ["$event.item.characters"], "MAP", "FLATTEN",
-            ["$event.item.is_alive", "$event.item", "剑壳镇压", "STATUS_COUNT", 0, "GT", "AND"], "FILTER",
+            ["$event.item.is_alive", "$event.item", "ScabbardSuppression", "STATUS_COUNT", 0, "GT", "AND"], "FILTER",
             "SIZE", 0, "GT", "active", "STORE",
             "$game.players", ["$event.item.characters"], "MAP", "FLATTEN",
             ["$event.item.is_alive", "$event.item.id", "cang_feng_he_lian", "EQ", "AND"], "FILTER",
@@ -375,12 +375,12 @@
               "$event.item", "hl", "STORE",
               {"local": "active"},
               [
-                {"local": "hl"}, "剑壳外置", "STATUS_COUNT", 0, "EQ",
-                [{"local": "hl"}, "剑壳外置", 1, "STATUS"], "WHEN"
+                {"local": "hl"}, "ExternalScabbard", "STATUS_COUNT", 0, "EQ",
+                [{"local": "hl"}, "ExternalScabbard", 1, "STATUS"], "WHEN"
               ],
               [
-                {"local": "hl"}, "剑壳外置", "STATUS_COUNT", 0, "GT",
-                [{"local": "hl"}, "剑壳外置", -1, "STATUS"], "WHEN"
+                {"local": "hl"}, "ExternalScabbard", "STATUS_COUNT", 0, "GT",
+                [{"local": "hl"}, "ExternalScabbard", -1, "STATUS"], "WHEN"
               ],
               "IF_ELSE"
             ], "EACH"
@@ -396,7 +396,7 @@
           "op": "program",
           "code": [
             "$game.players", ["$event.item.characters"], "MAP", "FLATTEN",
-            ["$event.item.is_alive", "$event.item", "剑壳镇压", "STATUS_COUNT", 0, "GT", "AND"], "FILTER",
+            ["$event.item.is_alive", "$event.item", "ScabbardSuppression", "STATUS_COUNT", 0, "GT", "AND"], "FILTER",
             "SIZE", 0, "GT", "active", "STORE",
             "$game.players", ["$event.item.characters"], "MAP", "FLATTEN",
             ["$event.item.is_alive", "$event.item.id", "cang_feng_he_lian", "EQ", "AND"], "FILTER",
@@ -404,12 +404,12 @@
               "$event.item", "hl", "STORE",
               {"local": "active"},
               [
-                {"local": "hl"}, "剑壳外置", "STATUS_COUNT", 0, "EQ",
-                [{"local": "hl"}, "剑壳外置", 1, "STATUS"], "WHEN"
+                {"local": "hl"}, "ExternalScabbard", "STATUS_COUNT", 0, "EQ",
+                [{"local": "hl"}, "ExternalScabbard", 1, "STATUS"], "WHEN"
               ],
               [
-                {"local": "hl"}, "剑壳外置", "STATUS_COUNT", 0, "GT",
-                [{"local": "hl"}, "剑壳外置", -1, "STATUS"], "WHEN"
+                {"local": "hl"}, "ExternalScabbard", "STATUS_COUNT", 0, "GT",
+                [{"local": "hl"}, "ExternalScabbard", -1, "STATUS"], "WHEN"
               ],
               "IF_ELSE"
             ], "EACH"
@@ -420,7 +420,7 @@
         "trigger": "BEFORE STATUS",
         "subject": "target",
         "when": [
-          {"left": "$event.status", "op": "eq", "right": "失衡"},
+          {"left": "$event.status", "op": "eq", "right": "Stagger"},
           {"left": "$pending.amount", "op": "gt", "right": 0}
         ],
         "description": "【剑壳镇压】被施加失衡时层数+1。",
@@ -430,7 +430,7 @@
         "trigger": "BEFORE STATUS",
         "subject": "any",
         "when": [
-          {"left": "$event.status", "op": "eq", "right": "拔芯"},
+          {"left": "$event.status", "op": "eq", "right": "CoreExtraction"},
           {"left": "$pending.amount", "op": "lt", "right": 0}
         ],
         "protection": true,
@@ -439,7 +439,7 @@
           "op": "program",
           "code": [
             "$game.players", ["$event.item.characters"], "MAP", "FLATTEN",
-            ["$event.item.is_alive", "$event.item", "剑壳镇压", "STATUS_COUNT", 0, "GT", "AND"], "FILTER",
+            ["$event.item.is_alive", "$event.item", "ScabbardSuppression", "STATUS_COUNT", 0, "GT", "AND"], "FILTER",
             "SIZE", 0, "GT", [{"op": "cancel"}], "WHEN"
           ]
         }
@@ -464,7 +464,7 @@
                 "$event.item", "member", "STORE",
                 "$player.cardspace.hand.content",
                 ["$event.item.character", "$local.member", "IS"], "FILTER", "SIZE", 3, "GE",
-                {"local": "member"}, "偏转力场", "STATUS_COUNT", 0, "GT", "OR",
+                {"local": "member"}, "DeflectionField", "STATUS_COUNT", 0, "GT", "OR",
                 [
                   {"local": "member"}, "normal", 2, "SHIELD",
                   {"local": "cost_gained"}, 2, "LT",
@@ -481,7 +481,7 @@
           "trigger": "AFTER STATUS",
           "subject": "any",
           "when": [
-            {"left": "$event.status", "op": "eq", "right": "致命失衡"},
+            {"left": "$event.status", "op": "eq", "right": "FatalStagger"},
             {"left": "$event.actual_delta", "op": "gt", "right": 0},
             {"left": "$event.target.is_alive", "op": "eq", "right": true},
             {"left": "$event.target.player", "op": "ne", "right": "$self.player"}
@@ -513,8 +513,8 @@
                 "op": "program",
                 "code": [
                   "$player", 1, "DRAW",
-                  "$self", "拔芯", "STATUS_COUNT", 0, "EQ",
-                  ["$self", "normal", 3, "SHIELD", "$self", "偏转力场", 1, "STATUS"], "WHEN"
+                  "$self", "CoreExtraction", "STATUS_COUNT", 0, "EQ",
+                  ["$self", "normal", 3, "SHIELD", "$self", "DeflectionField", 1, "STATUS"], "WHEN"
                 ]
               }
             }
@@ -602,25 +602,25 @@
                       "id": "enter_core",
                       "label": "进入拔芯",
                       "description": "交锋数+1、速度+1，双形态切换为拔芯形态",
-                      "when": [{"left": {"field": "$self.statuses", "key": "拔芯", "default": 0}, "op": "eq", "right": 0}],
-                      "then": {"op": "program", "code": ["$self", "拔芯", 1, "STATUS"]}
+                      "when": [{"left": {"field": "$self.statuses", "key": "CoreExtraction", "default": 0}, "op": "eq", "right": 0}],
+                      "then": {"op": "program", "code": ["$self", "CoreExtraction", 1, "STATUS"]}
                     },
                     {
                       "id": "sheath_core",
                       "label": "解除拔芯",
                       "description": "归鞘并清空剑芯过热",
                       "when": [
-                        {"left": {"field": "$self.statuses", "key": "拔芯", "default": 0}, "op": "gt", "right": 0},
-                        {"left": {"field": "$self.statuses", "key": "剑壳外置", "default": 0}, "op": "eq", "right": 0}
+                        {"left": {"field": "$self.statuses", "key": "CoreExtraction", "default": 0}, "op": "gt", "right": 0},
+                        {"left": {"field": "$self.statuses", "key": "ExternalScabbard", "default": 0}, "op": "eq", "right": 0}
                       ],
-                      "then": {"op": "program", "code": ["$self", "拔芯", -1, "STATUS"]}
+                      "then": {"op": "program", "code": ["$self", "CoreExtraction", -1, "STATUS"]}
                     },
                     {
                       "id": "throw_shell",
                       "label": "投掷重剑壳（1 费）",
                       "description": "消耗 1 费进入拔芯，对 1 名敌人造成 2 普通伤害并施加 4 失衡与剑壳镇压",
                       "when": [
-                        {"left": {"field": "$self.statuses", "key": "剑壳外置", "default": 0}, "op": "eq", "right": 0},
+                        {"left": {"field": "$self.statuses", "key": "ExternalScabbard", "default": 0}, "op": "eq", "right": 0},
                         {"left": {"left": "$self.available_cost", "op": "add", "right": "$self.player.available_cost"}, "op": "ge", "right": 1}
                       ],
                       "then": {
@@ -639,10 +639,10 @@
                                   ["$self", -1, "TURN_COST_ADD"],
                                   ["$player", -1, "TURN_COST_ADD"],
                                   "IF_ELSE",
-                                  "$self", "拔芯", 1, "STATUS",
+                                  "$self", "CoreExtraction", 1, "STATUS",
                                   "$event.chosen_character", 2, "normal", "none", "DAMAGE",
-                                  "$event.chosen_character", "失衡", 4, "STATUS",
-                                  "$event.chosen_character", "剑壳镇压", 1, "STATUS"
+                                  "$event.chosen_character", "Stagger", 4, "STATUS",
+                                  "$event.chosen_character", "ScabbardSuppression", 1, "STATUS"
                                 ]
                               }
                             }
@@ -655,21 +655,21 @@
                       "id": "recall_shell",
                       "label": "召回重剑壳",
                       "description": "移除剑壳镇压并对持有者造成 2 穿甲伤害、触发失衡爆发，随后获 2 强化护盾并可选归鞘",
-                      "when": [{"left": {"field": "$self.statuses", "key": "剑壳外置", "default": 0}, "op": "gt", "right": 0}],
+                      "when": [{"left": {"field": "$self.statuses", "key": "ExternalScabbard", "default": 0}, "op": "gt", "right": 0}],
                       "then": {
                         "op": "program",
                         "code": [
                           "$game.players", ["$event.item.characters"], "MAP", "FLATTEN",
-                          ["$event.item.is_alive", "$event.item", "剑壳镇压", "STATUS_COUNT", 0, "GT", "AND"],
+                          ["$event.item.is_alive", "$event.item", "ScabbardSuppression", "STATUS_COUNT", 0, "GT", "AND"],
                           "FILTER", "FIRST", "shell_holder", "STORE",
                           {"local": "shell_holder"}, null, "EQ", "NOT",
                           [
-                            {"local": "shell_holder"}, "剑壳镇压", -1, "STATUS",
+                            {"local": "shell_holder"}, "ScabbardSuppression", -1, "STATUS",
                             {"local": "shell_holder"}, 2, "pierce", "none", "DAMAGE",
                             {"local": "shell_holder"}, "STAGGER"
                           ], "WHEN",
                           "$self", "reinforced", 2, "SHIELD",
-                          "$self", "拔芯", "STATUS_COUNT", 0, "GT",
+                          "$self", "CoreExtraction", "STATUS_COUNT", 0, "GT",
                           [
                             {
                               "literal": {
@@ -680,7 +680,7 @@
                                   {
                                     "id": "sheath_on_recall",
                                     "label": "归鞘并解除拔芯",
-                                    "then": {"op": "program", "code": ["$self", "拔芯", -1, "STATUS"]}
+                                    "then": {"op": "program", "code": ["$self", "CoreExtraction", -1, "STATUS"]}
                                   }
                                 ]
                               }
@@ -718,8 +718,8 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "烧伤", 3, "STATUS",
-                      "$event.target", "爆燃", 1, "STATUS",
+                      "$event.target", "Burn", 3, "STATUS",
+                      "$event.target", "Deflagration", 1, "STATUS",
                       "$event.target", "STAGGER"
                     ]
                   }
@@ -742,7 +742,7 @@
             {
               "trigger": "after_skill_use",
               "description": "【使用后】可选择进入拔芯。",
-              "when": [{"left": {"field": "$self.statuses", "key": "拔芯", "default": 0}, "op": "eq", "right": 0}],
+              "when": [{"left": {"field": "$self.statuses", "key": "CoreExtraction", "default": 0}, "op": "eq", "right": 0}],
               "operation": {
                 "op": "program",
                 "code": [
@@ -755,7 +755,7 @@
                         {
                           "id": "enter_core_after",
                           "label": "顺势拔芯",
-                          "then": {"op": "program", "code": ["$self", "拔芯", 1, "STATUS"]}
+                          "then": {"op": "program", "code": ["$self", "CoreExtraction", 1, "STATUS"]}
                         }
                       ]
                     }
@@ -777,7 +777,7 @@
                   "description": "【拼点胜利】获得 1 偏转力场，对目标施加 2 失衡。",
                   "operation": {
                     "op": "program",
-                    "code": ["$self", "偏转力场", 1, "STATUS", "$event.target", "失衡", 2, "STATUS"]
+                    "code": ["$self", "DeflectionField", 1, "STATUS", "$event.target", "Stagger", 2, "STATUS"]
                   }
                 }
               ],
@@ -794,14 +794,14 @@
                   "description": "【命中时】施加 2 烧伤与 1 爆燃。",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target", "烧伤", 2, "STATUS", "$event.target", "爆燃", 1, "STATUS"]
+                    "code": ["$event.target", "Burn", 2, "STATUS", "$event.target", "Deflagration", 1, "STATUS"]
                   }
                 }
               ],
               "printed_effects": ["施加 2 烧伤与 1 爆燃"]
             }
           ],
-          "form_when": {"status": "拔芯", "form": "拔芯", "snapshot": "use"},
+          "form_when": {"status": "CoreExtraction", "form": "拔芯", "snapshot": "use"},
           "forms": {
             "拔芯": {
               "name": "瞬拔·一线火",
@@ -815,8 +815,8 @@
                   "trigger": "after_skill_use",
                   "description": "【使用后】若场上无剑壳镇压，可选择解除拔芯并获得 2 护盾。",
                   "when": [
-                    {"left": {"field": "$self.statuses", "key": "拔芯", "default": 0}, "op": "gt", "right": 0},
-                    {"left": {"field": "$self.statuses", "key": "剑壳外置", "default": 0}, "op": "eq", "right": 0}
+                    {"left": {"field": "$self.statuses", "key": "CoreExtraction", "default": 0}, "op": "gt", "right": 0},
+                    {"left": {"field": "$self.statuses", "key": "ExternalScabbard", "default": 0}, "op": "eq", "right": 0}
                   ],
                   "operation": {
                     "op": "program",
@@ -830,7 +830,7 @@
                             {
                               "id": "sheath_and_shield",
                               "label": "归鞘并获得 2 护盾",
-                              "then": {"op": "program", "code": ["$self", "拔芯", -1, "STATUS", "$self", "normal", 2, "SHIELD"]}
+                              "then": {"op": "program", "code": ["$self", "CoreExtraction", -1, "STATUS", "$self", "normal", 2, "SHIELD"]}
                             }
                           ]
                         }
@@ -851,7 +851,7 @@
                     {
                       "trigger": "on_dice_hit",
                       "description": "【命中时】施加 3 烧伤。",
-                      "operation": {"op": "program", "code": ["$event.target", "烧伤", 3, "STATUS"]}
+                      "operation": {"op": "program", "code": ["$event.target", "Burn", 3, "STATUS"]}
                     }
                   ],
                   "printed_effects": ["施加 3 烧伤"]
@@ -882,7 +882,7 @@
             {
               "trigger": "on_skill_use",
               "description": "【使用时】获得 3 护盾与 1 偏转力场。",
-              "operation": {"op": "program", "code": ["$self", "normal", 3, "SHIELD", "$self", "偏转力场", 1, "STATUS"]}
+              "operation": {"op": "program", "code": ["$self", "normal", 3, "SHIELD", "$self", "DeflectionField", 1, "STATUS"]}
             }
           ],
           "dice": [
@@ -895,7 +895,7 @@
                 {
                   "trigger": "on_clash_win",
                   "description": "【拼点胜利】施加 3 失衡。",
-                  "operation": {"op": "program", "code": ["$event.target", "失衡", 3, "STATUS"]}
+                  "operation": {"op": "program", "code": ["$event.target", "Stagger", 3, "STATUS"]}
                 },
                 {
                   "trigger": "on_clash_skip",
@@ -926,13 +926,13 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "【命中时】施加 2 失衡。",
-                  "operation": {"op": "program", "code": ["$event.target", "失衡", 2, "STATUS"]}
+                  "operation": {"op": "program", "code": ["$event.target", "Stagger", 2, "STATUS"]}
                 }
               ],
               "printed_effects": ["施加 2 失衡"]
             }
           ],
-          "form_when": {"status": "拔芯", "form": "拔芯", "snapshot": "use"},
+          "form_when": {"status": "CoreExtraction", "form": "拔芯", "snapshot": "use"},
           "forms": {
             "拔芯": {
               "name": "烛芯掠火",
@@ -945,7 +945,7 @@
                     "op": "program",
                     "code": [
                       "$event.card",
-                      "$event.target", "烧伤", "STATUS_COUNT", 4, "FLOOR_DIV", 2, "MIN",
+                      "$event.target", "Burn", "STATUS_COUNT", 4, "FLOOR_DIV", 2, "MIN",
                       "SKILL_FINAL_ADD"
                     ]
                   }
@@ -961,7 +961,7 @@
                     {
                       "trigger": "on_dice_hit",
                       "description": "【命中时】施加 3 烧伤。",
-                      "operation": {"op": "program", "code": ["$event.target", "烧伤", 3, "STATUS"]}
+                      "operation": {"op": "program", "code": ["$event.target", "Burn", 3, "STATUS"]}
                     }
                   ],
                   "printed_effects": ["施加 3 烧伤"]
@@ -978,7 +978,7 @@
                       "description": "【命中时】施加 2 烧伤与 1 爆燃。",
                       "operation": {
                         "op": "program",
-                        "code": ["$event.target", "烧伤", 2, "STATUS", "$event.target", "爆燃", 1, "STATUS"]
+                        "code": ["$event.target", "Burn", 2, "STATUS", "$event.target", "Deflagration", 1, "STATUS"]
                       }
                     }
                   ],
@@ -1011,8 +1011,8 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "烧伤", 2, "STATUS",
-                      "$event.target", "失衡", 2, "STATUS",
+                      "$event.target", "Burn", 2, "STATUS",
+                      "$event.target", "Stagger", 2, "STATUS",
                       {
                         "schedule": {
                           "event": "before_dice_use",
@@ -1048,14 +1048,14 @@
                   "description": "【命中时】施加 3 失衡，触发失衡爆发。",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target", "失衡", 3, "STATUS", "$event.target", "STAGGER"]
+                    "code": ["$event.target", "Stagger", 3, "STATUS", "$event.target", "STAGGER"]
                   }
                 }
               ],
               "printed_effects": ["施加 3 失衡；触发失衡爆发"]
             }
           ],
-          "form_when": {"status": "拔芯", "form": "拔芯", "snapshot": "use"},
+          "form_when": {"status": "CoreExtraction", "form": "拔芯", "snapshot": "use"},
           "forms": {
             "拔芯": {
               "name": "燎刃双刺",
@@ -1072,7 +1072,7 @@
                       "description": "【命中时】施加 3 烧伤与 2 失衡。",
                       "operation": {
                         "op": "program",
-                        "code": ["$event.target", "烧伤", 3, "STATUS", "$event.target", "失衡", 2, "STATUS"]
+                        "code": ["$event.target", "Burn", 3, "STATUS", "$event.target", "Stagger", 2, "STATUS"]
                       }
                     }
                   ],
@@ -1089,7 +1089,7 @@
                       "description": "【命中时】施加 1 爆燃并触发失衡爆发。",
                       "operation": {
                         "op": "program",
-                        "code": ["$event.target", "爆燃", 1, "STATUS", "$event.target", "STAGGER"]
+                        "code": ["$event.target", "Deflagration", 1, "STATUS", "$event.target", "STAGGER"]
                       }
                     }
                   ],
@@ -1119,9 +1119,9 @@
                 "op": "program",
                 "code": [
                   "$self", "reinforced", 2, "SHIELD",
-                  "$self", "偏转力场", 1, "STATUS",
-                  "$self", "拔芯", "STATUS_COUNT", 0, "GT",
-                  "$self", "剑壳外置", "STATUS_COUNT", 0, "EQ", "AND",
+                  "$self", "DeflectionField", 1, "STATUS",
+                  "$self", "CoreExtraction", "STATUS_COUNT", 0, "GT",
+                  "$self", "ExternalScabbard", "STATUS_COUNT", 0, "EQ", "AND",
                   [
                     {
                       "literal": {
@@ -1132,7 +1132,7 @@
                           {
                             "id": "sheath_on_sidestep",
                             "label": "解除拔芯",
-                            "then": {"op": "program", "code": ["$self", "拔芯", -1, "STATUS"]}
+                            "then": {"op": "program", "code": ["$self", "CoreExtraction", -1, "STATUS"]}
                           }
                         ]
                       }
@@ -1155,7 +1155,7 @@
                   "description": "【拼点胜利】施加 3 失衡并触发失衡爆发。",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target", "失衡", 3, "STATUS", "$event.target", "STAGGER"]
+                    "code": ["$event.target", "Stagger", 3, "STATUS", "$event.target", "STAGGER"]
                   }
                 }
               ],
@@ -1173,7 +1173,7 @@
                   "description": "【命中时】施加 2 烧伤与 1 爆燃。",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target", "烧伤", 2, "STATUS", "$event.target", "爆燃", 1, "STATUS"]
+                    "code": ["$event.target", "Burn", 2, "STATUS", "$event.target", "Deflagration", 1, "STATUS"]
                   }
                 }
               ],
@@ -1194,8 +1194,8 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "拔芯", "STATUS_COUNT", 0, "EQ",
-                  ["$self", "拔芯", 1, "STATUS"], "WHEN"
+                  "$self", "CoreExtraction", "STATUS_COUNT", 0, "EQ",
+                  ["$self", "CoreExtraction", 1, "STATUS"], "WHEN"
                 ]
               }
             }
@@ -1214,8 +1214,8 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "失衡", 4, "STATUS",
-                      "$event.target", "剑壳镇压", 1, "STATUS",
+                      "$event.target", "Stagger", 4, "STATUS",
+                      "$event.target", "ScabbardSuppression", 1, "STATUS",
                       "$event.target", "STAGGER"
                     ]
                   }
@@ -1235,14 +1235,14 @@
                   "description": "【命中时】施加 3 烧伤与 1 爆燃。",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target", "烧伤", 3, "STATUS", "$event.target", "爆燃", 1, "STATUS"]
+                    "code": ["$event.target", "Burn", 3, "STATUS", "$event.target", "Deflagration", 1, "STATUS"]
                   }
                 }
               ],
               "printed_effects": ["施加 3 烧伤与 1 爆燃"]
             }
           ],
-          "form_when": {"status": "剑壳外置", "form": "归城", "snapshot": "use"},
+          "form_when": {"status": "ExternalScabbard", "form": "归城", "snapshot": "use"},
           "forms": {
             "归城": {
               "name": "归城回斩",
@@ -1257,11 +1257,11 @@
                     "op": "program",
                     "code": [
                       "$game.players", ["$event.item.characters"], "MAP", "FLATTEN",
-                      ["$event.item.is_alive", "$event.item", "剑壳镇压", "STATUS_COUNT", 0, "GT", "AND"],
+                      ["$event.item.is_alive", "$event.item", "ScabbardSuppression", "STATUS_COUNT", 0, "GT", "AND"],
                       "FILTER", "FIRST", "shell_holder", "STORE",
                       {"local": "shell_holder"}, null, "EQ", "NOT",
                       [
-                        {"local": "shell_holder"}, "剑壳镇压", -1, "STATUS",
+                        {"local": "shell_holder"}, "ScabbardSuppression", -1, "STATUS",
                         {"local": "shell_holder"}, 2, "pierce", "none", "DAMAGE",
                         {"local": "shell_holder"}, "STAGGER"
                       ], "WHEN"
@@ -1271,7 +1271,7 @@
                 {
                   "trigger": "after_skill_use",
                   "description": "【使用后】可选择解除拔芯并获得 3 护盾。",
-                  "when": [{"left": {"field": "$self.statuses", "key": "拔芯", "default": 0}, "op": "gt", "right": 0}],
+                  "when": [{"left": {"field": "$self.statuses", "key": "CoreExtraction", "default": 0}, "op": "gt", "right": 0}],
                   "operation": {
                     "op": "program",
                     "code": [
@@ -1284,7 +1284,7 @@
                             {
                               "id": "sheath_after_recall_slash",
                               "label": "归鞘并获得 3 护盾",
-                              "then": {"op": "program", "code": ["$self", "拔芯", -1, "STATUS", "$self", "normal", 3, "SHIELD"]}
+                              "then": {"op": "program", "code": ["$self", "CoreExtraction", -1, "STATUS", "$self", "normal", 3, "SHIELD"]}
                             }
                           ]
                         }
@@ -1308,9 +1308,9 @@
                       "operation": {
                         "op": "program",
                         "code": [
-                          "$event.target", "烧伤", 3, "STATUS",
-                          "$event.target", "致命失衡", "STATUS_COUNT", 0, "GT",
-                          ["$event.target", "爆燃", 2, "STATUS"], "WHEN"
+                          "$event.target", "Burn", 3, "STATUS",
+                          "$event.target", "FatalStagger", "STATUS_COUNT", 0, "GT",
+                          ["$event.target", "Deflagration", 2, "STATUS"], "WHEN"
                         ]
                       }
                     }
@@ -1345,7 +1345,7 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "失衡", 4, "STATUS",
+                      "$event.target", "Stagger", 4, "STATUS",
                       "$event.opponent_card", null, "EQ", "NOT",
                       [
                         {
@@ -1398,7 +1398,7 @@
                             "uses": 1,
                             "require_source_alive": false,
                             "require_target_alive": true,
-                            "then": ["$event.scheduled.target", "限制", 1, "STATUS"]
+                            "then": ["$event.scheduled.target", "Restriction", 1, "STATUS"]
                           }
                         }
                       ], "WHEN"
@@ -1409,7 +1409,7 @@
               "printed_effects": ["触发失衡爆发；若因此致命失衡，下回合施加 1 限制"]
             }
           ],
-          "form_when": {"status": "拔芯", "form": "拔芯", "snapshot": "use"},
+          "form_when": {"status": "CoreExtraction", "form": "拔芯", "snapshot": "use"},
           "forms": {
             "拔芯": {
               "name": "赤芯乱舞",
@@ -1419,7 +1419,7 @@
                   "trigger": "on_skill_use",
                   "description": "【使用时】对目标施加 1 爆燃。",
                   "when": [{"left": "$event.target", "op": "ne", "right": null}],
-                  "operation": {"op": "program", "code": ["$event.target", "爆燃", 1, "STATUS"]}
+                  "operation": {"op": "program", "code": ["$event.target", "Deflagration", 1, "STATUS"]}
                 }
               ],
               "dice": [
@@ -1434,7 +1434,7 @@
                       "description": "【命中时】施加 3 烧伤与 2 失衡。",
                       "operation": {
                         "op": "program",
-                        "code": ["$event.target", "烧伤", 3, "STATUS", "$event.target", "失衡", 2, "STATUS"]
+                        "code": ["$event.target", "Burn", 3, "STATUS", "$event.target", "Stagger", 2, "STATUS"]
                       }
                     }
                   ],
@@ -1451,7 +1451,7 @@
                       "description": "【命中时】施加 3 烧伤并触发失衡爆发。",
                       "operation": {
                         "op": "program",
-                        "code": ["$event.target", "烧伤", 3, "STATUS", "$event.target", "STAGGER"]
+                        "code": ["$event.target", "Burn", 3, "STATUS", "$event.target", "STAGGER"]
                       }
                     }
                   ],
@@ -1469,7 +1469,7 @@
                       "subject": "source",
                       "hidden": true,
                       "when": [
-                        {"left": {"field": "$event.target.statuses", "key": "致命失衡", "default": 0}, "op": "gt", "right": 0}
+                        {"left": {"field": "$event.target.statuses", "key": "FatalStagger", "default": 0}, "op": "gt", "right": 0}
                       ],
                       "description": "目标带有致命失衡时，本骰伤害+1。",
                       "operation": {
@@ -1514,8 +1514,8 @@
                 "op": "program",
                 "code": [
                   "$game.players", ["$event.item.characters"], "MAP", "FLATTEN",
-                  ["$event.item.is_alive", "$event.item", "剑壳镇压", "STATUS_COUNT", 0, "GT", "AND"],
-                  "FILTER", ["$event.item", "剑壳镇压", -1, "STATUS"], "EACH"
+                  ["$event.item.is_alive", "$event.item", "ScabbardSuppression", "STATUS_COUNT", 0, "GT", "AND"],
+                  "FILTER", ["$event.item", "ScabbardSuppression", -1, "STATUS"], "EACH"
                 ]
               }
             }
@@ -1535,9 +1535,9 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$self", "拔芯", 1, "STATUS",
-                      "$event.target", "失衡", 4, "STATUS",
-                      "$event.target", "剑壳镇压", 1, "STATUS",
+                      "$self", "CoreExtraction", 1, "STATUS",
+                      "$event.target", "Stagger", 4, "STATUS",
+                      "$event.target", "ScabbardSuppression", 1, "STATUS",
                       "$event.opponent_card", null, "EQ", "NOT",
                       [
                         "$event.opponent_card", "delay_rounds",
@@ -1564,7 +1564,7 @@
                   "description": "【命中时】施加 3 烧伤与 1 爆燃。",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target", "烧伤", 3, "STATUS", "$event.target", "爆燃", 1, "STATUS"]
+                    "code": ["$event.target", "Burn", 3, "STATUS", "$event.target", "Deflagration", 1, "STATUS"]
                   }
                 },
                 {
@@ -1592,13 +1592,13 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "剑壳镇压", -1, "STATUS",
-                      "$event.target", "失衡", 4, "STATUS",
+                      "$event.target", "ScabbardSuppression", -1, "STATUS",
+                      "$event.target", "Stagger", 4, "STATUS",
                       "$event.target", "STAGGER",
                       "$event.opponent_card", null, "EQ", "NOT", ["$event.opponent_card", "DESTROY"], "WHEN",
-                      "$self", "拔芯", -1, "STATUS",
+                      "$self", "CoreExtraction", -1, "STATUS",
                       "$self", "reinforced", 3, "SHIELD",
-                      "$self", "偏转力场", 1, "STATUS"
+                      "$self", "DeflectionField", 1, "STATUS"
                     ]
                   }
                 }
@@ -1639,7 +1639,7 @@
                     "EACH",
                     {"local": "lowest"}, "normal", 2, "SHIELD"
                   ],
-                  ["$self", "偏转力场", 1, "STATUS"],
+                  ["$self", "DeflectionField", 1, "STATUS"],
                   "IF_ELSE"
                 ]
               }
@@ -1661,13 +1661,13 @@
                 "op": "program",
                 "code": [
                   "$self", "双生炉门次数", "$self.turn_state", "双生炉门次数", 0, "LOOKUP", 1, "ADD", "SET_TURN_STATE",
-                  "$event.damage_source", "烧伤", 2, "STATUS",
-                  "$self", "炉温", 1, "STATUS",
-                  "$self", "炉温", "STATUS_COUNT", 3, "GE",
+                  "$event.damage_source", "Burn", 2, "STATUS",
+                  "$self", "FurnaceHeat", 1, "STATUS",
+                  "$self", "FurnaceHeat", "STATUS_COUNT", 3, "GE",
                   [
-                    "$self", "炉温", 3, {"call": "SPEND_STATUS", "result": "result", "default": 0, "with": {"require_full": true}},
+                    "$self", "FurnaceHeat", 3, {"call": "SPEND_STATUS", "result": "result", "default": 0, "with": {"require_full": true}},
                     3, "EQ",
-                    ["$event.damage_source", "爆燃", 1, "STATUS"], "WHEN"
+                    ["$event.damage_source", "Deflagration", 1, "STATUS"], "WHEN"
                   ], "WHEN"
                 ]
               }
@@ -1774,7 +1774,7 @@
               "trigger": "AFTER SPEND_STATUS",
               "subject": "target",
               "when": [
-                {"left": "$event.status", "op": "eq", "right": "炉温"},
+                {"left": "$event.status", "op": "eq", "right": "FurnaceHeat"},
                 {"left": "$event.previous_stacks", "op": "gt", "right": "$event.current_stacks"}
               ],
               "description": "本局首次消耗炉温时将战斗外的 -合炉·焦土锻葬- 置入手牌且本局首次使用费用-1；此后每累计消耗 6 层炉温再次置入手牌。",
@@ -1835,7 +1835,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "【命中时】施加 3 失衡。",
-                  "operation": {"op": "program", "code": ["$event.target", "失衡", 3, "STATUS"]}
+                  "operation": {"op": "program", "code": ["$event.target", "Stagger", 3, "STATUS"]}
                 }
               ],
               "printed_effects": ["施加 3 失衡"]
@@ -1889,8 +1889,8 @@
                 "op": "program",
                 "code": [
                   "$self", "reinforced", 4, "SHIELD",
-                  "$event.target", "烧伤", 4, "STATUS",
-                  "$event.target", "爆燃", 2, "STATUS"
+                  "$event.target", "Burn", 4, "STATUS",
+                  "$event.target", "Deflagration", 2, "STATUS"
                 ]
               }
             },
@@ -1925,14 +1925,14 @@
                   "description": "【拼点胜利】施加 4 失衡并触发失衡爆发。",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target", "失衡", 4, "STATUS", "$event.target", "STAGGER"]
+                    "code": ["$event.target", "Stagger", 4, "STATUS", "$event.target", "STAGGER"]
                   }
                 },
                 {
                   "trigger": "on_clash_skip",
                   "description": "【跳过拼点】对目标施加 4 失衡。",
                   "when": [{"left": "$event.target", "op": "ne", "right": null}],
-                  "operation": {"op": "program", "code": ["$event.target", "失衡", 4, "STATUS"]}
+                  "operation": {"op": "program", "code": ["$event.target", "Stagger", 4, "STATUS"]}
                 }
               ],
               "printed_effects": ["施加 4 失衡；触发失衡爆发；【跳过拼点】施加 4 失衡"]
@@ -2015,7 +2015,7 @@
                 {
                   "trigger": "on_clash_win",
                   "description": "【拼点胜利】施加 2 失衡。",
-                  "operation": {"op": "program", "code": ["$event.target", "失衡", 2, "STATUS"]}
+                  "operation": {"op": "program", "code": ["$event.target", "Stagger", 2, "STATUS"]}
                 }
               ],
               "printed_effects": ["施加 2 失衡"]
@@ -2029,7 +2029,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "【命中时】施加 2 烧伤。",
-                  "operation": {"op": "program", "code": ["$event.target", "烧伤", 2, "STATUS"]}
+                  "operation": {"op": "program", "code": ["$event.target", "Burn", 2, "STATUS"]}
                 }
               ],
               "printed_effects": ["施加 2 烧伤"]
@@ -2060,7 +2060,7 @@
             {
               "trigger": "on_skill_use",
               "description": "【使用时】获得 2 强化护盾与 1 偏转力场。",
-              "operation": {"op": "program", "code": ["$self", "reinforced", 2, "SHIELD", "$self", "偏转力场", 1, "STATUS"]}
+              "operation": {"op": "program", "code": ["$self", "reinforced", 2, "SHIELD", "$self", "DeflectionField", 1, "STATUS"]}
             }
           ],
           "dice": [
@@ -2075,7 +2075,7 @@
                   "description": "【拼点胜利】施加 2 烧伤与 2 失衡。",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target", "烧伤", 2, "STATUS", "$event.target", "失衡", 2, "STATUS"]
+                    "code": ["$event.target", "Burn", 2, "STATUS", "$event.target", "Stagger", 2, "STATUS"]
                   }
                 },
                 {
@@ -2105,7 +2105,7 @@
                       "uses": 1,
                       "require_source_alive": false,
                       "require_target_alive": true,
-                      "then": ["$event.scheduled.target", "虚弱", 1, "STATUS"]
+                      "then": ["$event.scheduled.target", "Weakness", 1, "STATUS"]
                     }
                   }
                 }
@@ -2139,8 +2139,8 @@
                     "op": "program",
                     "code": [
                       "$self", "reinforced", 2, "SHIELD",
-                      "$event.target", "烧伤", 3, "STATUS",
-                      "$event.target", "爆燃", 1, "STATUS"
+                      "$event.target", "Burn", 3, "STATUS",
+                      "$event.target", "Deflagration", 1, "STATUS"
                     ]
                   }
                 },
@@ -2150,8 +2150,8 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$self", "偏转力场", 1, "STATUS",
-                      "$event.target", null, "EQ", "NOT", ["$event.target", "烧伤", 3, "STATUS"], "WHEN"
+                      "$self", "DeflectionField", 1, "STATUS",
+                      "$event.target", null, "EQ", "NOT", ["$event.target", "Burn", 3, "STATUS"], "WHEN"
                     ]
                   }
                 }
@@ -2168,7 +2168,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "【命中时】施加 2 失衡。",
-                  "operation": {"op": "program", "code": ["$event.target", "失衡", 2, "STATUS"]}
+                  "operation": {"op": "program", "code": ["$event.target", "Stagger", 2, "STATUS"]}
                 }
               ],
               "printed_effects": ["施加 2 失衡"]
@@ -2203,7 +2203,7 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "失衡", 3, "STATUS",
+                      "$event.target", "Stagger", 3, "STATUS",
                       {
                         "schedule": {
                           "event": "on_turn_prepared",
@@ -2214,7 +2214,7 @@
                           "uses": 1,
                           "require_source_alive": false,
                           "require_target_alive": true,
-                          "then": ["$event.scheduled.target", "束缚", 1, "STATUS"]
+                          "then": ["$event.scheduled.target", "Bind", 1, "STATUS"]
                         }
                       }
                     ]
@@ -2257,7 +2257,7 @@
                 "code": [
                   "$player.characters", ["$event.item.is_alive"], "FILTER",
                   ["$event.item", "reinforced", 2, "SHIELD"], "EACH",
-                  "$self", "偏转力场", 1, "STATUS"
+                  "$self", "DeflectionField", 1, "STATUS"
                 ]
               }
             }
@@ -2274,7 +2274,7 @@
                   "description": "【拼点胜利】施加 3 烧伤与 3 失衡。",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target", "烧伤", 3, "STATUS", "$event.target", "失衡", 3, "STATUS"]
+                    "code": ["$event.target", "Burn", 3, "STATUS", "$event.target", "Stagger", 3, "STATUS"]
                   }
                 }
               ],
@@ -2293,11 +2293,11 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "爆燃", 1, "STATUS",
+                      "$event.target", "Deflagration", 1, "STATUS",
                       "$event.target", "STAGGER",
                       "$self.shield", 2, "FLOOR_DIV", 4, "MIN", "extra_burn", "STORE",
                       {"local": "extra_burn"}, 0, "GT",
-                      ["$event.target", "烧伤", {"local": "extra_burn"}, "STATUS"], "WHEN"
+                      ["$event.target", "Burn", {"local": "extra_burn"}, "STATUS"], "WHEN"
                     ]
                   }
                 }
@@ -2358,8 +2358,8 @@
                 "op": "program",
                 "code": [
                   "$self", "红线闪避胜场", "$self.turn_state", "红线闪避胜场", 0, "LOOKUP", 1, "ADD", "SET_TURN_STATE",
-                  "$event.target", "烧伤", 2, "STATUS",
-                  "$event.target", "失衡", 2, "STATUS",
+                  "$event.target", "Burn", 2, "STATUS",
+                  "$event.target", "Stagger", 2, "STATUS",
                   {
                     "schedule": {
                       "event": "on_turn_prepared",
@@ -2370,7 +2370,7 @@
                       "uses": 1,
                       "require_source_alive": false,
                       "require_target_alive": true,
-                      "then": ["$event.scheduled.target", "迅捷", 1, "STATUS"]
+                      "then": ["$event.scheduled.target", "Haste", 1, "STATUS"]
                     }
                   }
                 ]
@@ -2395,7 +2395,7 @@
                 {"left": "$event.die.card", "op": "ne", "right": null},
                 {"left": "$event.die.card.player", "op": "ne", "right": "$self.player"},
                 {"left": "$event.die.card.character.is_alive", "op": "eq", "right": true},
-                {"left": {"field": "$event.die.card.character.statuses", "key": "失衡", "default": 0}, "op": "ge", "right": 6},
+                {"left": {"field": "$event.die.card.character.statuses", "key": "Stagger", "default": 0}, "op": "ge", "right": 6},
                 {"left": {"field": "$self.turn_state", "key": "滑步点射次数", "default": 0}, "op": "lt", "right": 1}
               ],
               "description": "触发【防反】时，或敌方进攻型骰子拼点败给友方闪避骰子且该敌方失衡不低于 6 时，可使用一次 -滑步点射- 对该目标发起攻击（每回合 1 次，选择性触发）。",
@@ -2438,7 +2438,7 @@
               "subject": "any",
               "hidden": true,
               "when": [
-                {"left": "$event.status", "op": "eq", "right": "致命失衡"},
+                {"left": "$event.status", "op": "eq", "right": "FatalStagger"},
                 {"left": "$event.actual_delta", "op": "gt", "right": 0},
                 {"left": "$event.target.player", "op": "ne", "right": "$self.player"}
               ],
@@ -2525,7 +2525,7 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "爆燃", 1, "STATUS",
+                      "$event.target", "Deflagration", 1, "STATUS",
                       "$event.target", "STAGGER",
                       "$player", 1, "DRAW"
                     ]
@@ -2551,9 +2551,9 @@
                 "op": "program",
                 "code": [
                   "$event.card",
-                  "$event.target", "烧伤", "STATUS_COUNT", "$event.target", "失衡", "STATUS_COUNT", "ADD",
+                  "$event.target", "Burn", "STATUS_COUNT", "$event.target", "Stagger", "STATUS_COUNT", "ADD",
                   4, "FLOOR_DIV", 4, "MIN", "SKILL_FINAL_ADD",
-                  "$event.target", "爆燃", 1, "STATUS"
+                  "$event.target", "Deflagration", 1, "STATUS"
                 ]
               }
             },
@@ -2582,7 +2582,7 @@
                   "description": "【命中时】施加 3 失衡并触发失衡爆发。",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target", "失衡", 3, "STATUS", "$event.target", "STAGGER"]
+                    "code": ["$event.target", "Stagger", 3, "STATUS", "$event.target", "STAGGER"]
                   }
                 }
               ],
@@ -2599,7 +2599,7 @@
                   "description": "【命中时】施加 3 烧伤并触发失衡爆发。",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target", "烧伤", 3, "STATUS", "$event.target", "STAGGER"]
+                    "code": ["$event.target", "Burn", 3, "STATUS", "$event.target", "STAGGER"]
                   }
                 }
               ],
@@ -2619,7 +2619,7 @@
                     "op": "program",
                     "damage_part": true,
                     "code": [
-                      "$event.target", "致命失衡", "STATUS_COUNT", 0, "GT",
+                      "$event.target", "FatalStagger", "STATUS_COUNT", 0, "GT",
                       ["$event.target", 3, "concept", "$event.die.type", "DAMAGE"],
                       ["$event.target", 3, "pierce", "$event.die.type", "DAMAGE"],
                       "IF_ELSE"
@@ -2629,7 +2629,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "【命中时】若未升级为超穿甲（不带致命失衡），触发失衡爆发。",
-                  "when": [{"left": {"field": "$event.target.statuses", "key": "致命失衡", "default": 0}, "op": "eq", "right": 0}],
+                  "when": [{"left": {"field": "$event.target.statuses", "key": "FatalStagger", "default": 0}, "op": "eq", "right": 0}],
                   "operation": {"op": "program", "code": ["$event.target", "STAGGER"]}
                 }
               ],
@@ -2652,7 +2652,7 @@
                   "$player", 1, "DRAW",
                   "$event.opponent_card", null, "EQ", "NOT",
                   "$event.duel", "$player", "OPPONENT", {"field": "side"}, "REMAINING_CARDS", "SIZE", 0, "GT", "OR",
-                  ["$self", "偏转力场", 1, "STATUS"], "WHEN"
+                  ["$self", "DeflectionField", 1, "STATUS"], "WHEN"
                 ]
               }
             }
@@ -2669,7 +2669,7 @@
                   "description": "【命中时】施加 2 烧伤与 2 失衡。",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target", "烧伤", 2, "STATUS", "$event.target", "失衡", 2, "STATUS"]
+                    "code": ["$event.target", "Burn", 2, "STATUS", "$event.target", "Stagger", 2, "STATUS"]
                   }
                 }
               ],
@@ -2685,7 +2685,7 @@
                   "description": "【拼点胜利】获得 2 护盾，对目标施加 2 烧伤。",
                   "operation": {
                     "op": "program",
-                    "code": ["$self", "normal", 2, "SHIELD", "$event.target", "烧伤", 2, "STATUS"]
+                    "code": ["$self", "normal", 2, "SHIELD", "$event.target", "Burn", 2, "STATUS"]
                   }
                 },
                 {
@@ -2701,7 +2701,7 @@
                       "uses": 1,
                       "require_source_alive": false,
                       "require_target_alive": true,
-                      "then": ["$event.scheduled.target", "迅捷", 1, "STATUS"]
+                      "then": ["$event.scheduled.target", "Haste", 1, "STATUS"]
                     }
                   }
                 }
@@ -2726,7 +2726,7 @@
                   "description": "【拼点胜利】回复 1 生命值，对目标施加 2 失衡。",
                   "operation": {
                     "op": "program",
-                    "code": ["$self", 1, "HEAL", "$event.target", "失衡", 2, "STATUS"]
+                    "code": ["$self", 1, "HEAL", "$event.target", "Stagger", 2, "STATUS"]
                   }
                 },
                 {
@@ -2749,9 +2749,9 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "烧伤", 2, "STATUS",
+                      "$event.target", "Burn", 2, "STATUS",
                       "$event.combat_window", "pre_reveal", "EQ",
-                      ["$event.target", "爆燃", 1, "STATUS", "$event.target", "STAGGER"],
+                      ["$event.target", "Deflagration", 1, "STATUS", "$event.target", "STAGGER"],
                       "WHEN"
                     ]
                   }
@@ -2781,7 +2781,7 @@
                     {"local": "next_card"}, null, "EQ", "NOT",
                     [
                       {"local": "next_card.character"}, "normal", 2, "SHIELD",
-                      {"local": "next_card.character"}, "偏转力场", 1, "STATUS"
+                      {"local": "next_card.character"}, "DeflectionField", 1, "STATUS"
                     ], "WHEN"
                   ], "WHEN"
                 ]
@@ -2801,7 +2801,7 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "烧伤", 3, "STATUS",
+                      "$event.target", "Burn", 3, "STATUS",
                       {
                         "schedule": {
                           "event": "on_turn_prepared",
@@ -2812,7 +2812,7 @@
                           "uses": 1,
                           "require_source_alive": false,
                           "require_target_alive": true,
-                          "then": ["$event.scheduled.target", "束缚", 1, "STATUS"]
+                          "then": ["$event.scheduled.target", "Bind", 1, "STATUS"]
                         }
                       }
                     ]
@@ -2824,7 +2824,7 @@
                   "when": [{"left": "$event.target", "op": "ne", "right": null}],
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target", "烧伤", 2, "STATUS", "$event.target", "失衡", 2, "STATUS"]
+                    "code": ["$event.target", "Burn", 2, "STATUS", "$event.target", "Stagger", 2, "STATUS"]
                   }
                 }
               ],
@@ -2842,7 +2842,7 @@
                   "description": "【命中时】施加 1 爆燃与 3 失衡。",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target", "爆燃", 1, "STATUS", "$event.target", "失衡", 3, "STATUS"]
+                    "code": ["$event.target", "Deflagration", 1, "STATUS", "$event.target", "Stagger", 3, "STATUS"]
                   }
                 }
               ],
@@ -2880,7 +2880,7 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "失衡", 2, "STATUS",
+                      "$event.target", "Stagger", 2, "STATUS",
                       "$event.opponent_card", null, "EQ", "NOT",
                       [
                         {
@@ -2920,7 +2920,7 @@
                   "description": "【命中时】施加 3 烧伤并触发失衡爆发。",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target", "烧伤", 3, "STATUS", "$event.target", "STAGGER"]
+                    "code": ["$event.target", "Burn", 3, "STATUS", "$event.target", "STAGGER"]
                   }
                 }
               ],
@@ -2940,11 +2940,11 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "偏转力场", 1, "STATUS",
+                  "$self", "DeflectionField", 1, "STATUS",
                   "$event.target", null, "EQ", "NOT",
                   [
                     "$event.card", "deadwire_bonus",
-                    "$event.target", "烧伤", "STATUS_COUNT", "$event.target", "失衡", "STATUS_COUNT", "ADD",
+                    "$event.target", "Burn", "STATUS_COUNT", "$event.target", "Stagger", "STATUS_COUNT", "ADD",
                     5, "FLOOR_DIV", 2, "MIN",
                     "SET_SKILL_STATE"
                   ], "WHEN"
@@ -2982,7 +2982,7 @@
                   "description": "【拼点胜利】施加 3 烧伤与 1 爆燃。",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target", "烧伤", 3, "STATUS", "$event.target", "爆燃", 1, "STATUS"]
+                    "code": ["$event.target", "Burn", 3, "STATUS", "$event.target", "Deflagration", 1, "STATUS"]
                   }
                 }
               ],

@@ -5,8 +5,8 @@
     "edge": "#1d6078"
   },
   "status_auras": {
-    "电流": { "color": "#2a96b8", "style": "ring", "radius": 52, "period_ms": 1400 },
-    "全开": { "color": "#d99b26", "style": "pulse", "radius": 58, "period_ms": 1100 }
+    "Current": { "color": "#2a96b8", "style": "ring", "radius": 52, "period_ms": 1400 },
+    "FullPower": { "color": "#d99b26", "style": "pulse", "radius": 58, "period_ms": 1100 }
   },
   "defaults": {
     "slash": "冰蓝疾速刀光挥斩与清脆电流声",

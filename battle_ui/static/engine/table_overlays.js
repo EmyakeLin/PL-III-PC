@@ -18,7 +18,7 @@ import {
   STATUS_COLORS,
   getStatusColor,
   mountStatusIcon,
-  OFFICIAL_STATUS_RULES,
+  OFFICIAL_STATUS_RULES, statusLabel,
   parseHexColor,
   wrapCjkText,
   drawShieldGlyph,
@@ -693,7 +693,7 @@ export function buildHeroSidePanel({
     }
     for (const { sName, sVal, isTeam } of allChipStatuses) {
       const col = getStatusColor(sName, INK.secondary);
-      const burst = !isTeam && sName === '裂血' && character.bleed_burst;
+      const burst = !isTeam && sName === 'Bleed' && character.bleed_burst;
       const ov = !isTeam ? character.status_overflow?.[sName] : null;
       const ovSuffix = ov && ov.amount > 0 ? `(+${ov.amount})` : '';
       const stTxt = new PIXI.Text({
@@ -888,7 +888,7 @@ export function buildHeroSidePanel({
       const desc = character._catalog_ability_effects?.[abName] || '';
       const plate = buildUnifiedEntryPlate({
         variant: 'passive',
-        title: abName,
+        title: statusLabel(abName),
         tagLabel: abVal && abVal !== true ? `持续能力 · ${abVal}` : '持续能力',
         entries: desc ? desc.split('\n').filter(Boolean) : ['当前生效中的能力效果。'],
         width: innerW,
@@ -934,7 +934,7 @@ export function buildHeroSidePanel({
       cy += 22;
 
       for (const { sName, sVal, isTeam } of combinedStatuses) {
-        const burst = !isTeam && sName === '裂血' && character.bleed_burst;
+        const burst = !isTeam && sName === 'Bleed' && character.bleed_burst;
         const ruleList = catalogStatuses?.[sName];
         const baseText = (ruleList && ruleList.length ? ruleList.join('\n') : OFFICIAL_STATUS_RULES[sName]) || '';
         const detailSrc = isTeam ? character._team_status_details?.[sName] : character.status_details?.[sName];
@@ -1159,7 +1159,7 @@ export function buildPassiveDrawer({
         drawRh(false);
         rowHead.addChild(rhG);
 
-        const stSummary = Object.entries(ch.statuses || {}).map(([n, v]) => `${n}${v}`).join(' ');
+        const stSummary = Object.entries(ch.statuses || {}).map(([n, v]) => `${statusLabel(n)}${v}`).join(' ');
         const chTxt = new PIXI.Text({
           text: `${ch.name}${ch.alive ? '' : ' [亡]'} · 生命 ${ch.hp}/${ch.max_hp}${stSummary ? ' · ' + stSummary : ''}`,
           style: { fontFamily: FONT_UI, fontSize: 12.2, fontWeight: '800', fill: ch.alive ? INK.strong : INK.muted },
@@ -1943,7 +1943,7 @@ export function buildEffectChoice(w, h, {
         const price = option.use_preview;
         const cost = price ? [`预计 ${price.cost} 费`] : [];
         const extra = price?.resource_cost;
-        if (extra) cost.push(`需 ${extra.amount} ${extra.status}（现有 ${extra.available}）`);
+        if (extra) cost.push(`需 ${extra.amount} ${statusLabel(extra.status)}（现有 ${extra.available}）`);
         const priceLines = cost.length ? cost : [label];
         if (compact) {
           const surface = new PIXI.Graphics().roundRect(0, 0, cardW, faceH, 6)

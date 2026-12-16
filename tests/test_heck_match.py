@@ -19,7 +19,7 @@ class HeckPlayer(ReplayPlayer):
         if actor.used_duels == actor.max_duels:
             return "ended"
         priorities = (("枪刃迸射", "开火", "贯彻之刺", "赤炎剑", "灼燃斩", "能源反解析")
-                      if actor.statuses.get("全开") else ("装填", "能源反解析", "灼燃斩", "赤炎剑"))
+                      if actor.statuses.get("FullPower") else ("装填", "能源反解析", "灼燃斩", "赤炎剑"))
         for name in priorities:
             for card in self.cardspace.hand.content:
                 if card.name == name and card.meets_use_requirements() and self.affordable([card]):

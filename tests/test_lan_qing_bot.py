@@ -92,7 +92,7 @@ class LanQingDecisions(unittest.TestCase):
         self.actor["duels"]["max"] = 1
         self.actor["statuses"] = {LEAF: 1, SPIKE: 1}
         self.assertEqual(self.place("lan_leaf_3", "lan_spike_3"), "lan_leaf_3")
-        self.other["characters"][0]["statuses"]["电击"] = 4
+        self.other["characters"][0]["statuses"]["Shock"] = 4
         self.assertEqual(self.place("lan_leaf_3", "lan_spike_3"), "lan_spike_3")
 
     def slot(self, number, key):

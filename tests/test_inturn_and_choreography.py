@@ -37,7 +37,7 @@ class HitCausalOrderAndMidDuelCutInTests(unittest.TestCase):
                         {
                             "trigger": "on_dice_hit",
                             "description": "命中时施加8烧伤",
-                            "operation": {"op": "program", "code": ["$event.target", "烧伤", 8, "STATUS"]},
+                            "operation": {"op": "program", "code": ["$event.target", "Burn", 8, "STATUS"]},
                         },
                         {
                             "trigger": "on_dice_hit",

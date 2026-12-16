@@ -21,7 +21,7 @@ class RestrictedHandPlayTests(unittest.TestCase):
             engine, actor = self.opening(opponent)
             hand = actor.player.cardspace.hand.content
             for stacks in (len(hand), len(hand) + 1, 0):
-                actor.add_status("限制", stacks - actor.statuses.get("限制", 0))
+                actor.add_status("Restriction", stacks - actor.statuses.get("Restriction", 0))
                 frame, moves = engine.state(2), engine.options(2)
                 offered = [m for m in moves if m["kind"] in ("place", "end")]
                 self.assertEqual(len(offered), len(hand) + 1)  # Humans may commit any of them.
@@ -47,7 +47,7 @@ class RestrictedHandPlayTests(unittest.TestCase):
         first = max(zone.content, key=lambda c: c.cost)
         second = Card(actor.player, first.data, actor)
         zone.add_card(second)
-        actor.add_status("限制", 1)
+        actor.add_status("Restriction", 1)
         frame = engine.state(2)
         policies = (choose_move, CHALLENGES["witness_residue"].choose_move)
         self.assertNotEqual(hand_key(first), hand_key(second))
@@ -75,7 +75,7 @@ class RestrictedHandPlayTests(unittest.TestCase):
         while engine._mode() != "placement":
             engine.advance()
         player = engine.game.placing
-        player.characters[0].add_status("限制", len(player.cardspace.hand.content))
+        player.characters[0].add_status("Restriction", len(player.cardspace.hand.content))
         before = list(player.cardspace.hand.content)
         frame = engine.state(player.side)
         moves = [m for m in engine.options(player.side) if m["kind"] in ("place", "end")]

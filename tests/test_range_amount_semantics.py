@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from context.context import Context
+from tests.effect_fixture import empty_status_rules
 from models.card import Card, describe_range_traits
 from models.character import Character
 from models.dice import Dice
@@ -16,7 +17,7 @@ PACKS = Path(__file__).resolve().parents[1] / "_packs"
 
 class RangeAmountTests(unittest.TestCase):
     def setUp(self):
-        self.game = SimpleNamespace(card_serial=0, status_entries={}, status_rules={}, ability_rules={},
+        self.game = SimpleNamespace(card_serial=0, status_entries={}, status_rules=empty_status_rules(), ability_rules={},
                                     turn_end_statuses=set(), resolving_duel=None)
         self.game.context = Context(game=self.game)
         self.game.init_dice = lambda spec: Dice(spec, self.game)
@@ -64,7 +65,7 @@ class RangeAmountTests(unittest.TestCase):
         card.advance_die()
         die = card.get_current_die(self.game, register=False)
         for count, expected in [(0, 0), (1, 1), (4, 3), (2, 2), (0, 0)]:
-            self.actor.statuses["凝聚"] = count
+            self.actor.statuses["Concentration"] = count
             self.assertEqual(die.effective_ignore_range, expected)
             self.assertEqual(card.effective_ignore_range, 0)
         self.assertIn("至多3级", "".join(describe_range_traits(die.data)))
@@ -87,7 +88,7 @@ class RangeAmountTests(unittest.TestCase):
         die = counter.get_current_die(self.game, register=False)
         for opened in (0, 1, 9):
             for marked in (False, True):
-                self.actor.statuses["隧道开启"] = opened
+                self.actor.statuses["TunnelOpen"] = opened
                 counter.use_state["ranged_repeat"] = marked
                 self.assertEqual(cut.effective_range, 3 if opened else 1)
                 self.assertEqual(boundary.effective_ignore_range, 3 if opened else 0)
@@ -97,18 +98,18 @@ class RangeAmountTests(unittest.TestCase):
 
     def test_heris_uses_current_stacks_before_use_and_the_recorded_value_afterward(self):
         card = self.printed_skill("plan_b_heris.json", "heris_crush")
-        self.actor.statuses["凝聚"] = 2
+        self.actor.statuses["Concentration"] = 2
         self.assertEqual(card.effective_ignore_range, 2)
         self.use(card)
         self.assertTrue(card.use_effects_resolved)
         self.assertEqual(card.use_state["使用时凝聚"], 2)
-        self.actor.statuses["凝聚"] = 0
+        self.actor.statuses["Concentration"] = 0
         self.assertEqual(card.effective_ignore_range, 2)
         card.reset_for_draw()
         self.assertFalse(card.use_effects_resolved)
         self.assertEqual(card.effective_ignore_range, 0)
         self.use(card)
-        self.actor.statuses["凝聚"] = 3
+        self.actor.statuses["Concentration"] = 3
         self.assertEqual(card.effective_ignore_range, 0)
         card.use_state.pop("使用时凝聚")
         self.assertEqual(card.effective_ignore_range, 0)
@@ -117,10 +118,10 @@ class RangeAmountTests(unittest.TestCase):
         card = self.printed_skill("plan_b_heris.json", "heris_crush")
         self.game.context.register_entries(self.actor, [{
             "trigger": "on_status_changed", "subject": "target",
-            "when": [{"left": "$event.status", "op": "eq", "right": "能源"}],
-            "operation": {"op": "program", "code": ["$self", "凝聚", 1, "STATUS"]},
+            "when": [{"left": "$event.status", "op": "eq", "right": "Energy"}],
+            "operation": {"op": "program", "code": ["$self", "Concentration", 1, "STATUS"]},
         }])
-        self.actor.statuses.update(凝聚=1, 能源=8)
+        self.actor.statuses.update(Concentration=1, Energy=8)
         self.assertEqual(card.effective_ignore_range, 0)
         self.use(card)
         self.assertEqual(card.use_state["使用时凝聚"], 2)
@@ -131,7 +132,7 @@ class RangeAmountTests(unittest.TestCase):
         pipe.card = self.printed_skill("plan_b_heris.json", "heris_crush")
         other = SidePipeline("B", self.game)
         other.card = Card(self.player, dict(id="far", name="远程", cost=0, dice=[], range_level=3), self.actor)
-        self.actor.statuses["凝聚"] = 2
+        self.actor.statuses["Concentration"] = 2
         observed = []
 
         def collect(participants, stop):

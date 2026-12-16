@@ -650,7 +650,7 @@ export function renderChronicleSection({
                   uniqueEntities.push({ ...ent, resolvedCard });
                 }
               } else if (ent.kind === 'status') {
-                const hasRule = Boolean(catalog?.statuses?.[ent.name] || OFFICIAL_STATUS_RULES[ent.name]);
+                const hasRule = Boolean(catalog?.statuses?.[ent.id] || OFFICIAL_STATUS_RULES[ent.id]);
                 if (hasRule) {
                   seenEnt.add(ek);
                   uniqueEntities.push(ent);
@@ -696,7 +696,7 @@ export function renderChronicleSection({
                   chipRow.addChild(pill);
                   cx += pill._width + 5;
                 } else if (ent.kind === 'status' && onHoverStatus) {
-                  const sCol = getStatusColor(ent.name, INK.secondary);
+                  const sCol = getStatusColor(ent.id, INK.secondary);
                   const pill = makeMiniPill(`状态 · ${ent.name}`, {
                     height: 19,
                     padX: 6,
@@ -710,7 +710,7 @@ export function renderChronicleSection({
                       }
                       const gp = node.getGlobalPosition();
                       if (viewportCheck && !viewportCheck(gp)) return;
-                      onHoverStatus(ent.name, gp.x + node._width / 2, gp.y);
+                      onHoverStatus(ent.id, gp.x + node._width / 2, gp.y);
                     },
                   });
                   if (cx + pill._width > rowW - 22 && cx > 0) {

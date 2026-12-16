@@ -81,8 +81,8 @@ class RoomTests(unittest.TestCase):
         self.assertEqual(brief["version"], full["version"])
         self.assertEqual(brief["catalog"], self.room.rules("catalog")["catalog"])
         self.assertEqual([p["characters"][0]["name"] for p in brief["catalog"]["players"]], ["闻笙", "安诺琳"])
-        self.assertIn("无法消耗充能", brief["catalog"]["statuses"]["能源封印"][0])
-        self.assertIn("换卡机会", brief["catalog"]["players"][0]["characters"][0]["passives"][0]["entries"][0])
+        self.assertIn("无法消耗充能", brief["catalog"]["statuses"]["EnergySeal"][0])
+        self.assertIn("ReplaceCard", brief["catalog"]["players"][0]["characters"][0]["passives"][0]["entries"][0])
         ids = {s["id"] for s in brief["sections"]}
         self.assertTrue({"1.1", "1.6", "2.1", "2.4", "2.5", "3.3", "4.6", "6.1", "7.3"} <= ids)
         for article in brief["sections"]:

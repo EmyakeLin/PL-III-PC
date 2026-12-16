@@ -1,8 +1,8 @@
 {
   "color": "#2b8578",
   "status_auras": {
-    "环境同调": { "color": "#2b8578", "style": "ring", "radius": 56, "period_ms": 1500 },
-    "战甲": { "color": "#d99b26", "style": "pulse", "radius": 52, "period_ms": 1700 }
+    "EnvironmentalResonance": { "color": "#2b8578", "style": "ring", "radius": 56, "period_ms": 1500 },
+    "BattleArmor": { "color": "#d99b26", "style": "pulse", "radius": 52, "period_ms": 1700 }
   },
   "defaults": {
     "slash": "青绿疾速刀光与残影",

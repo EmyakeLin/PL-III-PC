@@ -132,7 +132,7 @@ class RoomSkillDecisionTests(unittest.TestCase):
         self.assertEqual(blade["use_preview"], {"base_cost": 1, "discount": 2, "cost": 0, "resource_cost": None})
         cut = moves["lin_qiu_void_cut"]
         self.assertEqual(cut["use_preview"], {"base_cost": 4, "cost": 2, "discount": 2,
-                                               "resource_cost": {"status": "隧道", "amount": 2, "available": 1}})
+                                               "resource_cost": {"status": "Tunnel", "amount": 2, "available": 1}})
         self.assertEqual(cut["effect_target"]["card"]["name"], "空断")
         self.assertEqual((cut["effect_target"]["zone"], cut["effect_target"]["side"]), ("hand", 1))
         old_fields = {k: v for k, v in cut.items() if k not in ("id", "effect_target", "use_preview")}

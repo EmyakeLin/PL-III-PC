@@ -141,7 +141,7 @@ class DisplayerTests(unittest.TestCase):
         printed = catalog["players"][0]["characters"][0]
         self.assertEqual([skill["cost"] for skill in printed["skills"]], [1, 2, 2, 3, 5])
         self.assertIn("翠流漂泊", [p["name"] for p in printed["passives"]])
-        self.assertTrue(any("拼点" in line for line in catalog["statuses"]["涡流"]))
+        self.assertTrue(any("拼点" in line for line in catalog["statuses"]["Vortex"]))
         first_die = printed["skills"][0]["dice"][0]
         self.assertEqual((first_die["type"], first_die["roll_max"]), ("slash", 6))
         self.assertTrue(any("命中" in entry for entry in first_die["entries"]))
@@ -150,9 +150,9 @@ class DisplayerTests(unittest.TestCase):
         self.assertTrue(game.auto_place_in_duel(player.side, actor.skills[0]))
         self.assertEqual(public.catalog(), catalog)
         first_die["entries"].clear()
-        catalog["statuses"]["涡流"].clear()
+        catalog["statuses"]["Vortex"].clear()
         self.assertTrue(public.catalog()["players"][0]["characters"][0]["skills"][0]["dice"][0]["entries"])
-        self.assertTrue(public.catalog()["statuses"]["涡流"])
+        self.assertTrue(public.catalog()["statuses"]["Vortex"])
 
     def test_reordering_a_private_deck_cannot_leak_through_other_fields(self):
         original, reordered = self.make_game(), self.make_game()
@@ -176,17 +176,17 @@ class DisplayerTests(unittest.TestCase):
         self.prepare_board(game)
         player = game.players[0]
         actor = player.characters[0]
-        actor.add_status("强壮", 2)
+        actor.add_status("Strength", 2)
         board_card = actor.skills[0]
         display = Displayer(game, viewer_side=player.side)
         before = display.snapshot()
         editable = display.snapshot()
         team = editable["players"][0]
-        team["characters"][0]["statuses"]["强壮"] = 50
+        team["characters"][0]["statuses"]["Strength"] = 50
         team["characters"][0]["shields"].clear()
         team["hand"][0]["dice"].clear()
         editable["duels"][0]["sides"][0]["cards"][0]["dice"][0]["type"] = "blank"
-        self.assertEqual(actor.statuses["强壮"], 2)
+        self.assertEqual(actor.statuses["Strength"], 2)
         self.assertEqual(board_card.dice[0]["type"], "slash")
         self.assertEqual(len(player.cardspace.hand.content[0].dice), 1)
         self.assertEqual(display.snapshot(), before)
@@ -197,7 +197,7 @@ class DisplayerTests(unittest.TestCase):
             game = self.make_game()
             self.prepare_board(game)
             actor = game.players[0].characters[0]
-            actor.add_status("强壮", 1)
+            actor.add_status("Strength", 1)
             game.context.register_entries(actor, [{
                 "trigger": "BEFORE RESOLVE_CLASH_SCORE", "operation": {
                     "op": "program", "code": ["$event.value_ref", 10, "VALUE_FLOOR"],
@@ -372,14 +372,14 @@ class DisplayerTests(unittest.TestCase):
         self.assertEqual([(f["name"], f["is_active_form"]) for f in v1_before["dual_forms"]],
                          [("战甲塑造", True), ("肃清引信", False)])
 
-        liu.add_status("战甲", 1)
+        liu.add_status("BattleArmor", 1)
         v1_after = Displayer(game, viewer_side=1).snapshot()["players"][0]["hand"][0]
         self.assertEqual((v1_after["name"], v1_after["active_form"], v1_after["active_form_label"]),
                          ("肃清引信", "armored", "战甲≥1"))
         self.assertEqual([(f["name"], f["is_active_form"]) for f in v1_after["dual_forms"]],
                          [("战甲塑造", False), ("肃清引信", True)])
 
-        lan.add_status("电叉·回环舞·活化", 1)
+        lan.add_status("ArcLoopDanceActive", 1)
         v2_after = Displayer(game, viewer_side=2).snapshot()["players"][1]["hand"][0]
         self.assertEqual((v2_after["active_form"], v2_after["active_form_label"]), ("active", "活化态"))
         self.assertEqual([f["is_active_form"] for f in v2_after["dual_forms"]], [False, True])

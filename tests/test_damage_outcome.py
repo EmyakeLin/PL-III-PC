@@ -147,7 +147,7 @@ class DamageOutcomeTests(unittest.TestCase):
         self.listen(self.target, "AFTER DAMAGE", lambda ctx: burst.append(
             (ctx.event["damage_die"], ctx.event["damage_amount"])),
             subject="target", when={"damage_cause": "裂血爆发"})
-        self.target.add_status("裂血", 6)
+        self.target.add_status("Bleed", 6)
         die, = self.play(["1物理"])
         self.assertEqual(self.damage, [(die, 1, True, True, 1)])
         self.assertEqual(burst, [(None, 1)])

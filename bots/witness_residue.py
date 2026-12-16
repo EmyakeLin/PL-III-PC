@@ -90,7 +90,7 @@ def choose_move(frame, moves):
     stored = actor.get("stored_dice", {}).get("余形", {})
     imprint = PRINTED_NAMES.get((stored.get("label") or "").split(" · ", 1)[0])
     defensive = (stored.get("die") or {}).get("type") in {"block", "evade"}
-    energy = actor["statuses"].get("能源", 0)
+    energy = actor["statuses"].get("Energy", 0)
     enemies = sum(c["alive"] for c in enemy["characters"])
     slots_opposed = [bool(next(s for s in slot["sides"] if s["side"] != side)["cards"]) for slot in frame["duels"]]
     placements = {m["card_id"]: m for m in moves if m["kind"] == "place"}

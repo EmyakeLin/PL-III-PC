@@ -30,6 +30,7 @@ import {
   mountStatusIcon,
   setStatusVisuals,
   getStatusColor,
+  statusLabel,
   drawShieldGlyph,
   drawLightStar,
   drawCostCrystal,
@@ -1613,7 +1614,7 @@ export class GameDirector {
         const baseText = (rl && rl.length ? rl.join('\n') : OFFICIAL_STATUS_RULES[n]) || '';
         const detailLines = Array.isArray(player.team_status_details?.[n]) ? player.team_status_details[n] : [];
         return {
-          name: `${n}（阵营）`,
+          name: `${statusLabel(n)}（阵营）`,
           value: v,
           burst: false,
           color: getStatusColor(n, theme.accent),
@@ -2447,9 +2448,9 @@ export class GameDirector {
           detailLines.push(`累计溢出：${ov.amount}${ov.threshold ? ` / ${ov.threshold}` : ''}`);
         }
         return {
-          name: n,
+          name: statusLabel(n),
           value: v,
-          burst: n === '裂血' && effBleedBurst,
+          burst: n === 'Bleed' && effBleedBurst,
           color: getStatusColor(n, INK.secondary),
           text: [baseText, ...detailLines].filter(Boolean).join('\n'),
         };
@@ -2461,7 +2462,7 @@ export class GameDirector {
       for (const [abName, abVal] of abilities) {
         const desc = this.state?.catalog?.ability_effects?.[abName] || '持续生效中的能力效果。';
         items.push({
-          name: `${abName}（能力）`,
+          name: `${statusLabel(abName)}（能力）`,
           value: abVal && abVal !== true ? abVal : 1,
           burst: false,
           color: theme.accent,
@@ -2484,7 +2485,7 @@ export class GameDirector {
       const { x, y } = badgeLayout.positions[index];
       const badgeY = row3Y + y;
       const col = getStatusColor(name, INK.secondary);
-      const burst = name === '裂血' && effBleedBurst;
+      const burst = name === 'Bleed' && effBleedBurst;
       const iconBox = new PIXI.Container();
       iconBox.position.set(x, badgeY);
       const ig = new PIXI.Graphics();
@@ -4472,7 +4473,7 @@ export class GameDirector {
           this.hoveredInfo = {
             kind: 'statuses',
             title: `状态词条 · ${stName}`,
-            items: [{ name: stName, value: '', burst: false, color: getStatusColor(stName, INK.secondary), text }],
+            items: [{ name: statusLabel(stName), value: '', burst: false, color: getStatusColor(stName, INK.secondary), text }],
             side: ax < w * 0.5 ? 1 : 2,
             y: Math.max(58, Math.min(h - 180, ay - 24)),
           };

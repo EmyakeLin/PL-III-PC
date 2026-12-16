@@ -372,8 +372,8 @@ class CombatTests(unittest.TestCase):
 
     def test_duel_start_bleed_uses_initiative_and_ends_match_immediately(self):
         self.a.hp = self.b.hp = 1
-        self.a.add_status("裂血", 3)
-        self.b.add_status("裂血", 3)
+        self.a.add_status("Bleed", 3)
+        self.b.add_status("Bleed", 3)
         self.slot([self.skill(self.a, "左", [])], [self.skill(self.b, "右", [])])
         events = self.play()
         self.assertIs(self.game.first_player, self.players[1])

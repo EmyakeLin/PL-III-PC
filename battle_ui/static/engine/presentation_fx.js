@@ -13,6 +13,7 @@ import {
   SHIELD_STYLE,
   SIDE_THEME,
   getStatusColor,
+  statusLabel,
 } from './design_system.js';
 
 const CIRCLED = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩', '⑪', '⑫'];
@@ -391,7 +392,7 @@ export function createPresentationFx(env) {
       } else if (ev.delta > 0) {
         three.triggerRipple(pos.x, pos.y, col);
       }
-      spawnFloater(pos.x, pos.y - 26, `${ev.status} ${sign}${ev.delta}`, col, 13, 'status');
+      spawnFloater(pos.x, pos.y - 26, `${statusLabel(ev.status)} ${sign}${ev.delta}`, col, 13, 'status');
     },
 
     shield_gain(ev) {
@@ -482,10 +483,10 @@ export function createPresentationFx(env) {
       const absorbedTotal = (ev.absorbed?.normal || 0) + (ev.absorbed?.reinforced || 0) + (ev.absorbed?.concept || 0);
       const erodedNormal = ev.eroded?.normal || 0;
       const erodedReinf = ev.eroded?.reinforced || 0;
-      const causeTag = ev.cause && !['attack', 'none'].includes(ev.cause) ? `${ev.cause} ` : '';
-      const causeColor = ev.cause === '烧伤' ? 0xd95724
-        : ev.cause === '爆燃' ? 0xc93832
-          : ev.cause === '裂血' ? 0xc43240 : 0xcf4330;
+      const causeTag = ev.cause && !['attack', 'none'].includes(ev.cause) ? `${statusLabel(ev.cause)} ` : '';
+      const causeColor = ev.cause === 'Burn' ? 0xd95724
+        : ev.cause === 'Deflagration' ? 0xc93832
+          : ev.cause === 'Bleed' ? 0xc43240 : 0xcf4330;
 
       if (absorbedTotal > 0) {
         audio.shieldBlock();
@@ -511,7 +512,7 @@ export function createPresentationFx(env) {
       }
 
       if (ev.hp_lost > 0) {
-        const isHeavy = ev.hp_lost >= 3 || (ev.multiplier && ev.multiplier > 1) || ev.cause === '爆燃';
+        const isHeavy = ev.hp_lost >= 3 || (ev.multiplier && ev.multiplier > 1) || ev.cause === 'Deflagration';
         audio.hitDamage(isHeavy);
         getMotion(ev.target_id, ev.target_side).recoil = 1.0;
         getMotion(ev.target_id, ev.target_side).hitFlash = 1.0;
@@ -834,7 +835,7 @@ export function createPresentationFx(env) {
         triggerShake(8, 0.3);
         three.emitShockwave(pos.x, pos.y, 0xd4223a);
       }
-      spawnFloater(pos.x, pos.y - 42, ev.triggered ? '致命失衡' : '失衡 +2', ev.triggered ? 0xd4223a : 0xbf9119, 17, ev.triggered ? 'heavy' : 'status');
+      spawnFloater(pos.x, pos.y - 42, ev.triggered ? statusLabel('FatalStagger') : statusLabel('Stagger') + ' +2', ev.triggered ? 0xd4223a : 0xbf9119, 17, ev.triggered ? 'heavy' : 'status');
     },
 
     card_replace(ev) {

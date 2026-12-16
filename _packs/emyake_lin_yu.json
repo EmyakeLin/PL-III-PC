@@ -1,31 +1,31 @@
 {
   "status_rules": {
-    "羽流·势": {
-      "icon_svg": "羽流·势.svg",
+    "PlumeMomentum": {"display_name": "羽流·势",
+      "icon_svg": "PlumeMomentum.svg",
       "description": "至多5。",
       "cap": 5,
       "polarity": "positive",
       "color": "#ec2892",
       "icon_path": "M 13.5 2.5 L 6.5 13 H 11.8 L 10.2 21.5 L 17.8 11 H 12.5 Z"
     },
-    "羽流·延攻": {
-      "icon_svg": "羽流·延攻.svg",
+    "PlumePursuit": {"display_name": "羽流·延攻",
+      "icon_svg": "PlumePursuit.svg",
       "description": "羽流剑术状态，最大3；\n进攻型骰子最终点数+X；\n存储裂伤伤害时，存储的数额增加X*50%。",
       "cap": 3,
       "polarity": "positive",
       "color": "#2563eb",
       "icon_path": "M 19.8 4.2 L 12.2 5.4 L 14.8 8 L 4.2 18.6 L 5.4 19.8 L 16 9.2 L 18.6 11.8 Z"
     },
-    "羽流·反制": {
-      "icon_svg": "羽流·反制.svg",
+    "PlumeCounter": {"display_name": "羽流·反制",
+      "icon_svg": "PlumeCounter.svg",
       "description": "羽流剑术状态，最大3；\n回合开始时，获得X/2（向上取整）次 置卡或换卡机会 与X个人费",
       "cap": 3,
       "polarity": "positive",
       "color": "#2563eb",
       "icon_path": "M 12 3 L 19 6.5 V 12.2 C 19 16.6 16 20.1 12 21.4 C 8 20.1 5 16.6 5 12.2 V 6.5 Z M 12 6.8 L 8.5 11.8 H 11.2 V 16.8 L 15.5 11.2 H 12.8 Z"
     },
-    "羽流·制衡": {
-      "icon_svg": "羽流·制衡.svg",
+    "PlumeBalance": {"display_name": "羽流·制衡",
+      "icon_svg": "PlumeBalance.svg",
       "description": "羽流剑术状态，最大3；\n施加的虚弱、束缚+X/2（向上取整）；施加的限制、造成的减费、弃卡效果的数值+X/2（向下取整）；\n即将拼点失败时，若差值不高于X，则改为拼点打平",
       "cap": 3,
       "polarity": "positive",
@@ -36,8 +36,8 @@
         "M 12 9 L 16 6 L 20 9 L 16 12 Z"
       ]
     },
-    "羽流·终": {
-      "icon_svg": "羽流·终.svg",
+    "PlumeFinale": {"display_name": "羽流·终",
+      "icon_svg": "PlumeFinale.svg",
       "description": "羽流剑术状态；\n每回合开始时，使X层铭刻折影化（至多持有8层折影化铭刻）；",
       "polarity": "positive",
       "color": "#2563eb",
@@ -46,30 +46,30 @@
         "M 12 7.5 L 13.8 12 L 12 16.5 L 10.2 12 Z"
       ]
     },
-    "铭刻": {
-      "icon_svg": "铭刻.svg",
+    "Inscription": {"display_name": "铭刻",
+      "icon_svg": "Inscription.svg",
       "description": "铭刻X：用于特定效果。折影化时，会变为折影化铭刻。",
       "polarity": "positive",
       "color": "#1d6fe8",
       "icon_path": "M 12 2.5 L 19.5 12 L 12 21.5 L 4.5 12 Z M 12 6.8 L 7.8 12 L 12 17.2 L 16.2 12 Z"
     },
-    "折影化铭刻": {
+    "FoldedInscription": {"display_name": "折影化铭刻",
       "description": "每层折影化铭刻提供1点额度，取得时立即计入可用铭刻。\n回合开始时补足本回合额度。\n消耗铭刻时，先扣剩余折影额度，再扣普通铭刻。\n回合结束时，清空剩余额度，保留折影化铭刻层数。",
       "color": "#7c3aed",
-      "icon_svg": "折影化铭刻.svg",
+      "icon_svg": "FoldedInscription.svg",
       "display_fields": [
         {"label":"本回合剩余额度","value":{"field":"$self.turn_state","key":"折影额度","default":0}},
-        {"label":"普通铭刻","value":{"op":"sub","left":{"field":"$self.statuses","key":"铭刻","default":0},"right":{"field":"$self.turn_state","key":"折影额度","default":0}}},
-        {"label":"可用铭刻（含额度）","value":{"field":"$self.statuses","key":"铭刻","default":0}}
+        {"label":"普通铭刻","value":{"op":"sub","left":{"field":"$self.statuses","key":"Inscription","default":0},"right":{"field":"$self.turn_state","key":"折影额度","default":0}}},
+        {"label":"可用铭刻（含额度）","value":{"field":"$self.statuses","key":"Inscription","default":0}}
       ],
       "global_entries": [{
         "trigger":"on_status_changed",
-        "when":[{"left":"$event.status","op":"eq","right":"折影化铭刻"},{"left":"$event.actual_delta","op":"lt","right":0}],
+        "when":[{"left":"$event.status","op":"eq","right":"FoldedInscription"},{"left":"$event.actual_delta","op":"lt","right":0}],
         "operation":{"op":"program","code":[
           "$event.target", "本回合已发折影", "$event.target.turn_state", "本回合已发折影", 0, "LOOKUP", "$event.current_stacks", "MIN", "SET_TURN_STATE",
           "$event.target.turn_state", "折影额度", 0, "LOOKUP", "$event.current_stacks", "SUB", 0, "MAX", "收回", "STORE",
           "$local.收回", 0, "GT", [
-            "$event.target", "铭刻", 0, "$local.收回", "SUB", "STATUS",
+            "$event.target", "Inscription", 0, "$local.收回", "SUB", "STATUS",
             "$event.target", "折影额度", "$event.current_stacks", "SET_TURN_STATE"
           ], "WHEN"
         ]}
@@ -82,12 +82,12 @@
         "M 14.5 3 L 20.5 12 L 14.5 21 L 11.8 17.5 L 16.2 12 L 11.8 6.5 Z"
       ]
     },
-    "裂伤": {
+    "Wound": {"display_name": "裂伤",
       "description": "裂伤X：至多25层；存储裂伤伤害（以小数伤害存储）；受到骰子造成的伤害时，裂伤伤害增加X/5（向下取整）*10%的伤害量。当裂伤达到25层时，承受等同于裂伤伤害向上取整数量的穿甲伤害，随后清空裂伤伤害并解除此效果。",
       "cap": 25,
       "polarity": "negative",
       "color": "#dc2626",
-      "icon_svg": "裂伤.svg",
+      "icon_svg": "Wound.svg",
       "display_fields": [
         {
           "label": "已存储伤害",
@@ -148,7 +148,7 @@
             ]
           },
           "when": [
-            {"left": "$event.status", "op": "eq", "right": "裂伤"},
+            {"left": "$event.status", "op": "eq", "right": "Wound"},
             {"left": "$event.current_stacks", "op": "eq", "right": 0}
           ]
         },
@@ -167,7 +167,7 @@
             ]
           },
           "when": [
-            {"left": "$event.status", "op": "eq", "right": "裂伤"},
+            {"left": "$event.status", "op": "eq", "right": "Wound"},
             {"left": "$event.current_stacks", "op": "eq", "right": 24}
           ],
           "subject": "any"
@@ -191,20 +191,20 @@
         }
       ]
     },
-    "折影": {
-      "icon_svg": "折影.svg",
+    "ShadowFold": {"display_name": "折影",
+      "icon_svg": "ShadowFold.svg",
       "description": "折影：对技能施加的状态效果；被施加此状态的技能被移出战斗，直到下一个技能被施加折影时，此技能重返战斗并回到所属方的牌堆底。",
       "polarity": "negative",
       "color": "#7c3aed"
     },
-    "裂伤拘束": {
+    "WoundRestraint": {"display_name": "裂伤拘束",
       "description": "裂伤拘束X：在裂伤即将达到25层时，限制为24层，随后消耗一层裂伤拘束；一轮内至多消耗一层裂伤拘束。",
       "polarity": "neutral",
       "color": "#d97706",
-      "icon_svg": "裂伤拘束.svg"
+      "icon_svg": "WoundRestraint.svg"
     },
-    "破甲": {
-      "icon_svg": "破甲.svg",
+    "ArmorBreak": {"display_name": "破甲",
+      "icon_svg": "ArmorBreak.svg",
       "cap": 1,
       "description": "无视全部护甲且无法持有护盾",
       "polarity": "negative",
@@ -216,13 +216,13 @@
     }
   },
   "status_entries": {
-    "羽流·延攻": [
+    "PlumePursuit": [
       {
         "description": "进攻型骰子最终点数+X；",
         "trigger": "BEFORE RESOLVE_FINAL_SCORE",
         "operation": {
           "op": "program",
-          "code": ["$self", "羽流·延攻", "STATUS_COUNT", "ADD"]
+          "code": ["$self", "PlumePursuit", "STATUS_COUNT", "ADD"]
         },
         "when": [
           {"left": "$event.die.is_attack", "op": "eq", "right": true}
@@ -230,20 +230,20 @@
         "subject": "source"
       }
     ],
-    "羽流·反制": [
+    "PlumeCounter": [
       {
         "description": "回合开始时，获得X/2（向上取整）次 置卡或换卡机会 与X个人费",
         "trigger": "on_turn_start",
         "operation": {
           "op": "program",
           "code": [
-            "$self", "置卡或换卡机会", "$self", "羽流·反制", "STATUS_COUNT", 1, "ADD", 2, "FLOOR_DIV", "ABILITY_EFFECT", "$self",
-            "$self", "羽流·反制", "STATUS_COUNT", "TURN_COST_ADD"
+            "$self", "PlaceOrReplaceCard", "$self", "PlumeCounter", "STATUS_COUNT", 1, "ADD", 2, "FLOOR_DIV", "ABILITY_EFFECT", "$self",
+            "$self", "PlumeCounter", "STATUS_COUNT", "TURN_COST_ADD"
           ]
         }
       }
     ],
-    "羽流·制衡": [
+    "PlumeBalance": [
       {
         "description": "即将拼点失败时，若差值不高于X，则改为拼点打平",
         "trigger": "before_clash_result",
@@ -256,7 +256,7 @@
           {
             "left": "$event.clash_difference",
             "op": "le",
-            "right": {"field": "$self.statuses", "key": "羽流·制衡", "default": 0}
+            "right": {"field": "$self.statuses", "key": "PlumeBalance", "default": 0}
           }
         ]
       },
@@ -266,12 +266,12 @@
         "operation": {
           "op": "program",
           "code": [
-            ["$self", "羽流·制衡", "STATUS_COUNT", 1, "ADD", 2, "FLOOR_DIV"],
+            ["$self", "PlumeBalance", "STATUS_COUNT", 1, "ADD", 2, "FLOOR_DIV"],
             "EVAL", "ADD"
           ]
         },
         "when": [
-          {"left": "$event.status", "op": "eq", "right": "虚弱"},
+          {"left": "$event.status", "op": "eq", "right": "Weakness"},
           {"left": "$pending.amount", "op": "gt", "right": 0}
         ],
         "subject": "source"
@@ -282,12 +282,12 @@
         "operation": {
           "op": "program",
           "code": [
-            ["$self", "羽流·制衡", "STATUS_COUNT", 1, "ADD", 2, "FLOOR_DIV"],
+            ["$self", "PlumeBalance", "STATUS_COUNT", 1, "ADD", 2, "FLOOR_DIV"],
             "EVAL", "ADD"
           ]
         },
         "when": [
-          {"left": "$event.status", "op": "eq", "right": "束缚"},
+          {"left": "$event.status", "op": "eq", "right": "Bind"},
           {"left": "$pending.amount", "op": "gt", "right": 0}
         ],
         "subject": "source"
@@ -298,26 +298,26 @@
         "operation": {
           "op": "program",
           "code": [
-            ["$self", "羽流·制衡", "STATUS_COUNT", 2, "FLOOR_DIV"],
+            ["$self", "PlumeBalance", "STATUS_COUNT", 2, "FLOOR_DIV"],
             "EVAL", "ADD"
           ]
         },
         "when": [
-          {"left": "$event.status", "op": "eq", "right": "限制"},
+          {"left": "$event.status", "op": "eq", "right": "Restriction"},
           {"left": "$pending.amount", "op": "gt", "right": 0}
         ],
         "subject": "source"
       }
     ],
-    "裂伤": [
+    "Wound": [
       {
         "description": "裂伤X：至多25层；存储裂伤伤害（以小数伤害存储）；受到骰子造成的伤害时，裂伤伤害增加X/5（向下取整）*10%的伤害量。当裂伤达到25层时，承受等同于裂伤伤害向上取整数量的穿甲伤害，随后清空裂伤伤害并解除此效果。",
         "trigger": "AFTER DAMAGE",
         "operation": {
           "op": "program",
           "code": [
-            "$self.rule_state", "裂伤存伤", 0, "LOOKUP", "$event.damage_amount", "$self", "裂伤",
-            "STATUS_COUNT", 5, "FLOOR_DIV", "MUL", 10, "$event.damage_die.card.character", "羽流·延攻", "STATUS_COUNT", 5,
+            "$self.rule_state", "裂伤存伤", 0, "LOOKUP", "$event.damage_amount", "$self", "Wound",
+            "STATUS_COUNT", 5, "FLOOR_DIV", "MUL", 10, "$event.damage_die.card.character", "PlumePursuit", "STATUS_COUNT", 5,
             "MUL", "ADD", "MUL", "ADD", "存伤", "STORE",
             "$self", "裂伤存伤", "$local.存伤", "SET_CHARACTER_STATE",
             "$self", "裂伤显示存伤",
@@ -339,24 +339,24 @@
         "trigger": "on_status_changed",
         "operation": {
           "op": "program",
-          "code": ["$event.target", "裂伤", "ACTIVATE_STATUS"]
+          "code": ["$event.target", "Wound", "ACTIVATE_STATUS"]
         },
         "when": [
-          {"left": "$event.status", "op": "eq", "right": "裂伤"},
+          {"left": "$event.status", "op": "eq", "right": "Wound"},
           {"left": "$event.current_stacks", "op": "ge", "right": 25}
         ]
       }
     ],
-    "裂伤拘束": [
+    "WoundRestraint": [
       {
         "description": "裂伤拘束X：在裂伤即将达到25层时，限制为24层，随后消耗一层裂伤拘束；一轮内至多消耗一层裂伤拘束。",
         "trigger": "BEFORE RESOLVE_STATUS_AMOUNT",
         "operation": {
           "op": "program",
           "code": [
-            "DUP", "$event.value_ref.maximum", "MIN", "$self", "裂伤", "STATUS_COUNT", "ADD", 25, "GE",
+            "DUP", "$event.value_ref.maximum", "MIN", "$self", "Wound", "STATUS_COUNT", "ADD", 25, "GE",
             [
-              "$event.value_ref", 24, "$self", "裂伤", "STATUS_COUNT", "SUB", 0, "MAX", "VALUE_CEILING",
+              "$event.value_ref", 24, "$self", "Wound", "STATUS_COUNT", "SUB", 0, "MAX", "VALUE_CEILING",
               {
                 "schedule": {
                   "event": "after_wound_applied",
@@ -368,9 +368,9 @@
                   "require_source_alive": false,
                   "require_target_alive": false,
                   "then": [
-                    "$event.scheduled.target", "裂伤拘束", "ROUND_TRIGGER_COUNT", 1, "LT",
+                    "$event.scheduled.target", "WoundRestraint", "ROUND_TRIGGER_COUNT", 1, "LT",
                     [
-                      "$event.scheduled.target", "裂伤拘束", "RECORD_ROUND_TRIGGER", "$event.scheduled.target", "裂伤拘束", 1,
+                      "$event.scheduled.target", "WoundRestraint", "RECORD_ROUND_TRIGGER", "$event.scheduled.target", "WoundRestraint", 1,
                       "SPEND_STATUS"
                     ],
                     "WHEN"
@@ -386,13 +386,13 @@
           ]
         },
         "when": [
-          {"left": "$event.status", "op": "eq", "right": "裂伤"},
+          {"left": "$event.status", "op": "eq", "right": "Wound"},
           {"left": "$pending.amount", "op": "gt", "right": 0}
         ],
         "subject": "target"
       }
     ],
-    "破甲": [
+    "ArmorBreak": [
       {
         "protection": true,
         "description": "无视全部护甲且无法持有护盾",
@@ -458,31 +458,31 @@
         "subject": "target"
       }
     ],
-    "羽流·终": [
+    "PlumeFinale": [
       {
         "description": "每回合开始时，使X层铭刻折影化（至多持有8层折影化铭刻）；",
         "trigger": "on_turn_start",
         "operation": {
           "op": "program",
           "code": [
-            "$self", "羽流·终", "STATUS_COUNT", 8, "$self", "折影化铭刻", "STATUS_COUNT", "SUB", "MIN", "$self", "铭刻",
+            "$self", "PlumeFinale", "STATUS_COUNT", 8, "$self", "FoldedInscription", "STATUS_COUNT", "SUB", "MIN", "$self", "Inscription",
             "STATUS_COUNT", "$self.turn_state", "折影额度", 0, "LOOKUP", "SUB", 0, "MAX", "MIN", "转化", "STORE", "$local.转化",
             0, "GT",
             [
-              "$self", "折影化铭刻", "$local.转化", {"call":"STATUS","with":{"converts_marks":true}}
+              "$self", "FoldedInscription", "$local.转化", {"call":"STATUS","with":{"converts_marks":true}}
             ],
             "WHEN"
           ]
         }
       }
     ],
-    "折影化铭刻": [
+    "FoldedInscription": [
       {
         "description": "每层折影化铭刻提供1点额度，取得时立即计入可用铭刻。",
         "trigger": "on_status_changed",
         "subject": "target",
         "when": [
-          {"left":"$event.status","op":"eq","right":"折影化铭刻"},
+          {"left":"$event.status","op":"eq","right":"FoldedInscription"},
           {"left":"$event.actual_delta","op":"gt","right":0}
         ],
         "operation": {"op":"program","code":[
@@ -491,7 +491,7 @@
             "$event.converts_marks", [
               "$event.actual_delta"
             ], [
-              "$self", "铭刻", "$event.actual_delta", {"call":"STATUS","result":"actual_delta","default":0}
+              "$self", "Inscription", "$event.actual_delta", {"call":"STATUS","result":"actual_delta","default":0}
             ], "IF_ELSE", "新增额度", "STORE",
             "$self", "折影额度", "$self.turn_state", "折影额度", 0, "LOOKUP", "$local.新增额度", "ADD", "SET_TURN_STATE"
           ], "WHEN"
@@ -503,11 +503,11 @@
         "operation": {
           "op": "program",
           "code": [
-            "$self", "折影化铭刻", "STATUS_COUNT", "$self.turn_state", "本回合已发折影", 0, "LOOKUP", "SUB", 0, "MAX", "旧折影",
+            "$self", "FoldedInscription", "STATUS_COUNT", "$self.turn_state", "本回合已发折影", 0, "LOOKUP", "SUB", 0, "MAX", "旧折影",
             "STORE", "$local.旧折影", 0, "GT",
             [
-              "$self", "本回合已发折影", "$self", "折影化铭刻", "STATUS_COUNT", "SET_TURN_STATE",
-              "$self", "铭刻", "$local.旧折影",
+              "$self", "本回合已发折影", "$self", "FoldedInscription", "STATUS_COUNT", "SET_TURN_STATE",
+              "$self", "Inscription", "$local.旧折影",
               {"call": "STATUS", "result": "actual_delta", "default": 0},
               "补充", "STORE", "$self", "折影额度", "$self.turn_state", "折影额度", 0, "LOOKUP", "$local.补充", "ADD",
               "SET_TURN_STATE"
@@ -527,7 +527,7 @@
           ]
         },
         "when": [
-          {"left": "$event.status", "op": "eq", "right": "铭刻"},
+          {"left": "$event.status", "op": "eq", "right": "Inscription"},
           {"left": "$event.actual_delta", "op": "lt", "right": 0}
         ],
         "subject": "target"
@@ -540,7 +540,7 @@
           "code": [
             "$self.turn_state", "折影额度", 0, "LOOKUP", 0, "GT",
             [
-              "$self", "铭刻", 0, "$self.turn_state", "折影额度", 0, "LOOKUP", "SUB", "STATUS", "$self", "折影额度", 0,
+              "$self", "Inscription", 0, "$self.turn_state", "折影额度", 0, "LOOKUP", "SUB", "STATUS", "$self", "折影额度", 0,
               "SET_TURN_STATE"
             ],
             "WHEN"
@@ -549,7 +549,7 @@
       }
     ]
   },
-  "turn_end_statuses": ["破甲"],
+  "turn_end_statuses": ["ArmorBreak"],
   "characters": [
     {
       "id": "emyake_lin_yu",
@@ -569,7 +569,7 @@
               "trigger": "on_turn_start",
               "operation": {
                 "op": "program",
-                "code": ["$self", "羽流·势", 2, "STATUS"]
+                "code": ["$self", "PlumeMomentum", 2, "STATUS"]
               }
             },
             {
@@ -578,16 +578,16 @@
               "authority": "最高话语权",
               "operation": {
                 "op": "program",
-                "code": ["$event.card", "羽流用势", "$self", "羽流·势", "STATUS_COUNT", "SET_SKILL_STATE"]
+                "code": ["$event.card", "羽流用势", "$self", "PlumeMomentum", "STATUS_COUNT", "SET_SKILL_STATE"]
               },
               "when": [
                 {
-                  "left": {"field": "$self.statuses", "key": "羽流·势", "default": 0},
+                  "left": {"field": "$self.statuses", "key": "PlumeMomentum", "default": 0},
                   "op": "gt",
                   "right": 0
                 },
                 {
-                  "left": {"field": "$self.statuses", "key": "羽流·势", "default": 0},
+                  "left": {"field": "$self.statuses", "key": "PlumeMomentum", "default": 0},
                   "op": "eq",
                   "right": "$event.card.cost"
                 }
@@ -634,7 +634,7 @@
                 {"left": "$event.die.type", "op": "eq", "right": "slash"},
                 {"left": "$event.die.use_state.羽流首斩候选", "op": "eq", "right": true}
               ],
-              "operation": {"op": "program", "code": ["羽流首斩结算", {"literal": {"剑术": "羽流·延攻"}}, "PUBLISH"]}
+              "operation": {"op": "program", "code": ["羽流首斩结算", {"literal": {"剑术": "PlumePursuit"}}, "PUBLISH"]}
             },
             {
               "description": "-【拼点失败】获得1层羽流·反制并抽取羽流·势层数一半（向上取整）数量的卡牌",
@@ -645,7 +645,7 @@
                 {"left": "$event.die.type", "op": "eq", "right": "slash"},
                 {"left": "$event.die.use_state.羽流首斩候选", "op": "eq", "right": true}
               ],
-              "operation": {"op": "program", "code": ["羽流首斩结算", {"literal": {"剑术": "羽流·反制"}}, "PUBLISH"]}
+              "operation": {"op": "program", "code": ["羽流首斩结算", {"literal": {"剑术": "PlumeCounter"}}, "PUBLISH"]}
             },
             {
               "description": "-不属于上述两种情况：获得1层羽流·制衡并获得羽流·势层数一半（向上取整）数量的护盾",
@@ -656,7 +656,7 @@
                 {"left": "$event.die.type", "op": "eq", "right": "slash"},
                 {"left": "$event.die.use_state.羽流首斩候选", "op": "eq", "right": true}
               ],
-              "operation": {"op": "program", "code": ["羽流首斩结算", {"literal": {"剑术": "羽流·制衡"}}, "PUBLISH"]}
+              "operation": {"op": "program", "code": ["羽流首斩结算", {"literal": {"剑术": "PlumeBalance"}}, "PUBLISH"]}
             },
             {
               "description": "-不属于上述两种情况：获得1层羽流·制衡并获得羽流·势层数一半（向上取整）数量的护盾",
@@ -671,7 +671,7 @@
                 "op": "program",
                 "code": [
                   "$event.card.dice", ["$event.item.type", "slash", "EQ"], "FILTER", "FIRST", "$event.die.data", "IS",
-                  ["羽流首斩结算", {"literal": {"剑术": "羽流·制衡"}}, "PUBLISH"], "WHEN"
+                  ["羽流首斩结算", {"literal": {"剑术": "PlumeBalance"}}, "PUBLISH"], "WHEN"
                 ]
               }
             },
@@ -686,7 +686,7 @@
                 {"left": "$event.clash_result", "op": "eq", "right": null},
                 {"left": "$event.hit_index", "op": "eq", "right": 1}
               ],
-              "operation": {"op": "program", "code": ["羽流首斩结算", {"literal": {"剑术": "羽流·制衡"}}, "PUBLISH"]}
+              "operation": {"op": "program", "code": ["羽流首斩结算", {"literal": {"剑术": "PlumeBalance"}}, "PUBLISH"]}
             },
             {
               "description": "-不属于上述两种情况：获得1层羽流·制衡并获得羽流·势层数一半（向上取整）数量的护盾",
@@ -698,7 +698,7 @@
                 {"left": "$event.clash_result", "op": "eq", "right": null},
                 {"left": "$event.die.hit_index", "op": "eq", "right": 0}
               ],
-              "operation": {"op": "program", "code": ["羽流首斩结算", {"literal": {"剑术": "羽流·制衡"}}, "PUBLISH"]}
+              "operation": {"op": "program", "code": ["羽流首斩结算", {"literal": {"剑术": "PlumeBalance"}}, "PUBLISH"]}
             },
             {
               "description": "成功触发上述效果并获取了羽流剑术状态后，消耗全部羽流·势。",
@@ -713,18 +713,18 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "$event.剑术", "STATUS_COUNT", 3, "GE", ["羽流·终"], ["$event.剑术"], "IF_ELSE", "剑术", "STORE",
+                  "$self", "$event.剑术", "STATUS_COUNT", 3, "GE", ["PlumeFinale"], ["$event.剑术"], "IF_ELSE", "剑术", "STORE",
                   "$self", "$local.剑术", 1, {"call": "STATUS", "result": "actual_delta", "default": 0}, 0, "GT",
                   [
                     "$event.card", "羽流已结算", true, "SET_SKILL_STATE",
-                    "$self.statuses", "羽流·势", null, "LOOKUP", "势", "STORE", "$local.势",
+                    "$self.statuses", "PlumeMomentum", null, "LOOKUP", "势", "STORE", "$local.势",
                     [
                       "$local.势", 1, "ADD", 2, "FLOOR_DIV", "份数", "STORE",
-                      "$event.剑术", "羽流·延攻", "EQ", ["$self", "强壮", "$local.份数", "STATUS"],
+                      "$event.剑术", "PlumePursuit", "EQ", ["$self", "Strength", "$local.份数", "STATUS"],
                       [
-                        "$event.剑术", "羽流·反制", "EQ", ["$player", "$local.份数", "DRAW"],
+                        "$event.剑术", "PlumeCounter", "EQ", ["$player", "$local.份数", "DRAW"],
                         ["$self", "normal", "$local.份数", "SHIELD"], "IF_ELSE"
-                      ], "IF_ELSE", "$self", "羽流·势", "all", "SPEND_STATUS"
+                      ], "IF_ELSE", "$self", "PlumeMomentum", "all", "SPEND_STATUS"
                     ], "WHEN"
                   ], "WHEN"
                 ]
@@ -737,10 +737,10 @@
                 "op": "program",
                 "code": [
                   {
-                    "literal": ["羽流·延攻", "羽流·反制", "羽流·制衡"]
+                    "literal": ["PlumePursuit", "PlumeCounter", "PlumeBalance"]
                   },
                   "$event.status", "CONTAINS",
-                  ["$self", "羽流·终", 1, "STATUS"],
+                  ["$self", "PlumeFinale", 1, "STATUS"],
                   "WHEN"
                 ]
               },
@@ -760,7 +760,7 @@
               "trigger": "on_battle_start",
               "operation": {
                 "op": "program",
-                "code": ["$self", "铭刻", 3, "STATUS"]
+                "code": ["$self", "Inscription", 3, "STATUS"]
               }
             },
             {
@@ -769,16 +769,16 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "铭刻", "$self", "羽流·延攻", "STATUS_COUNT", 3, "GE",
+                  "$self", "Inscription", "$self", "PlumePursuit", "STATUS_COUNT", 3, "GE",
                   [1],
                   [0],
-                  "IF_ELSE", "$self", "羽流·反制", "STATUS_COUNT", 3, "GE",
+                  "IF_ELSE", "$self", "PlumeCounter", "STATUS_COUNT", 3, "GE",
                   [1],
                   [0],
-                  "IF_ELSE", "ADD", "$self", "羽流·制衡", "STATUS_COUNT", 3, "GE",
+                  "IF_ELSE", "ADD", "$self", "PlumeBalance", "STATUS_COUNT", 3, "GE",
                   [1],
                   [0],
-                  "IF_ELSE", "ADD", "$self", "羽流·终", "STATUS_COUNT", 3, "GE",
+                  "IF_ELSE", "ADD", "$self", "PlumeFinale", "STATUS_COUNT", 3, "GE",
                   [1],
                   [0],
                   "IF_ELSE", "ADD", 3, "MIN", 1, "ADD", "STATUS"
@@ -831,9 +831,9 @@
                             "then": {
                               "op": "program",
                               "code": [
-                                "$self", "铭刻", "STATUS_COUNT", 4, "GE", "$self.turn_state", "闪回识破次数", 0, "LOOKUP", 2, "LT", "AND",
+                                "$self", "Inscription", "STATUS_COUNT", 4, "GE", "$self.turn_state", "闪回识破次数", 0, "LOOKUP", 2, "LT", "AND",
                                 [
-                                  "$self", "铭刻", "STATUS_COUNT", 12, "LE",
+                                  "$self", "Inscription", "STATUS_COUNT", 12, "LE",
                                   [
                                     {
                                       "literal": {
@@ -846,7 +846,7 @@
                                             "then": {
                                               "op": "program",
                                               "code": [
-                                                "$self", "铭刻", 4,
+                                                "$self", "Inscription", 4,
                                                 {
                                                   "call": "SPEND_STATUS",
                                                   "result": "result",
@@ -872,7 +872,7 @@
                                     "CHOOSE_OPTION"
                                   ],
                                   [
-                                    "$self", "铭刻", 4,
+                                    "$self", "Inscription", 4,
                                     {
                                       "call": "SPEND_STATUS",
                                       "result": "result",
@@ -902,9 +902,9 @@
                     "CHOOSE_OPTION"
                   ],
                   [
-                    "$self", "铭刻", "STATUS_COUNT", 4, "GE", "$self.turn_state", "闪回识破次数", 0, "LOOKUP", 2, "LT", "AND",
+                    "$self", "Inscription", "STATUS_COUNT", 4, "GE", "$self.turn_state", "闪回识破次数", 0, "LOOKUP", 2, "LT", "AND",
                     [
-                      "$self", "铭刻", "STATUS_COUNT", 12, "LE",
+                      "$self", "Inscription", "STATUS_COUNT", 12, "LE",
                       [
                         {
                           "literal": {
@@ -917,7 +917,7 @@
                                 "then": {
                                   "op": "program",
                                   "code": [
-                                    "$self", "铭刻", 4,
+                                    "$self", "Inscription", 4,
                                     {
                                       "call": "SPEND_STATUS",
                                       "result": "result",
@@ -943,7 +943,7 @@
                         "CHOOSE_OPTION"
                       ],
                       [
-                        "$self", "铭刻", 4,
+                        "$self", "Inscription", 4,
                         {
                           "call": "SPEND_STATUS",
                           "result": "result",
@@ -992,10 +992,10 @@
                 "code": [1, "ADD"]
               },
               "when": [
-                {"left": "$event.status", "op": "eq", "right": "裂伤"},
+                {"left": "$event.status", "op": "eq", "right": "Wound"},
                 {"left": "$pending.amount", "op": "gt", "right": 0},
                 {
-                  "left": {"field": "$self.statuses", "key": "铭刻", "default": 0},
+                  "left": {"field": "$self.statuses", "key": "Inscription", "default": 0},
                   "op": "ge",
                   "right": 8
                 },
@@ -1009,7 +1009,7 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "DUP", "$event.value_ref.maximum", "MIN", "$event.target", "裂伤", "STATUS_COUNT", "ADD", 25, "GE",
+                  "DUP", "$event.value_ref.maximum", "MIN", "$event.target", "Wound", "STATUS_COUNT", "ADD", 25, "GE",
                   [
                     "DUP", "裂伤增量", "STORE",
                     {
@@ -1024,7 +1024,7 @@
                               "op": "program",
                               "code": [
                                 "$event.die", "锋破间之心命中", "$event.hit_index", 0, "COALESCE", "SET_DIE_STATE", "$event.die", "锋破间之心目标",
-                                "$event.target", "SET_DIE_STATE", "$event.target", "裂伤", 24, "$event.target", "裂伤", "STATUS_COUNT", "SUB",
+                                "$event.target", "SET_DIE_STATE", "$event.target", "Wound", 24, "$event.target", "Wound", "STATUS_COUNT", "SUB",
                                 0, "MAX",
                                 {
                                   "call": "STATUS",
@@ -1040,7 +1040,7 @@
                             "then": {
                               "op": "program",
                               "code": [
-                                "$event.target", "裂伤", "$local.裂伤增量",
+                                "$event.target", "Wound", "$local.裂伤增量",
                                 {
                                   "call": "STATUS",
                                   "with": {"wound_adjusted": true}
@@ -1059,7 +1059,7 @@
               },
               "subject": "source",
               "when": [
-                {"left": "$event.status", "op": "eq", "right": "裂伤"},
+                {"left": "$event.status", "op": "eq", "right": "Wound"},
                 {"left": "$event.die.is_attack", "op": "eq", "right": true},
                 {"left": "$event.wound_adjusted", "op": "ne", "right": true},
                 {"left": "$event.die.card.character", "op": "eq", "right": "$self"},
@@ -1075,11 +1075,11 @@
               "trigger": "BEFORE RESOLVE_STATUS_AMOUNT",
               "operation": {
                 "op": "program",
-                "code": ["$event.value_ref", 24, "$event.target", "裂伤", "STATUS_COUNT", "SUB", 0, "MAX", "VALUE_CEILING"]
+                "code": ["$event.value_ref", 24, "$event.target", "Wound", "STATUS_COUNT", "SUB", 0, "MAX", "VALUE_CEILING"]
               },
               "subject": "source",
               "when": [
-                {"left": "$event.status", "op": "eq", "right": "裂伤"},
+                {"left": "$event.status", "op": "eq", "right": "Wound"},
                 {"left": "$event.die.is_attack", "op": "eq", "right": true},
                 {
                   "left": {"field": "$event.die.use_state", "key": "锋破间之心目标", "default": null},
@@ -1246,7 +1246,7 @@
                   "trigger": "on_dice_hit",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target", "裂伤", 2, "STATUS"]
+                    "code": ["$event.target", "Wound", 2, "STATUS"]
                   }
                 },
                 {
@@ -1254,7 +1254,7 @@
                   "trigger": "on_clash_win",
                   "operation": {
                     "op": "program",
-                    "code": ["$self", "羽流·延攻", 1, "STATUS"]
+                    "code": ["$self", "PlumePursuit", 1, "STATUS"]
                   }
                 },
                 {
@@ -1262,7 +1262,7 @@
                   "trigger": "on_clash_lose",
                   "operation": {
                     "op": "program",
-                    "code": ["$self", "羽流·反制", 1, "STATUS"]
+                    "code": ["$self", "PlumeCounter", 1, "STATUS"]
                   }
                 },
                 {
@@ -1270,7 +1270,7 @@
                   "trigger": "on_clash_draw",
                   "operation": {
                     "op": "program",
-                    "code": ["$self", "羽流·制衡", 1, "STATUS"]
+                    "code": ["$self", "PlumeBalance", 1, "STATUS"]
                   }
                 },
                 {
@@ -1278,7 +1278,7 @@
                   "trigger": "after_dice_use",
                   "operation": {
                     "op": "program",
-                    "code": ["$self", "羽流·制衡", 1, "STATUS"]
+                    "code": ["$self", "PlumeBalance", 1, "STATUS"]
                   },
                   "when": [
                     {"left": "$event.clash_result", "op": "eq", "right": null}
@@ -1345,7 +1345,7 @@
               "trigger": "on_skill_use",
               "operation": {
                 "op": "program",
-                "code": ["$self", "铭刻", 1, "STATUS", "$self", "normal", 1, "SHIELD"]
+                "code": ["$self", "Inscription", 1, "STATUS", "$self", "normal", 1, "SHIELD"]
               }
             },
             {
@@ -1357,7 +1357,7 @@
                 "code": [
                   "$event", {"field": "card", "default": null}, "$owner", "IS",
                   "$event", {"field": "target", "default": null}, "AND",
-                  ["$event.target", "裂伤", "STATUS_COUNT", 8, "FLOOR_DIV", 3, "MIN", "ADD"],
+                  ["$event.target", "Wound", "STATUS_COUNT", 8, "FLOOR_DIV", 3, "MIN", "ADD"],
                   "WHEN"
                 ]
               }
@@ -1392,9 +1392,9 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$self", "铭刻", 1, "STATUS",
-                      "$event.target", "虚弱", 1, "STATUS",
-                      "$event.target", "裂伤", "STATUS_COUNT", 16, "GE",
+                      "$self", "Inscription", 1, "STATUS",
+                      "$event.target", "Weakness", 1, "STATUS",
+                      "$event.target", "Wound", "STATUS_COUNT", 16, "GE",
                       ["$player", 1, "DRAW"],
                       "WHEN"
                     ]
@@ -1419,8 +1419,8 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$event.card", "$self", "羽流·延攻", "STATUS_COUNT", "$self", "羽流·反制", "STATUS_COUNT", "ADD", "$self", "羽流·制衡",
-                  "STATUS_COUNT", "ADD", "$self", "羽流·终", "STATUS_COUNT", "ADD", 3, "FLOOR_DIV", 3, "MIN", "SKILL_LEVEL_ADD"
+                  "$event.card", "$self", "PlumePursuit", "STATUS_COUNT", "$self", "PlumeCounter", "STATUS_COUNT", "ADD", "$self", "PlumeBalance",
+                  "STATUS_COUNT", "ADD", "$self", "PlumeFinale", "STATUS_COUNT", "ADD", 3, "FLOOR_DIV", 3, "MIN", "SKILL_LEVEL_ADD"
                 ]
               }
             }
@@ -1437,8 +1437,8 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "裂伤", 1, "STATUS",
-                      "$event.target", "裂伤", "STATUS_COUNT", 8, "GE",
+                      "$event.target", "Wound", 1, "STATUS",
+                      "$event.target", "Wound", "STATUS_COUNT", 8, "GE",
                       ["$self", "normal", 1, "SHIELD"],
                       "WHEN"
                     ]
@@ -1459,8 +1459,8 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "裂伤", 1, "STATUS",
-                      "$event.target", "裂伤", "STATUS_COUNT", 8, "GE",
+                      "$event.target", "Wound", 1, "STATUS",
+                      "$event.target", "Wound", "STATUS_COUNT", 8, "GE",
                       ["$self", "normal", 1, "SHIELD"],
                       "WHEN"
                     ]
@@ -1482,10 +1482,10 @@
                     "op": "program",
                     "code": [
                       "$event.die", "本次可消耗铭刻", 1, "SET_DIE_STATE", "$event.die", "本次选用铭刻", 0, "SET_DIE_STATE",
-                      "$event.die.use_state", "本次可消耗铭刻", 0, "LOOKUP", 0, "GT", "$self", "铭刻", "STATUS_COUNT",
+                      "$event.die.use_state", "本次可消耗铭刻", 0, "LOOKUP", 0, "GT", "$self", "Inscription", "STATUS_COUNT",
                       "$event.die.use_state", "本次可消耗铭刻", 0, "LOOKUP", "GE", "AND",
                       [
-                        "$self", "铭刻", "STATUS_COUNT", "$self.rule_state", "铭刻选择上限", -1, "LOOKUP", "LE",
+                        "$self", "Inscription", "STATUS_COUNT", "$self.rule_state", "铭刻选择上限", -1, "LOOKUP", "LE",
                         [
                           {
                             "literal": {
@@ -1524,7 +1524,7 @@
                     "code": [
                       "$event.die.use_state", "本次选用铭刻", 0, "LOOKUP", "n", "STORE", "$local.n", 0, "GT",
                       [
-                        "$self", "铭刻", "$local.n",
+                        "$self", "Inscription", "$local.n",
                         {
                           "call": "SPEND_STATUS",
                           "result": "result",
@@ -1536,7 +1536,7 @@
                       "IF_ELSE", "实付", "STORE",
                       "$event.target",
                       0, "$local.实付", "ADD",
-                      "$event.target", "裂伤", "STATUS_COUNT", 12, "FLOOR_DIV", 2, "MIN", "ADD",
+                      "$event.target", "Wound", "STATUS_COUNT", 12, "FLOOR_DIV", 2, "MIN", "ADD",
                       "pierce", "$event.die.type", "DAMAGE"
                     ],
                     "damage_part": true
@@ -1573,7 +1573,7 @@
                         "$local.当前技能", "out_of_combat",
                         {"call": "MOVE_CARD", "result": "result", "default": 0},
                         [
-                          "$local.当前技能", "折影", true, "SET_SKILL_STATE", "折影施加",
+                          "$local.当前技能", "ShadowFold", true, "SET_SKILL_STATE", "折影施加",
                           {
                             "literal": {}
                           },
@@ -1591,7 +1591,7 @@
                               "then": [
                                 "$event.scheduled.target", "$event.scheduled.target.deck_name",
                                 {"call": "MOVE_CARD", "result": "result", "default": 0},
-                                ["$event.scheduled.target", "折影", false, "SET_SKILL_STATE"],
+                                ["$event.scheduled.target", "ShadowFold", false, "SET_SKILL_STATE"],
                                 "WHEN"
                               ],
                               "when": [],
@@ -1658,7 +1658,7 @@
                   "trigger": "on_clash_win",
                   "operation": {
                     "op": "program",
-                    "code": ["$self", "铭刻", 1, "STATUS"]
+                    "code": ["$self", "Inscription", 1, "STATUS"]
                   }
                 }
               ],
@@ -1674,7 +1674,7 @@
                   "trigger": "on_clash_win",
                   "operation": {
                     "op": "program",
-                    "code": ["$self", "铭刻", 1, "STATUS"]
+                    "code": ["$self", "Inscription", 1, "STATUS"]
                   }
                 }
               ],
@@ -1708,10 +1708,10 @@
                     "op": "program",
                     "code": [
                       "$event.die", "本次可消耗铭刻", 1, "SET_DIE_STATE", "$event.die", "本次选用铭刻", 0, "SET_DIE_STATE",
-                      "$event.die.use_state", "本次可消耗铭刻", 0, "LOOKUP", 0, "GT", "$self", "铭刻", "STATUS_COUNT",
+                      "$event.die.use_state", "本次可消耗铭刻", 0, "LOOKUP", 0, "GT", "$self", "Inscription", "STATUS_COUNT",
                       "$event.die.use_state", "本次可消耗铭刻", 0, "LOOKUP", "GE", "AND",
                       [
-                        "$self", "铭刻", "STATUS_COUNT", "$self.rule_state", "铭刻选择上限", -1, "LOOKUP", "LE",
+                        "$self", "Inscription", "STATUS_COUNT", "$self.rule_state", "铭刻选择上限", -1, "LOOKUP", "LE",
                         [
                           {
                             "literal": {
@@ -1750,7 +1750,7 @@
                     "code": [
                       "$event.die.use_state", "本次选用铭刻", 0, "LOOKUP", "n", "STORE", "$local.n", 0, "GT",
                       [
-                        "$self", "铭刻", "$local.n",
+                        "$self", "Inscription", "$local.n",
                         {
                           "call": "SPEND_STATUS",
                           "result": "result",
@@ -1769,7 +1769,7 @@
                   "trigger": "on_dice_hit",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target", "裂伤", 2, "STATUS", "$self", 1, "HEAL"]
+                    "code": ["$event.target", "Wound", 2, "STATUS", "$self", 1, "HEAL"]
                   }
                 }
               ],
@@ -1822,7 +1822,7 @@
                           "uses": 1,
                           "require_source_alive": false,
                           "require_target_alive": false,
-                          "then": ["$event.scheduled.target", "限制", "$event.scheduled.capture.amount", "STATUS"],
+                          "then": ["$event.scheduled.target", "Restriction", "$event.scheduled.capture.amount", "STATUS"],
                           "when": [],
                           "capture": {"amount": 1}
                         }
@@ -1880,7 +1880,7 @@
                   "trigger": "on_dice_hit",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target", "裂伤", 3, "STATUS"]
+                    "code": ["$event.target", "Wound", 3, "STATUS"]
                   }
                 }
               ],
@@ -1947,11 +1947,11 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.die", "本次可消耗铭刻", "$self", "铭刻", "STATUS_COUNT", "SET_DIE_STATE", "$event.die", "本次选用铭刻", 0,
-                      "SET_DIE_STATE", "$event.die.use_state", "本次可消耗铭刻", 0, "LOOKUP", 0, "GT", "$self", "铭刻", "STATUS_COUNT",
+                      "$event.die", "本次可消耗铭刻", "$self", "Inscription", "STATUS_COUNT", "SET_DIE_STATE", "$event.die", "本次选用铭刻", 0,
+                      "SET_DIE_STATE", "$event.die.use_state", "本次可消耗铭刻", 0, "LOOKUP", 0, "GT", "$self", "Inscription", "STATUS_COUNT",
                       "$event.die.use_state", "本次可消耗铭刻", 0, "LOOKUP", "GE", "AND",
                       [
-                        "$self", "铭刻", "STATUS_COUNT", "$self.rule_state", "铭刻选择上限", -1, "LOOKUP", "LE",
+                        "$self", "Inscription", "STATUS_COUNT", "$self.rule_state", "铭刻选择上限", -1, "LOOKUP", "LE",
                         [
                           {
                             "literal": {
@@ -1990,7 +1990,7 @@
                     "code": [
                       "$event.die.use_state", "本次选用铭刻", 0, "LOOKUP", "n", "STORE", "$local.n", 0, "GT",
                       [
-                        "$self", "铭刻", "all",
+                        "$self", "Inscription", "all",
                         {
                           "call": "SPEND_STATUS",
                           "result": "result",
@@ -2000,7 +2000,7 @@
                       ],
                       [0],
                       "IF_ELSE", "实付", "STORE", "$event.target", 2, "$local.实付", 2, "FLOOR_DIV", "$local.实付", 0, "GT",
-                      ["$self", "羽流·终", "STATUS_COUNT", 3, "MIN", "ADD"],
+                      ["$self", "PlumeFinale", "STATUS_COUNT", 3, "MIN", "ADD"],
                       "WHEN", "ADD", "concept", "$event.die.type", "DAMAGE"
                     ],
                     "damage_part": true
@@ -2032,7 +2032,7 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$event.card", "$self", "铭刻", "STATUS_COUNT", 4, "FLOOR_DIV", "$self", "羽流·终", "STATUS_COUNT", "ADD",
+                  "$event.card", "$self", "Inscription", "STATUS_COUNT", 4, "FLOOR_DIV", "$self", "PlumeFinale", "STATUS_COUNT", "ADD",
                   "SKILL_LEVEL_ADD"
                 ]
               }
@@ -2050,7 +2050,7 @@
                   "trigger": "on_dice_hit",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target", "裂伤", 2, "STATUS"]
+                    "code": ["$event.target", "Wound", 2, "STATUS"]
                   }
                 },
                 {
@@ -2076,7 +2076,7 @@
                   "trigger": "on_dice_hit",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target", "裂伤", 2, "STATUS"]
+                    "code": ["$event.target", "Wound", 2, "STATUS"]
                   }
                 },
                 {
@@ -2102,11 +2102,11 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.die", "本次可消耗铭刻", "$self", "铭刻", "STATUS_COUNT", "$event.card.use_state", "前骰命中", 0, "LOOKUP", "MIN",
+                      "$event.die", "本次可消耗铭刻", "$self", "Inscription", "STATUS_COUNT", "$event.card.use_state", "前骰命中", 0, "LOOKUP", "MIN",
                       "SET_DIE_STATE", "$event.die", "本次选用铭刻", 0, "SET_DIE_STATE", "$event.die.use_state", "本次可消耗铭刻", 0, "LOOKUP",
-                      0, "GT", "$self", "铭刻", "STATUS_COUNT", "$event.die.use_state", "本次可消耗铭刻", 0, "LOOKUP", "GE", "AND",
+                      0, "GT", "$self", "Inscription", "STATUS_COUNT", "$event.die.use_state", "本次可消耗铭刻", 0, "LOOKUP", "GE", "AND",
                       [
-                        "$self", "铭刻", "STATUS_COUNT", "$self.rule_state", "铭刻选择上限", -1, "LOOKUP", "LE",
+                        "$self", "Inscription", "STATUS_COUNT", "$self.rule_state", "铭刻选择上限", -1, "LOOKUP", "LE",
                         [
                           {
                             "literal": [
@@ -2177,7 +2177,7 @@
                     "code": [
                       "$event.die.use_state", "本次选用铭刻", 0, "LOOKUP", "n", "STORE", "$local.n", 0, "GT",
                       [
-                        "$self", "铭刻", "$local.n",
+                        "$self", "Inscription", "$local.n",
                         {
                           "call": "SPEND_STATUS",
                           "result": "result",
@@ -2198,9 +2198,9 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$player", 1, "DRAW", "$event.target", "裂伤", 2, "STATUS", "$event.die.use_state", "末骰实付", 0, "LOOKUP", 0,
+                      "$player", 1, "DRAW", "$event.target", "Wound", 2, "STATUS", "$event.die.use_state", "末骰实付", 0, "LOOKUP", 0,
                       "GT",
-                      ["$event.target", "裂伤", "$event.die.use_state", "末骰实付", 0, "LOOKUP", "STATUS"],
+                      ["$event.target", "Wound", "$event.die.use_state", "末骰实付", 0, "LOOKUP", "STATUS"],
                       "WHEN"
                     ]
                   }
@@ -2249,7 +2249,7 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "裂伤", 4, "STATUS",
+                      "$event.target", "Wound", 4, "STATUS",
                       {
                         "schedule": {
                           "event": "on_turn_prepared",
@@ -2260,7 +2260,7 @@
                           "uses": 1,
                           "require_source_alive": false,
                           "require_target_alive": false,
-                          "then": ["$event.scheduled.target", "束缚", "$event.scheduled.capture.amount", "STATUS"],
+                          "then": ["$event.scheduled.target", "Bind", "$event.scheduled.capture.amount", "STATUS"],
                           "when": [],
                           "capture": {"amount": 1}
                         }
@@ -2284,7 +2284,7 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$self", "铭刻", 1, "STATUS",
+                      "$self", "Inscription", 1, "STATUS",
                       {
                         "schedule": {
                           "event": "on_turn_prepared",
@@ -2295,7 +2295,7 @@
                           "uses": 1,
                           "require_source_alive": false,
                           "require_target_alive": false,
-                          "then": ["$event.scheduled.target", "限制", "$event.scheduled.capture.amount", "STATUS"],
+                          "then": ["$event.scheduled.target", "Restriction", "$event.scheduled.capture.amount", "STATUS"],
                           "when": [],
                           "capture": {"amount": 1}
                         }
@@ -2333,7 +2333,7 @@
                       "operation": {
                         "op": "program",
                         "code": [
-                          "$event.target", "裂伤", 4, "STATUS",
+                          "$event.target", "Wound", 4, "STATUS",
                           {
                             "schedule": {
                               "event": "on_turn_prepared",
@@ -2344,7 +2344,7 @@
                               "uses": 1,
                               "require_source_alive": false,
                               "require_target_alive": false,
-                              "then": ["$event.scheduled.target", "束缚", "$event.scheduled.capture.amount", "STATUS"],
+                              "then": ["$event.scheduled.target", "Bind", "$event.scheduled.capture.amount", "STATUS"],
                               "when": [],
                               "capture": {"amount": 1}
                             }
@@ -2366,7 +2366,7 @@
                       "operation": {
                         "op": "program",
                         "code": [
-                          "$self", "铭刻", 1, "STATUS",
+                          "$self", "Inscription", 1, "STATUS",
                           {
                             "schedule": {
                               "event": "on_turn_prepared",
@@ -2377,7 +2377,7 @@
                               "uses": 1,
                               "require_source_alive": false,
                               "require_target_alive": false,
-                              "then": ["$event.scheduled.target", "限制", "$event.scheduled.capture.amount", "STATUS"],
+                              "then": ["$event.scheduled.target", "Restriction", "$event.scheduled.capture.amount", "STATUS"],
                               "when": [],
                               "capture": {"amount": 1}
                             }
@@ -2395,7 +2395,7 @@
                   "trigger": "on_skill_use",
                   "operation": {
                     "op": "program",
-                    "code": ["$self", "铭刻", -2, "STATUS"]
+                    "code": ["$self", "Inscription", -2, "STATUS"]
                   }
                 },
                 {
@@ -2480,7 +2480,7 @@
               "trigger": "on_skill_use",
               "when": [
                 {
-                  "left": {"field": "$self.statuses", "key": "铭刻", "default": 0},
+                  "left": {"field": "$self.statuses", "key": "Inscription", "default": 0},
                   "op": "ge",
                   "right": 3
                 }
@@ -2488,7 +2488,7 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "铭刻", "STATUS_COUNT", "$self.rule_state", "铭刻选择上限", -1, "LOOKUP", "LE",
+                  "$self", "Inscription", "STATUS_COUNT", "$self.rule_state", "铭刻选择上限", -1, "LOOKUP", "LE",
                   [
                     {
                       "literal": {
@@ -2501,7 +2501,7 @@
                             "then": {
                               "op": "program",
                               "code": [
-                                "$self", "铭刻", 3,
+                                "$self", "Inscription", 3,
                                 {
                                   "call": "SPEND_STATUS",
                                   "result": "paid_in_full",
@@ -2525,7 +2525,7 @@
                     "CHOOSE_OPTION"
                   ],
                   [
-                    "$self", "铭刻", 3,
+                    "$self", "Inscription", 3,
                     {
                       "call": "SPEND_STATUS",
                       "result": "paid_in_full",
@@ -2640,7 +2640,7 @@
                             "$self.turn_state", "$local.seq", false, "LOOKUP", "NOT",
                             [
                               "$self", "$local.seq", true, "SET_TURN_STATE",
-                              "$self", "羽流·终", 1, "STATUS"
+                              "$self", "PlumeFinale", 1, "STATUS"
                             ],
                             "WHEN"
                           ],
@@ -2673,7 +2673,7 @@
                                   "$event.scheduled.source.turn_state", "$event.scheduled.capture.seq", false, "LOOKUP", "NOT", "AND",
                                   [
                                     "$event.scheduled.source", "$event.scheduled.capture.seq", true, "SET_TURN_STATE",
-                                    "$event.scheduled.source", "羽流·终", 1, "STATUS"
+                                    "$event.scheduled.source", "PlumeFinale", 1, "STATUS"
                                   ],
                                   "WHEN"
                                 ],
@@ -2794,7 +2794,7 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "suppress_dice_increases", true, "SET_TURN_STATE", "$event.target", "破甲", 1, "STATUS",
+                      "$event.target", "suppress_dice_increases", true, "SET_TURN_STATE", "$event.target", "ArmorBreak", 1, "STATUS",
                       "$event.target", "normal", 0, "$event.target", "normal", "SHIELD_COUNT", "SUB", "SHIELD", "$event.target",
                       "reinforced", 0, "$event.target", "reinforced", "SHIELD_COUNT", "SUB", "SHIELD", "$event.target", "concept",
                       0, "$event.target", "concept", "SHIELD_COUNT", "SUB", "SHIELD",
@@ -2808,7 +2808,7 @@
                           "uses": 1,
                           "require_source_alive": false,
                           "require_target_alive": false,
-                          "then": ["$event.scheduled.target", "限制", "$event.scheduled.capture.amount", "STATUS"],
+                          "then": ["$event.scheduled.target", "Restriction", "$event.scheduled.capture.amount", "STATUS"],
                           "when": [],
                           "capture": {"amount": 1}
                         }
@@ -2841,10 +2841,10 @@
               "trigger": "BEFORE RESOLVE_STATUS_AMOUNT",
               "operation": {
                 "op": "program",
-                "code": ["$event.value_ref", 24, "$event.target", "裂伤", "STATUS_COUNT", "SUB", 0, "MAX", "VALUE_CEILING"]
+                "code": ["$event.value_ref", 24, "$event.target", "Wound", "STATUS_COUNT", "SUB", 0, "MAX", "VALUE_CEILING"]
               },
               "when": [
-                {"left": "$event.status", "op": "eq", "right": "裂伤"},
+                {"left": "$event.status", "op": "eq", "right": "Wound"},
                 {"left": "$pending.amount", "op": "gt", "right": 0}
               ],
               "subject": "any",
@@ -2856,7 +2856,7 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$event.target", "裂伤",
+                  "$event.target", "Wound",
                   {
                     "call": "ACTIVATE_STATUS",
                     "with": {"burst_grade": "concept"}
@@ -2865,7 +2865,7 @@
               },
               "when": [
                 {
-                  "left": {"field": "$event.target.statuses", "key": "裂伤", "default": 0},
+                  "left": {"field": "$event.target.statuses", "key": "Wound", "default": 0},
                   "op": "eq",
                   "right": 24
                 }
@@ -2884,7 +2884,7 @@
                   "trigger": "on_dice_hit",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target", "裂伤", 4, "STATUS"]
+                    "code": ["$event.target", "Wound", 4, "STATUS"]
                   }
                 }
               ],
@@ -2902,7 +2902,7 @@
                   "trigger": "on_dice_hit",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target", "裂伤", 4, "STATUS"]
+                    "code": ["$event.target", "Wound", 4, "STATUS"]
                   }
                 }
               ],
@@ -2920,7 +2920,7 @@
                   "trigger": "on_dice_hit",
                   "operation": {
                     "op": "program",
-                    "code": ["$event.target", "裂伤", 2, "STATUS"]
+                    "code": ["$event.target", "Wound", 2, "STATUS"]
                   }
                 },
                 {
@@ -2929,14 +2929,14 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$self", "羽流·终", "STATUS_COUNT", 2, "MIN",
+                      "$self", "PlumeFinale", "STATUS_COUNT", 2, "MIN",
                       [true],
-                      ["$event.die", "full", "羽流·终", "QUEUE_HIT"],
+                      ["$event.die", "full", "PlumeFinale", "QUEUE_HIT"],
                       "REPEAT_WHILE"
                     ]
                   },
                   "when": [
-                    {"left": "$event.hit_origin", "op": "ne", "right": "羽流·终"}
+                    {"left": "$event.hit_origin", "op": "ne", "right": "PlumeFinale"}
                   ]
                 }
               ],
@@ -2955,10 +2955,10 @@
                     "op": "program",
                     "code": [
                       "$event.die", "本次可消耗铭刻", 3, "SET_DIE_STATE", "$event.die", "本次选用铭刻", 0, "SET_DIE_STATE",
-                      "$event.die.use_state", "本次可消耗铭刻", 0, "LOOKUP", 0, "GT", "$self", "铭刻", "STATUS_COUNT",
+                      "$event.die.use_state", "本次可消耗铭刻", 0, "LOOKUP", 0, "GT", "$self", "Inscription", "STATUS_COUNT",
                       "$event.die.use_state", "本次可消耗铭刻", 0, "LOOKUP", "GE", "AND",
                       [
-                        "$self", "铭刻", "STATUS_COUNT", "$self.rule_state", "铭刻选择上限", -1, "LOOKUP", "LE",
+                        "$self", "Inscription", "STATUS_COUNT", "$self.rule_state", "铭刻选择上限", -1, "LOOKUP", "LE",
                         [
                           {
                             "literal": {
@@ -2997,7 +2997,7 @@
                     "code": [
                       "$event.die.use_state", "本次选用铭刻", 0, "LOOKUP", "n", "STORE", "$local.n", 0, "GT",
                       [
-                        "$self", "铭刻", "$local.n",
+                        "$self", "Inscription", "$local.n",
                         {
                           "call": "SPEND_STATUS",
                           "result": "result",
@@ -3020,8 +3020,8 @@
                   "operation": {
                     "op": "program",
                     "code": [
-                      "$event.target", "裂伤", 6, "STATUS", "$self", "羽流·终", "STATUS_COUNT", 0, "GT",
-                      ["$event.target", "裂伤拘束", "$self", "羽流·终", "STATUS_COUNT", "STATUS"],
+                      "$event.target", "Wound", 6, "STATUS", "$self", "PlumeFinale", "STATUS_COUNT", 0, "GT",
+                      ["$event.target", "WoundRestraint", "$self", "PlumeFinale", "STATUS_COUNT", "STATUS"],
                       "WHEN"
                     ]
                   }

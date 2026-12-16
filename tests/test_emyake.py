@@ -23,6 +23,7 @@ class EmyakeTests(unittest.TestCase):
     def setUp(self, *, allies=()):
         self.left, self.right = Player(1, "林羽方"), Player(2, "陪练方")
         self.game = Game([self.left, self.right], rng=random.Random(151))
+        self.game.status_rules.update({key: {} for key in ('RestoreEntry', 'PracticeUse', 'ExternalEffect', 'HitMarker', 'ClashReward')})
         self.game.first_player = self.left
         dummy = dict(id="dummy", name="陪练", rank="NORMAL", max_hp=100, skills=[])
         self.game.deploy_rosters([[self.spec, *allies], [dummy]])
@@ -76,7 +77,7 @@ class EmyakeTests(unittest.TestCase):
         self.fail("交锋未能结束")
 
     def test_roster_and_all_printed_programs(self):
-        self.assertEqual((self.actor.max_hp,self.actor.statuses["铭刻"]), (12,3))
+        self.assertEqual((self.actor.max_hp,self.actor.statuses["Inscription"]), (12,3))
         self.assertEqual((len(self.left.cardspace.draw.content),len(self.left.cardspace.out_of_combat.content)),(11,1))
         for card in self.cards.values():
             for face in (card.data, *card.data.get("forms", {}).values()):
@@ -95,7 +96,7 @@ class EmyakeTests(unittest.TestCase):
         for die in card.instantiated_dice:
             self.assertEqual((die.type, die.clash_result, die.win_branch_skipped, die.landed_hits),
                              ("blank", "win", True, 0))
-        self.assertNotIn("裂伤", self.enemy.statuses)
+        self.assertNotIn("Wound", self.enemy.statuses)
 
     def test_die_blanking_preserves_each_listener_by_rank_and_initiative(self):
         for first, expected in ((self.left, ["high", "highest"]), (self.right, ["high", "highest"])):
@@ -174,38 +175,38 @@ class EmyakeTests(unittest.TestCase):
         for scores,hits,choice,paid in cases:
             with self.subTest(scores=scores,choice=choice):
                 self.setUp()
-                self.status(self.actor,'铭刻',6)
+                self.status(self.actor,'Inscription',6)
                 card=self.fight('流华幻影',scores,choose=lambda _:choice,ignore_range=3)
                 last_hit=scores[2]<0
                 self.assertEqual(card.use_state.get('前骰命中',0),hits)
-                self.assertEqual(self.actor.statuses['铭刻'],6-paid)
+                self.assertEqual(self.actor.statuses['Inscription'],6-paid)
                 self.assertEqual(100-self.enemy.hp,hits+last_hit+paid)
-                self.assertEqual(self.enemy.statuses.get('裂伤',0),2*hits+2*last_hit+paid)
+                self.assertEqual(self.enemy.statuses.get('Wound',0),2*hits+2*last_hit+paid)
 
     def test_folded_credit_and_shield_cleanup(self):
-        self.status(self.actor,'羽流·终',4)
-        self.status(self.actor,'铭刻',12)
+        self.status(self.actor,'PlumeFinale',4)
+        self.status(self.actor,'Inscription',12)
         self.ctx.dispatch_pipeline('on_turn_start')
-        self.assertEqual((self.actor.statuses['折影化铭刻'],self.actor.statuses['铭刻']),(4,14))
-        self.ctx.eval_block([self.actor,'铭刻',2,OpCode.SPEND_STATUS])
+        self.assertEqual((self.actor.statuses['FoldedInscription'],self.actor.statuses['Inscription']),(4,14))
+        self.ctx.eval_block([self.actor,'Inscription',2,OpCode.SPEND_STATUS])
         self.assertEqual(self.actor.turn_state['折影额度'],2)
         self.actor.add_shield('normal',4)
         self.actor.hp=8
         self.game.finish_turn()
         self.assertEqual((self.actor.shield,self.actor.hp),(3,9))
-        self.assertEqual((self.actor.statuses['铭刻'],self.actor.statuses['折影化铭刻']),(10,4))
+        self.assertEqual((self.actor.statuses['Inscription'],self.actor.statuses['FoldedInscription']),(10,4))
         self.game.start_turn()
         self.ctx.dispatch_pipeline('on_turn_start')
-        self.assertEqual(self.actor.statuses['折影化铭刻'],8)
+        self.assertEqual(self.actor.statuses['FoldedInscription'],8)
         self.assertEqual(self.actor.turn_state['折影额度'],8)
 
     def test_folded_credit_offers_flashback_and_is_spent_before_ordinary_marks(self):
         for choice, uses, total, credit in (("counter", 1, 0, 0), (None, 0, 4, 3)):
             with self.subTest(choice=choice):
                 self.setUp()
-                self.status(self.actor, "铭刻", 1)
-                self.actor.add_status("折影化铭刻", 3)
-                self.assertEqual(Displayer._status_details(self.actor)["折影化铭刻"],
+                self.status(self.actor, "Inscription", 1)
+                self.actor.add_status("FoldedInscription", 3)
+                self.assertEqual(Displayer._status_details(self.actor)["FoldedInscription"],
                                  ["本回合剩余额度：3", "普通铭刻：1", "可用铭刻（含额度）：4"])
                 offers = []
                 def decide(prompt):
@@ -215,41 +216,41 @@ class EmyakeTests(unittest.TestCase):
                 self.start_duel(decide)
                 self.assertEqual(sum("单方面攻击" in title for title in offers), 1)
                 self.assertEqual(self.actor.turn_state.get("闪回识破次数", 0), uses)
-                self.assertEqual(self.actor.statuses.get("铭刻", 0), total)
+                self.assertEqual(self.actor.statuses.get("Inscription", 0), total)
                 self.assertEqual(self.actor.turn_state["折影额度"], credit)
-                self.assertEqual(self.actor.statuses["折影化铭刻"], 3)
+                self.assertEqual(self.actor.statuses["FoldedInscription"], 3)
                 if not uses:
-                    self.ctx.eval_block([self.actor, "铭刻", 2, OpCode.SPEND_STATUS])
-                    self.assertEqual((self.actor.statuses["铭刻"], self.actor.turn_state["折影额度"]), (2, 1))
+                    self.ctx.eval_block([self.actor, "Inscription", 2, OpCode.SPEND_STATUS])
+                    self.assertEqual((self.actor.statuses["Inscription"], self.actor.turn_state["折影额度"]), (2, 1))
                     self.game.finish_turn()
-                    self.assertEqual(self.actor.statuses["铭刻"], 1)
+                    self.assertEqual(self.actor.statuses["Inscription"], 1)
 
     def test_folded_marks_refresh_once_and_only_grant_accepted_stacks(self):
-        self.status(self.actor, "铭刻", 1)
-        self.actor.add_status("折影化铭刻", 7)
-        self.actor.add_status("折影化铭刻", 5)
-        self.assertEqual((self.actor.statuses["铭刻"], self.actor.turn_state["折影额度"]), (9, 8))
-        self.ctx.eval_block([self.actor, "铭刻", 5, OpCode.SPEND_STATUS])
-        self.actor.add_status("折影化铭刻", -2)
-        self.assertEqual((self.actor.statuses["铭刻"], self.actor.turn_state["折影额度"]), (4, 3))
-        self.actor.add_status("铭刻", -1)
-        self.assertEqual((self.actor.statuses["铭刻"], self.actor.turn_state["折影额度"]), (3, 2))
+        self.status(self.actor, "Inscription", 1)
+        self.actor.add_status("FoldedInscription", 7)
+        self.actor.add_status("FoldedInscription", 5)
+        self.assertEqual((self.actor.statuses["Inscription"], self.actor.turn_state["折影额度"]), (9, 8))
+        self.ctx.eval_block([self.actor, "Inscription", 5, OpCode.SPEND_STATUS])
+        self.actor.add_status("FoldedInscription", -2)
+        self.assertEqual((self.actor.statuses["Inscription"], self.actor.turn_state["折影额度"]), (4, 3))
+        self.actor.add_status("Inscription", -1)
+        self.assertEqual((self.actor.statuses["Inscription"], self.actor.turn_state["折影额度"]), (3, 2))
         self.game.finish_turn()
         self.game.start_turn()
         self.ctx.dispatch_pipeline("on_turn_start")
-        self.assertEqual((self.actor.statuses["铭刻"], self.actor.turn_state["折影额度"]), (8, 6))
-        self.actor.add_status("折影化铭刻", -6)
-        self.assertEqual((self.actor.statuses["铭刻"], self.actor.turn_state["折影额度"]), (2, 0))
+        self.assertEqual((self.actor.statuses["Inscription"], self.actor.turn_state["折影额度"]), (8, 6))
+        self.actor.add_status("FoldedInscription", -6)
+        self.assertEqual((self.actor.statuses["Inscription"], self.actor.turn_state["折影额度"]), (2, 0))
 
     def test_flashback_uses_remaining_credit_for_threshold_and_turn_limit(self):
         for normal, folded, spent, used, prompts, count in (
                 (1, 3, 1, 0, 0, 0), (1, 3, 0, 2, 0, 2), (9, 3, 0, 1, 1, 2), (10, 3, 0, 1, 0, 2)):
             with self.subTest(normal=normal, spent=spent, used=used):
                 self.setUp()
-                self.status(self.actor, "铭刻", normal)
-                self.actor.add_status("折影化铭刻", folded)
+                self.status(self.actor, "Inscription", normal)
+                self.actor.add_status("FoldedInscription", folded)
                 if spent:
-                    self.ctx.eval_block([self.actor, "铭刻", spent, OpCode.SPEND_STATUS])
+                    self.ctx.eval_block([self.actor, "Inscription", spent, OpCode.SPEND_STATUS])
                 self.actor.turn_state["闪回识破次数"] = used
                 offered = []
                 def accept(prompt):
@@ -261,32 +262,32 @@ class EmyakeTests(unittest.TestCase):
                 self.assertEqual(self.actor.turn_state["闪回识破次数"], count)
 
     def test_storage_rounding_damage_credit_and_restraint(self):
-        self.status(self.actor,'羽流·延攻',1)
-        self.status(self.enemy,'裂伤',10)
+        self.status(self.actor,'PlumePursuit',1)
+        self.status(self.enemy,'Wound',10)
         die=self.cards['流华幻影'].get_current_die(self.game)
         self.ctx.stack.extend([self.enemy,5,'normal','slash'])
         self.ctx.execute_op(OpCode.DAMAGE,damage_die=die)
         self.assertEqual(self.enemy.rule_state['裂伤存伤'],150)
         self.ctx.eval_block([self.enemy,1,'pierce','none',OpCode.DAMAGE])
         self.assertEqual(self.enemy.rule_state['裂伤存伤'],150)
-        self.status(self.enemy,'裂伤',20)
-        self.status(self.enemy,'裂伤拘束',2)
+        self.status(self.enemy,'Wound',20)
+        self.status(self.enemy,'WoundRestraint',2)
         for _ in range(2):
-            self.ctx.eval_block([self.enemy,'裂伤',5,OpCode.STATUS])
-            self.assertEqual((self.enemy.statuses['裂伤'],self.enemy.statuses['裂伤拘束']),(24,1))
+            self.ctx.eval_block([self.enemy,'Wound',5,OpCode.STATUS])
+            self.assertEqual((self.enemy.statuses['Wound'],self.enemy.statuses['WoundRestraint']),(24,1))
         self.enemy.begin_dice_round()
-        self.ctx.eval_block([self.enemy,'裂伤',5,OpCode.STATUS])
-        self.assertNotIn('裂伤拘束',self.enemy.statuses)
-        self.ctx.eval_block([self.enemy,'裂伤',1,OpCode.STATUS])
-        self.assertNotIn('裂伤',self.enemy.statuses)
+        self.ctx.eval_block([self.enemy,'Wound',5,OpCode.STATUS])
+        self.assertNotIn('WoundRestraint',self.enemy.statuses)
+        self.ctx.eval_block([self.enemy,'Wound',1,OpCode.STATUS])
+        self.assertNotIn('Wound',self.enemy.statuses)
         self.assertEqual((self.enemy.rule_state['裂伤存伤'],self.enemy.hp),(0,92))
 
         # Verify 5-stack tiers (20 and 24 both give 40%) and 3-stack 羽流·延攻 (250% * 40% = 100% of damage).
         for wounds, expected_store in ((4, 0), (8, 125), (10, 250), (20, 500), (24, 500)):
             with self.subTest(wounds=wounds):
                 self.setUp()
-                self.status(self.actor, "羽流·延攻", 3)
-                self.status(self.enemy, "裂伤", wounds)
+                self.status(self.actor, "PlumePursuit", 3)
+                self.status(self.enemy, "Wound", wounds)
                 d = self.cards["流华幻影"].get_current_die(self.game)
                 self.ctx.stack.extend([self.enemy, 5, "normal", "slash"])
                 self.ctx.execute_op(OpCode.DAMAGE, damage_die=d)
@@ -328,23 +329,23 @@ class EmyakeTests(unittest.TestCase):
                         (13,False,None,1,9),(0,True,'free',0,0),(0,False,None,0,0)]:
             with self.subTest(marks=marks,free=free,choice=choice):
                 self.setUp()
-                self.status(self.actor,'铭刻',marks)
+                self.status(self.actor,'Inscription',marks)
                 self.actor.turn_state['纯粹之心迎击']=free
                 self.game.place_in_duel(2,self.opposition([0]),0)
                 self.start_duel(lambda _:choice)
                 flashed=[e for k,e in self.events if k=='skill_used' and e['card']=='闪回识破']
                 self.assertEqual(len(flashed),int(uses>0 or free))
                 self.assertEqual(self.actor.turn_state.get('闪回识破次数',0),uses)
-                self.assertEqual(self.actor.statuses.get('铭刻',0),left)
+                self.assertEqual(self.actor.statuses.get('Inscription',0),left)
                 if flashed:
-                    self.assertGreaterEqual(self.enemy.statuses.get('裂伤',0),2)
-                    self.assertNotIn('羽流·势',self.actor.statuses)
-                    self.assertEqual(self.actor.statuses.get('羽流·制衡'),1)
+                    self.assertGreaterEqual(self.enemy.statuses.get('Wound',0),2)
+                    self.assertNotIn('PlumeMomentum',self.actor.statuses)
+                    self.assertEqual(self.actor.statuses.get('PlumeBalance'),1)
 
     def test_folding_returns_exact_card_and_seals_next_turn(self):
         card=self.cards['折影吞噬']
         def face_turn():
-            entry=dict(trigger='on_skill_use',operation={'op':'program','code':['$self','对练使用',1,'STATUS']})
+            entry=dict(trigger='on_skill_use',operation={'op':'program','code':['$self','PracticeUse',1,'STATUS']})
             foe=self.opposition([-100],ignore_range=3,entries=[entry])
             self.game.place_in_duel(1,card,0)
             self.game.place_in_duel(2,foe,0)
@@ -356,58 +357,58 @@ class EmyakeTests(unittest.TestCase):
         self.game.finish_turn()
         self.game.start_turn()
         second=face_turn()
-        self.assertEqual(self.enemy.statuses.get('对练使用'),1)
+        self.assertEqual(self.enemy.statuses.get('PracticeUse'),1)
         self.assertIn(second,self.right.cardspace.out_of_combat.content)
         self.assertIs(self.right.cardspace.draw.content[-1],first)
 
     def test_sharp_heart_and_stance_results(self):
         for choice,stacks,used in [('hold',24,True),('allow',0,False)]:
             self.setUp()
-            self.status(self.enemy,'裂伤',24)
+            self.status(self.enemy,'Wound',24)
             self.fight('羽流剑反',choose=lambda _:choice)
-            self.assertEqual(self.enemy.statuses.get('裂伤',0),stacks)
+            self.assertEqual(self.enemy.statuses.get('Wound',0),stacks)
             self.assertEqual(self.actor.turn_state.get('锋破间之心已用',False),used)
-        for score,key in [(-100,'羽流·延攻'),(100,'羽流·反制')]:
+        for score,key in [(-100,'PlumePursuit'),(100,'PlumeCounter')]:
             self.setUp()
-            self.status(self.actor,'羽流·势',2)
+            self.status(self.actor,'PlumeMomentum',2)
             self.fight('虚空障壁',[score]*4)
-            self.assertNotIn('羽流·势',self.actor.statuses)
+            self.assertNotIn('PlumeMomentum',self.actor.statuses)
             self.assertEqual(self.actor.statuses.get(key),1)
         self.setUp()
-        self.status(self.actor,'羽流·势',2)
-        self.status(self.actor,'羽流·制衡',3)
+        self.status(self.actor,'PlumeMomentum',2)
+        self.status(self.actor,'PlumeBalance',3)
         self.fight('虚空障壁')
-        self.assertEqual(self.actor.statuses.get('羽流·终'),1)
-        self.assertNotIn('羽流·势',self.actor.statuses)
+        self.assertEqual(self.actor.statuses.get('PlumeFinale'),1)
+        self.assertNotIn('PlumeMomentum',self.actor.statuses)
 
     def test_status_catalog_shows_each_printed_rule_once(self):
         catalog = Displayer(self.game).catalog()["statuses"]
-        for name in ("羽流·势", "羽流·延攻", "羽流·反制", "羽流·制衡", "羽流·终",
-                     "裂伤", "裂伤拘束", "铭刻", "折影化铭刻", "折影", "破甲"):
+        for name in ("PlumeMomentum", "PlumePursuit", "PlumeCounter", "PlumeBalance", "PlumeFinale",
+                     "Wound", "WoundRestraint", "Inscription", "FoldedInscription", "ShadowFold", "ArmorBreak"):
             with self.subTest(name=name):
                 self.assertEqual(catalog[name], [self.spec["status_rules"][name]["description"]])
-        self.assertTrue(any("回合结束" in line for line in catalog["涡流"]))
+        self.assertTrue(any("回合结束" in line for line in catalog["Vortex"]))
 
     def test_solo_stance_settles_before_the_first_slash_hits_or_returns_to_hand(self):
         for name, stacks, shield in [("折影吞噬", 2, 1), ("折影交织", 5, 3),
                                      ("折影交织", 4, 0)]:
             with self.subTest(card=name, stacks=stacks):
                 self.setUp()
-                self.status(self.actor, "羽流·势", stacks)
+                self.status(self.actor, "PlumeMomentum", stacks)
                 at_hit = []
                 resolve_hit = self.ctx.resolve_hit
 
                 def observe(**event):
                     if event["card"] is self.cards[name] and event["die"].position == 1:
                         actor = Displayer(self.game).snapshot()["players"][0]["characters"][0]
-                        at_hit.append((actor["statuses"].get("羽流·势"), actor["statuses"].get("羽流·制衡"),
+                        at_hit.append((actor["statuses"].get("PlumeMomentum"), actor["statuses"].get("PlumeBalance"),
                                        actor["shields"]["normal"]))
                     return resolve_hit(**event)
 
                 with patch.object(self.ctx, "resolve_hit", side_effect=observe):
                     card = self.fight(name)
                 self.assertEqual(at_hit, [(None, 1, shield)] if shield else [(stacks, None, 0)])
-                spent = [e["amount"] for k, e in self.events if k == "status_spent" and e["name"] == "羽流·势"]
+                spent = [e["amount"] for k, e in self.events if k == "status_spent" and e["name"] == "PlumeMomentum"]
                 self.assertEqual(spent, [stacks] if shield else [])
                 if name == "折影吞噬":
                     self.assertIn(card, self.left.cardspace.hand.content)
@@ -416,7 +417,7 @@ class EmyakeTests(unittest.TestCase):
         for stacks, expected_roll in [(1, 1), (2, 4)]:
             with self.subTest(stacks=stacks):
                 self.setUp()
-                self.status(self.actor, "羽流·势", stacks)
+                self.status(self.actor, "PlumeMomentum", stacks)
                 with patch.object(self.game.rng, "randint", side_effect=lambda low, high: low):
                     self.fight("试探交锋")
 
@@ -424,50 +425,50 @@ class EmyakeTests(unittest.TestCase):
                 self.assertEqual([(die["position"], die["rolled_value"]) for die in attacks],
                                  [(2, expected_roll), (3, expected_roll), (4, expected_roll)])
                 spent = [event["amount"] for kind, event in self.events
-                         if kind == "status_spent" and event["name"] == "羽流·势"]
+                         if kind == "status_spent" and event["name"] == "PlumeMomentum"]
                 self.assertEqual(spent, [2] if stacks == 2 else [])
-                self.assertEqual(self.actor.statuses.get("羽流·制衡", 0), int(stacks == 2))
-                self.assertEqual(self.actor.statuses.get("羽流·势", 0), 0 if stacks == 2 else stacks)
+                self.assertEqual(self.actor.statuses.get("PlumeBalance", 0), int(stacks == 2))
+                self.assertEqual(self.actor.statuses.get("PlumeMomentum", 0), 0 if stacks == 2 else stacks)
 
     def test_weave_spends_five_once_for_the_first_slash_verdict(self):
-        for score, stance in [(1, "羽流·延攻"), (8, "羽流·制衡"), (100, "羽流·反制")]:
+        for score, stance in [(1, "PlumePursuit"), (8, "PlumeBalance"), (100, "PlumeCounter")]:
             with self.subTest(score=score):
                 self.setUp()
-                self.status(self.actor, "羽流·势", 5)
+                self.status(self.actor, "PlumeMomentum", 5)
                 with patch.object(self.game.rng, "randint", side_effect=lambda low, high: low):
                     self.fight("折影交织", [score] * 4)
                 self.assertEqual(self.actor.statuses.get(stance), 1)
-                self.assertNotIn("羽流·势", self.actor.statuses)
+                self.assertNotIn("PlumeMomentum", self.actor.statuses)
                 self.assertEqual([e["amount"] for k, e in self.events
-                                  if k == "status_spent" and e["name"] == "羽流·势"], [5])
-                if stance == "羽流·反制":
+                                  if k == "status_spent" and e["name"] == "PlumeMomentum"], [5])
+                if stance == "PlumeCounter":
                     self.assertEqual(len(self.left.cardspace.hand.content), 3)
-                elif stance == "羽流·制衡":
+                elif stance == "PlumeBalance":
                     self.assertEqual(self.actor.shield, 3)
                 else:
-                    self.assertEqual(self.actor.statuses["强壮"], 3)
+                    self.assertEqual(self.actor.statuses["Strength"], 3)
 
     def test_stance_requires_an_actual_gain_and_does_not_transfer_to_the_next_slash(self):
-        self.status(self.actor, "羽流·势", 5)
+        self.status(self.actor, "PlumeMomentum", 5)
         # A lower-ranked cancellation cannot block the first slash. Exercise
         # a zero receipt independently of that authority comparison.
         self.ctx.register_entries(self.actor, [{
             "trigger": "BEFORE STATUS", "subject": "target",
-            "when": [{"left": "$event.status", "op": "eq", "right": "羽流·制衡"},
+            "when": [{"left": "$event.status", "op": "eq", "right": "PlumeBalance"},
                      {"left": "$event.die.position", "op": "eq", "right": 1}],
             "operation": {"op": "program", "code": [0, "MIN"]},
         }])
         self.fight("折影交织")
-        self.assertEqual(self.actor.statuses["羽流·势"], 5)
-        self.assertNotIn("羽流·制衡", self.actor.statuses)
+        self.assertEqual(self.actor.statuses["PlumeMomentum"], 5)
+        self.assertNotIn("PlumeBalance", self.actor.statuses)
         self.assertEqual(self.actor.shield, 0)
-        self.assertFalse(any(k == "status_spent" and e["name"] == "羽流·势" for k, e in self.events))
+        self.assertFalse(any(k == "status_spent" and e["name"] == "PlumeMomentum" for k, e in self.events))
 
     def test_unopposed_first_slash_can_settle_even_when_range_prevents_the_hit(self):
-        self.status(self.actor, "羽流·势", 2)
+        self.status(self.actor, "PlumeMomentum", 2)
         self.fight("虚空障壁", [-100], range_level=1)
-        self.assertEqual(self.actor.statuses.get("羽流·制衡"), 1)
-        self.assertNotIn("羽流·势", self.actor.statuses)
+        self.assertEqual(self.actor.statuses.get("PlumeBalance"), 1)
+        self.assertNotIn("PlumeMomentum", self.actor.statuses)
         self.assertFalse(any(k == "solo_attack" for k, _ in self.events))
         self.assertEqual(self.enemy.hp, self.enemy.max_hp)
 
@@ -500,9 +501,9 @@ class EmyakeTests(unittest.TestCase):
                     die["entries"] = [
                         "1超穿甲",
                         {"trigger": "on_dice_hit", "operation": {"op": "program",
-                         "code": ["$event.target", "受击标记", 1, "STATUS"]}},
+                         "code": ["$event.target", "HitMarker", 1, "STATUS"]}},
                         {"trigger": "on_clash_win", "operation": {"op": "program",
-                         "code": ["$event.target", "外来效果", 1, "STATUS", "$self", "拼胜收益", 1, "STATUS"]}},
+                         "code": ["$event.target", "ExternalEffect", 1, "STATUS", "$self", "ClashReward", 1, "STATUS"]}},
                     ]
                 self.assertTrue(self.game.place_in_duel(1, card, 0))
                 self.assertTrue(self.game.place_in_duel(2, foe, 0))
@@ -510,10 +511,10 @@ class EmyakeTests(unittest.TestCase):
                 self.assertEqual([d.position for d in foe.instantiated_dice if d.landed_hits], expected)
                 self.assertEqual(hit_attempts, expected)
                 self.assertEqual(self.actor.hp, 12 - len(expected))
-                self.assertEqual(self.actor.statuses.get("受击标记", 0), len(expected))
-                self.assertEqual(self.actor.statuses.get("外来效果", 0), len(expected))
-                self.assertEqual(self.enemy.statuses["拼胜收益"], 2)
-                self.assertEqual(self.actor.statuses.get("羽流·反制", 0), int(woven or not enemy_range))
+                self.assertEqual(self.actor.statuses.get("HitMarker", 0), len(expected))
+                self.assertEqual(self.actor.statuses.get("ExternalEffect", 0), len(expected))
+                self.assertEqual(self.enemy.statuses["ClashReward"], 2)
+                self.assertEqual(self.actor.statuses.get("PlumeCounter", 0), int(woven or not enemy_range))
 
     def test_gaining_ignore_range_restores_the_same_die_but_not_an_explicit_blank(self):
         for explicit, expected in ((False, "slash"), (True, "blank")):
@@ -521,7 +522,7 @@ class EmyakeTests(unittest.TestCase):
                 self.setUp()
                 spec = dict(type="slash", level=1, calc_formula="50", entries=[
                             "2超穿甲", {"trigger": "on_clash_win", "operation": {"op": "program",
-                                       "code": ["$self", "复原词条", 1, "STATUS"]}}],
+                                       "code": ["$self", "RestoreEntry", 1, "STATUS"]}}],
                             ignore_range_amount={"value": {"field": "$event.card.use_state",
                                                            "key": "无视", "default": 0}})
                 card = Card(self.left, dict(id="scope", name="测试", cost=0, dice=[spec]), self.actor)
@@ -541,15 +542,15 @@ class EmyakeTests(unittest.TestCase):
                 self.assertEqual(observed, [(die, "blank"), (die, expected)])
                 self.assertEqual(die.landed_hits, int(not explicit))
                 self.assertEqual(self.enemy.hp, 100 if explicit else 98)
-                self.assertEqual(self.actor.statuses.get("复原词条", 0), int(not explicit))
+                self.assertEqual(self.actor.statuses.get("RestoreEntry", 0), int(not explicit))
 
     def test_extreme_range_only_blanks_the_die_reached_in_each_round(self):
         for skill_range in (0, 3):
             with self.subTest(skill_range=skill_range):
                 self.setUp()
-                self.status(self.actor, "铭刻", 1)
+                self.status(self.actor, "Inscription", 1)
                 dice = [dict(type=kind, level=1, calc_formula="50", entries=["1超穿甲"],
-                             resource_cost={"status": "铭刻", "amount": 1})
+                             resource_cost={"status": "Inscription", "amount": 1})
                         for kind in ("slash", "pierce", "blunt")]
                 if skill_range:
                     dice[1]["ignore_range"] = 3
@@ -579,7 +580,7 @@ class EmyakeTests(unittest.TestCase):
                 self.assertEqual(card.instantiated_dice, planned)
                 self.assertEqual([d.landed_hits for d in planned], [0, 1, 0])
                 self.assertEqual([d.resource_paid for d in planned], [False, True, False])
-                self.assertNotIn("铭刻", self.actor.statuses)
+                self.assertNotIn("Inscription", self.actor.statuses)
 
     def test_weave_against_carrier_brand_keeps_both_public_clashes_after_flash_dissolves(self):
         for route in ("regular", "intercept", "pull"):
@@ -644,13 +645,13 @@ class EmyakeTests(unittest.TestCase):
         for first in (1,2):
             self.setUp()
             self.game.first_player=self.game.players[first-1]
-            self.status(self.actor,'铭刻',13)
-            self.status(self.enemy,'裂伤',23)
+            self.status(self.actor,'Inscription',13)
+            self.status(self.enemy,'Wound',23)
             self.enemy.rule_state['裂伤存伤']=140
             self.fight('折影交织')
             bursts=[e for k,e in self.events if k=='direct_damage' and e.get('source')=='裂伤爆发']
             self.assertEqual([e['grade'] for e in bursts],['concept'])
-            self.assertNotIn('裂伤',self.enemy.statuses)
+            self.assertNotIn('Wound',self.enemy.statuses)
 
     def test_heart_keeps_printed_and_negative_modifiers(self):
         self.enemy.add_shield('normal',5)
@@ -662,8 +663,8 @@ class EmyakeTests(unittest.TestCase):
         die=card.get_current_die(self.game)
         self.ctx.eval_block([die,7,OpCode.DIE_FINAL_ADD,die,-2,OpCode.DIE_FINAL_ADD,
                              card,2,OpCode.SKILL_LEVEL_ADD,die,-1,OpCode.DIE_LEVEL_ADD])
-        self.status(self.enemy,'强壮',4)
-        self.status(self.enemy,'虚弱',1)
+        self.status(self.enemy,'Strength',4)
+        self.status(self.enemy,'Weakness',1)
         die.value=4
         self.assertEqual((die.get_value(),die.level.value),(4+3-2-1,3))
         self.assertEqual(sum(k=='clash_scored' for k,e in self.events),1)
@@ -678,11 +679,11 @@ class EmyakeTests(unittest.TestCase):
         for marks, choice, left, levels, final_add, expected_hp, expected_amp in cases:
             with self.subTest(marks=marks, choice=choice):
                 self.setUp()
-                self.status(self.actor, "铭刻", marks)
+                self.status(self.actor, "Inscription", marks)
                 with patch.object(self.game.rng, "randint", return_value=2):
                     card = self.fight("刻刃风暴", choose=lambda _: choice)
                 self.assertEqual(sum(k == "skill_used" for k, _ in self.events), 1)
-                self.assertEqual(self.actor.statuses.get("铭刻", 0), left)
+                self.assertEqual(self.actor.statuses.get("Inscription", 0), left)
                 self.assertEqual([d.level.value for d in card.instantiated_dice], levels)
                 expected_scores = [2 * 3 + final_add, 2 * 3 + final_add, 2 * 2 + final_add]
                 self.assertEqual([d.final_score for d in card.instantiated_dice], expected_scores)
@@ -691,27 +692,27 @@ class EmyakeTests(unittest.TestCase):
 
         # Unaffordable surcharge cancels the require_full payment without spending marks; a price discount pays in full.
         self.setUp()
-        self.status(self.actor, "铭刻", 5)
+        self.status(self.actor, "Inscription", 5)
         self.ctx.register_entries(self.actor, [{
             "trigger": "BEFORE SPEND_STATUS", "subject": "target",
-            "when": [{"left": "$event.status", "op": "eq", "right": "铭刻"}],
+            "when": [{"left": "$event.status", "op": "eq", "right": "Inscription"}],
             "operation": {"op": "program", "code": [6, "MAX"]},
         }])
         card = self.fight("刻刃风暴", choose=lambda _: "pay")
-        self.assertEqual(self.actor.statuses.get("铭刻", 0), 5)
+        self.assertEqual(self.actor.statuses.get("Inscription", 0), 5)
         self.assertEqual([d.level.value for d in card.instantiated_dice], [2, 2, 4])
         self.assertEqual(self.enemy.hp, 99)
         self.assertEqual(self.enemy.rule_state.get("裂伤爆发增幅", 0), 0)
 
         self.setUp()
-        self.status(self.actor, "铭刻", 5)
+        self.status(self.actor, "Inscription", 5)
         self.ctx.register_entries(self.actor, [{
             "trigger": "BEFORE SPEND_STATUS", "subject": "target",
-            "when": [{"left": "$event.status", "op": "eq", "right": "铭刻"}],
+            "when": [{"left": "$event.status", "op": "eq", "right": "Inscription"}],
             "operation": {"op": "program", "code": [2, "MIN"]},
         }])
         card = self.fight("刻刃风暴", choose=lambda _: "pay")
-        self.assertEqual(self.actor.statuses.get("铭刻", 0), 3)
+        self.assertEqual(self.actor.statuses.get("Inscription", 0), 3)
         self.assertEqual([d.level.value for d in card.instantiated_dice], [3, 3, 5])
         self.assertEqual(self.enemy.hp, 97)
         self.assertEqual(self.enemy.rule_state.get("裂伤爆发增幅", 0), 2)
@@ -723,10 +724,10 @@ class EmyakeTests(unittest.TestCase):
         ):
             with self.subTest(paid=paid):
                 self.setUp()
-                self.status(self.actor, "铭刻", 4)
-                self.status(self.actor, "骰子等级降低", 3)
-                self.status(self.actor, "骰子等级提升", 5)
-                self.status(self.actor, "骰级免疫", 1)
+                self.status(self.actor, "Inscription", 4)
+                self.status(self.actor, "DieLevelDown", 3)
+                self.status(self.actor, "DieLevelUp", 5)
+                self.status(self.actor, "DieLevelImmunity", 1)
                 storm = self.cards["刻刃风暴"]
                 first_die = storm.get_current_die(self.game)
                 self.ctx.eval_block([storm, -2, OpCode.SKILL_LEVEL_ADD])
@@ -746,7 +747,7 @@ class EmyakeTests(unittest.TestCase):
     def test_storm_aoe_wound_burst_amplification_and_slot_locks(self):
         ally_enemy = Character(dict(id="foe2", name="副陪练", rank="NORMAL", max_hp=100, skills=[]), self.right)
         self.right.characters.append(ally_enemy)
-        self.status(self.actor, "铭刻", 6)
+        self.status(self.actor, "Inscription", 6)
         # Slot 1: enemy dummy card to take clashes; Slot 2: enemy score 15 -> 15 // 4 = 3; Slot 3: enemy card negated -> +1 羽流·终; Slot 4: untouched (15).
         c1 = self.opposition([1, 1, 1], ignore_range=3)
         c2 = Card(self.right, dict(id="s2", name="二槽技", cost=0,
@@ -764,34 +765,34 @@ class EmyakeTests(unittest.TestCase):
         self.assertEqual(c2.instantiated_dice[0].final_score, 3)
         self.assertEqual(c3.state, c3.state.NEGATED)
         self.assertIsNone(c3.instantiated_dice)
-        self.assertEqual(self.actor.statuses.get("羽流·终"), 1)
+        self.assertEqual(self.actor.statuses.get("PlumeFinale"), 1)
         self.assertEqual(c4.instantiated_dice[0].final_score, 15)
 
         # Verify pre-ceil multiplication precision and one-shot reset on burst:
         # 3.00 * (1 + 20%) = 3.60 -> 4, then resets to 0%; 5.00 * (1 + 20%) = 6.000 -> 6 (exact integer boundary).
         self.enemy.rule_state["裂伤存伤"] = 300
-        self.status(self.enemy, "裂伤", 25)
+        self.status(self.enemy, "Wound", 25)
         self.assertEqual(self.enemy.hp, 93)
         self.assertEqual(self.enemy.rule_state.get("裂伤爆发增幅"), 0)
         self.enemy.rule_state["裂伤存伤"] = 300
-        self.status(self.enemy, "裂伤", 25)
+        self.status(self.enemy, "Wound", 25)
         self.assertEqual(self.enemy.hp, 90)
 
         ally_enemy.rule_state["裂伤存伤"] = 500
-        self.status(ally_enemy, "裂伤", 25)
+        self.status(ally_enemy, "Wound", 25)
         self.assertEqual(ally_enemy.hp, 91)
 
     def test_storm_second_die_grants_end_only_when_a_skill_is_actually_negated(self):
         # Empty slot +2 gives 0 羽流·终; if enemy later places into slot +2 before it starts, it gets negated and awards 1 羽流·终.
-        self.status(self.actor, "铭刻", 3)
+        self.status(self.actor, "Inscription", 3)
         self.game.place_in_duel(1, self.cards["刻刃风暴"], 0)
         self.game.place_in_duel(2, self.opposition([1, 1, 1], ignore_range=3), 0)
         self.start_duel(lambda _: "pay")
-        self.assertNotIn("羽流·终", self.actor.statuses)
+        self.assertNotIn("PlumeFinale", self.actor.statuses)
 
         # Dynamic placement into locked slot +2 during combat before slot +2 resolves:
         self.setUp()
-        self.status(self.actor, "铭刻", 3)
+        self.status(self.actor, "Inscription", 3)
         late_card = Card(self.right, dict(id="late", name="后补技", cost=0,
                                           dice=[dict(type="slash", level=1, calc_formula="10", entries=["2物理"])]), self.enemy)
         self.right.cardspace.hand.add_card(late_card)
@@ -808,11 +809,11 @@ class EmyakeTests(unittest.TestCase):
         self.game.place_in_duel(1, filler, 1)
         self.start_duel(lambda _: "pay")
         self.assertEqual(late_card.state, late_card.state.NEGATED)
-        self.assertEqual(self.actor.statuses.get("羽流·终"), 1)
+        self.assertEqual(self.actor.statuses.get("PlumeFinale"), 1)
         self.assertEqual(self.actor.hp, 12)
 
     def test_narrow_loss_to_draw(self):
-        self.status(self.actor,'羽流·制衡',2)
+        self.status(self.actor,'PlumeBalance',2)
         with patch.object(self.game.rng,'randint',return_value=1):
             self.fight('铭刻闪动',[4,5],ignore_range=3)
         results=[tuple(row[4] for row in e['sides']) for k,e in self.events if k=='clash_scored']
@@ -827,7 +828,7 @@ class EmyakeTests(unittest.TestCase):
         attack=self.opposition([100])
         attack.dice[0]['entries']=['3物理',dict(trigger='before_dice_pair',operation={'op':'program',
             'code':['$event.die','$player','OPPONENT',{'field':'characters'},'FIRST','ROUTE_DIE_ATTACK']})]
-        self.status(self.actor,'铭刻',4)
+        self.status(self.actor,'Inscription',4)
         self.game.place_in_duel(1,ally_card,0)
         self.game.place_in_duel(2,attack,0)
         self.game.reveal_cards()
@@ -835,7 +836,7 @@ class EmyakeTests(unittest.TestCase):
         self.run_duel(lambda _:'counter')
         self.assertEqual(self.actor.hp,12)
         self.assertEqual(self.actor.turn_state.get('闪回识破次数'),1)
-        self.assertEqual(self.enemy.statuses.get('裂伤'),2)
+        self.assertEqual(self.enemy.statuses.get('Wound'),2)
 
     def test_riposte_replaces_a_teammate_and_spends_no_marks_as_a_payment(self):
         teammate = Character(dict(id='ally',name='队友',rank='NORMAL',max_hp=40,skills=[]),self.left)
@@ -853,17 +854,17 @@ class EmyakeTests(unittest.TestCase):
         self.game.reveal_cards()
         self.game.pipeline.start_duel_combat()
         self.run_duel()
-        self.assertEqual(self.actor.statuses['铭刻'],2)
-        self.assertFalse(any(k=='status_spent' and e['name']=='铭刻' for k,e in self.events))
+        self.assertEqual(self.actor.statuses['Inscription'],2)
+        self.assertFalse(any(k=='status_spent' and e['name']=='Inscription' for k,e in self.events))
         self.assertTrue(all(s[0][2]%4==0 for k,e in self.events if k=='clash_scored' for s in [e['sides']]))
 
     def test_counter_stance_shared_action_budget_and_personal_fee(self):
-        self.status(self.actor,'羽流·反制',3)
+        self.status(self.actor,'PlumeCounter',3)
         self.ctx.dispatch_pipeline('on_turn_start')
         self.assertEqual(self.actor.available_cost,4)
-        self.assertEqual(self.actor.ability_effects['置卡或换卡机会'],2)
+        self.assertEqual(self.actor.ability_effects['PlaceOrReplaceCard'],2)
         for key in ['place','replace']:
-            self.assertEqual(self.actor.ability_permission(key),'置卡或换卡机会')
+            self.assertEqual(self.actor.ability_permission(key),'PlaceOrReplaceCard')
             self.assertTrue(self.actor.spend_ability_effect(self.actor.ability_permission(key)))
         self.assertIsNone(self.actor.ability_permission('place'))
 
@@ -877,33 +878,33 @@ class EmyakeTests(unittest.TestCase):
 
 
     def test_piercing_repeat_spends_all_and_caps_end_bonus(self):
-        self.status(self.actor, "铭刻", 7)
-        self.status(self.actor, "羽流·终", 5)
+        self.status(self.actor, "Inscription", 7)
+        self.status(self.actor, "PlumeFinale", 5)
         self.fight("片羽穿空", [-100, 1000, -100], choose=lambda _: "pay", ignore_range=3)
-        self.assertNotIn("铭刻", self.actor.statuses)
+        self.assertNotIn("Inscription", self.actor.statuses)
         self.assertEqual(self.enemy.hp, 92)
         self.assertEqual(sum(event == "clash_scored" for event, _ in self.events), 3)
         self.assertTrue(any(event == "card_destroyed" for event, _ in self.events))
 
     def test_guard_stance_sum_and_fractional_payment(self):
-        self.status(self.actor, "羽流·势", 5)
-        for key in ("羽流·延攻", "羽流·反制", "羽流·制衡"):
+        self.status(self.actor, "PlumeMomentum", 5)
+        for key in ("PlumePursuit", "PlumeCounter", "PlumeBalance"):
             self.status(self.actor, key, 3)
         card = self.fight("刻刃护卫", choose=lambda _: "pay")
         self.assertEqual(card.level_bonus, 3)
-        self.assertEqual(self.actor.statuses["羽流·势"], 5)
-        self.assertEqual(self.actor.statuses["铭刻"], 2)
+        self.assertEqual(self.actor.statuses["PlumeMomentum"], 5)
+        self.assertEqual(self.actor.statuses["Inscription"], 2)
         self.assertEqual(self.enemy.hp, 99)
-        self.assertEqual(self.enemy.statuses["裂伤"], 2)
+        self.assertEqual(self.enemy.statuses["Wound"], 2)
 
     def test_balance_stance_amplifies_debuffs_and_low_cost_wound_synergies(self):
         # Preserve balance stance amplification check via 羽流剑反 (束缚 +2, 限制 +1).
-        self.status(self.actor, "羽流·制衡", 3)
+        self.status(self.actor, "PlumeBalance", 3)
         self.fight("羽流剑反")
         self.game.finish_turn()
         self.game.prepare_turn()
-        self.assertEqual(self.enemy.statuses.get("束缚"), 3)
-        self.assertTrue(any(k == "status_changed" and e["name"] == "限制" and e["total"] == 2
+        self.assertEqual(self.enemy.statuses.get("Bind"), 3)
+        self.assertTrue(any(k == "status_changed" and e["name"] == "Restriction" and e["total"] == 2
                             for k, e in self.events))
 
         # 铭刻闪动: +1 final score per 8 wound (up to +3) and extra draw at wound >= 16.
@@ -916,7 +917,7 @@ class EmyakeTests(unittest.TestCase):
         ):
             with self.subTest(wounds=wounds):
                 self.setUp()
-                self.status(self.enemy, "裂伤", wounds)
+                self.status(self.enemy, "Wound", wounds)
                 initial_hand = len(self.left.cardspace.hand.content)
                 with patch.object(self.game.rng, "randint", return_value=2):
                     card = self.fight("铭刻闪动")
@@ -926,22 +927,22 @@ class EmyakeTests(unittest.TestCase):
 
         # 刻刃护卫: shield when target wound >= 8 after +1 wound, and +1 pierce damage per 12 wound (max +2) on die 3.
         self.setUp()
-        self.status(self.enemy, "裂伤", 6)
+        self.status(self.enemy, "Wound", 6)
         self.fight("刻刃护卫", choose=lambda _: "pay")
         # Die 1: 6 -> 7 (<8, 0 shield); Die 2: 7 -> 8 (>=8, +1 shield); Die 3: 8 wound (+0) + 1 mark (+1) = 1 pierce.
         self.assertEqual(self.actor.shield, 1)
         self.assertEqual(self.enemy.hp, 99)
 
         self.setUp()
-        self.status(self.enemy, "裂伤", 10)
+        self.status(self.enemy, "Wound", 10)
         self.fight("刻刃护卫", choose=lambda _: None)
         # Die 1: 10 -> 11 (+1 shield); Die 2: 11 -> 12 (+1 shield); Die 3: 12 wound (+1) + 0 mark = 1 pierce.
         self.assertEqual(self.actor.shield, 2)
         self.assertEqual(self.enemy.hp, 99)
 
         self.setUp()
-        self.status(self.enemy, "裂伤", 22)
-        self.status(self.enemy, "裂伤拘束", 2)
+        self.status(self.enemy, "Wound", 22)
+        self.status(self.enemy, "WoundRestraint", 2)
         self.fight("刻刃护卫", choose=lambda _: "pay")
         # Die 1: 22 -> 23 (+1 shield); Die 2: 23 -> 24 (+1 shield); Die 3: 24 wound (+2) + 1 mark = 3 pierce.
         self.assertEqual(self.actor.shield, 2)
@@ -950,39 +951,39 @@ class EmyakeTests(unittest.TestCase):
     def test_wound_status_details_and_status_icons_are_projected(self):
         from battle_ui.status_icons import discover_status_visuals
 
-        self.status(self.actor, "羽流·延攻", 1)
-        self.status(self.enemy, "裂伤", 10)
+        self.status(self.actor, "PlumePursuit", 1)
+        self.status(self.enemy, "Wound", 10)
         die = self.cards["流华幻影"].get_current_die(self.game)
         self.ctx.stack.extend([self.enemy, 5, "normal", "slash"])
         self.ctx.execute_op(OpCode.DAMAGE, damage_die=die)
         snap1 = Displayer(self.game).snapshot()["players"][1]["characters"][0]
-        self.assertEqual(snap1["status_details"]["裂伤"], ["已存储伤害：1.5", "预计爆发伤害：2"])
+        self.assertEqual(snap1["status_details"]["Wound"], ["已存储伤害：1.5", "预计爆发伤害：2"])
 
         self.fight("刻刃风暴", choose=lambda _: "pay")
         snap2 = Displayer(self.game).snapshot()["players"][1]["characters"][0]
-        self.assertEqual(snap2["status_details"]["裂伤"],
+        self.assertEqual(snap2["status_details"]["Wound"],
                          ["已存储伤害：2.4", "下次爆发增幅(%)：20", "预计爆发伤害：3"])
 
         visuals = discover_status_visuals({self.spec["id"]: self.spec})
-        self.assertIn("icon_url", visuals["裂伤"])
-        self.assertIn("icon_url", visuals["裂伤拘束"])
-        for status_name in ("裂伤", "裂伤拘束", "铭刻", "折影化铭刻", "羽流·势", "羽流·延攻", "羽流·反制", "羽流·制衡", "羽流·终"):
+        self.assertIn("icon_url", visuals["Wound"])
+        self.assertIn("icon_url", visuals["WoundRestraint"])
+        for status_name in ("Wound", "WoundRestraint", "Inscription", "FoldedInscription", "PlumeMomentum", "PlumePursuit", "PlumeCounter", "PlumeBalance", "PlumeFinale"):
             self.assertIn("color", visuals[status_name])
 
 
     def test_phantom_bonus_follows_the_receipt_when_a_payment_is_reduced(self):
-        self.status(self.actor, "铭刻", 6)
+        self.status(self.actor, "Inscription", 6)
         self.ctx.register_entries(self.actor, [{
             "trigger": "BEFORE SPEND_STATUS", "subject": "target",
-            "when": [{"left": "$event.status", "op": "eq", "right": "铭刻"}],
+            "when": [{"left": "$event.status", "op": "eq", "right": "Inscription"}],
             "operation": {"op": "program", "code": [1, "MIN"]},
         }])
         self.fight("流华幻影", [-1] * 3, choose=lambda _: "pay", ignore_range=3)
-        self.assertEqual((self.actor.statuses["铭刻"], self.enemy.hp, self.enemy.statuses["裂伤"]), (5, 96, 7))
+        self.assertEqual((self.actor.statuses["Inscription"], self.enemy.hp, self.enemy.statuses["Wound"]), (5, 96, 7))
 
     def test_only_two_paid_response_skills_in_one_turn(self):
-        self.status(self.actor, "铭刻", 20)
+        self.status(self.actor, "Inscription", 20)
         self.game.place_in_duel(2, self.opposition([100] * 7), 0)
         self.start_duel(lambda _: "counter")
         flashes = [event for event, data in self.events if event == "skill_used" and data["card"] == "闪回识破"]
-        self.assertEqual((len(flashes), self.actor.statuses["铭刻"]), (2, 12))
+        self.assertEqual((len(flashes), self.actor.statuses["Inscription"]), (2, 12))

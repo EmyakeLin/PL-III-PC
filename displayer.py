@@ -117,15 +117,16 @@ def _printed_die(spec):
     }
 
 
-def _form_label(base_data, form_key):
+def _form_label(base_data, form_key, rules=None):
     if form_key is None:
         return "常态"
     condition = base_data.get("form_when")
     if isinstance(condition, dict) and condition.get("form") == form_key and condition.get("status"):
-        status = condition["status"]
+        key = condition["status"]
+        status = (rules or {}).get(key, {}).get("display_name", key)
         if "op" in condition:
             return f"{status}{COMPARISON_SIGNS[condition['op']]}{condition['value']}"
-        if status.endswith("·活化"):
+        if form_key == "active":
             return "活化态"
         return f"持有{status}"
     if form_key == "active":
@@ -138,7 +139,7 @@ def _strip_forms(data):
     return {k: v for k, v in data.items() if k != "forms"}
 
 
-def _build_dual_forms(base_data, *, active_key=None):
+def _build_dual_forms(base_data, *, active_key=None, rules=None):
     raw_forms = base_data.get("forms")
     if not raw_forms:
         return []
@@ -156,13 +157,13 @@ def _build_dual_forms(base_data, *, active_key=None):
         result.append({
             **_printed_skill(merged, include_forms=False),
             "form_key": key,
-            "form_label": _form_label(base_data, key),
+            "form_label": _form_label(base_data, key, rules),
             "is_active_form": active_key == key,
         })
     return result
 
 
-def _printed_skill(data, *, include_forms=False):
+def _printed_skill(data, *, include_forms=False, rules=None):
     raw_forms = data.get("forms") or {}
     return {
         "id": data["id"], "name": data["name"], "cost": data["cost"],
@@ -179,10 +180,10 @@ def _printed_skill(data, *, include_forms=False):
            if "replace_targets" in data else {}),
         "requires_status": dict(data.get("requires_status", {})),
         "forms": [
-            {**_printed_skill({**_strip_forms(data), **form}), "form_key": key, "form_label": _form_label(data, key)}
+            {**_printed_skill({**_strip_forms(data), **form}), "form_key": key, "form_label": _form_label(data, key, rules)}
             for key, form in raw_forms.items()
         ] if include_forms else [],
-        "dual_forms": _build_dual_forms(data, active_key=None) if include_forms and raw_forms else [],
+        "dual_forms": _build_dual_forms(data, active_key=None, rules=rules) if include_forms and raw_forms else [],
         "anytime_play": list(data.get("anytime_play", [])),
         "anytime_replace": data.get("anytime_replace", False),
         "interceptable": allows_interception(data, pre_reveal=True),
@@ -274,8 +275,8 @@ def _visible_card(card):
     if has_forms and card.printed_data.get("form_when") and not details.get("form_when"):
         details["form_when"] = dict(card.printed_data["form_when"])
     active_form = card._form if has_forms else None
-    active_form_label = _form_label(card.printed_data, active_form) if has_forms else None
-    dual_forms = _build_dual_forms(card.printed_data, active_key=active_form) if has_forms else []
+    active_form_label = _form_label(card.printed_data, active_form, card.character.status_rules) if has_forms else None
+    dual_forms = _build_dual_forms(card.printed_data, active_key=active_form, rules=card.character.status_rules) if has_forms else []
     for form_view in dual_forms:
         if form_view.get("is_active_form"):
             form_view["cost"] = card.cost
@@ -717,7 +718,7 @@ class Displayer:
                     "id": c["id"], "name": c["name"],
                     "passives": _passives(c.get("passive_skills", ())),
                     "faction_passives": _passives(c.get("faction_passives", ())),
-                    "skills": [_printed_skill(skill, include_forms=True) for skill in c.get("skills", ())],
+                    "skills": [_printed_skill(skill, include_forms=True, rules=c.get("status_rules", self._game.status_rules)) for skill in c.get("skills", ())],
                 } for c in team],
             } for side, team in rosters.items()],
             "statuses": statuses,
@@ -737,7 +738,7 @@ class Displayer:
             lines = []
             for spec in fields:
                 val = read_value(compile_value(spec["value"]), anchor, {})
-                formatted = self._format_status_field(spec, val)
+                formatted = self._format_status_field(spec, val, self._game.status_rules)
                 if formatted is not None:
                     label = spec.get("label")
                     lines.append(f"{label}：{formatted}" if label else formatted)
@@ -767,14 +768,14 @@ class Displayer:
         }
 
     @staticmethod
-    def _format_status_field(spec, value):
+    def _format_status_field(spec, value, rules):
         fmt = spec.get("format", "plain")
         empty = spec.get("empty")
         if fmt == "status_map":
             if not isinstance(value, dict):
                 return empty
             excluded = set(spec.get("exclude", ()))
-            parts = [f"{k} {v}" for k, v in value.items() if k not in excluded and v]
+            parts = [f"{rules.get(k, {}).get('display_name', k)} {v}" for k, v in value.items() if k not in excluded and v]
             return "、".join(parts) if parts else (empty if empty is not None else "无")
         if value is None:
             return empty
@@ -792,7 +793,7 @@ class Displayer:
             lines = []
             for spec in fields:
                 val = read_value(compile_value(spec["value"]), c, {})
-                formatted = cls._format_status_field(spec, val)
+                formatted = cls._format_status_field(spec, val, c.status_rules)
                 if formatted is not None:
                     label = spec.get("label")
                     lines.append(f"{label}：{formatted}" if label else formatted)
@@ -826,7 +827,7 @@ class Displayer:
             "status_details": self._status_details(c),
             "passive_values": passive_values,
             **({"stored_dice": stored_dice} if stored_dice else {}),
-            "bleed_burst": c.canonical_status_name("bleed") in c.active_statuses,
+            "bleed_burst": "Bleed" in c.active_statuses,
             "ability_effects": dict(c.ability_effects),
             "reserved_dice": [{"skill": reserve.template.card.name, "position": reserve.template.position,
                                "remaining": reserve.remaining}

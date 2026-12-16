@@ -1,16 +1,21 @@
 """Postfix words shared by compiled entry programs."""
 from entry.entry import character_of
+from loader import require_status_id
 from models.character import SHIELD_FIELDS
 
 
 def status_count(vm):
     name, target = vm.pop(), vm.pop()
-    vm.push(target.statuses.get(target.canonical_status_name(name), 0) if target is not None else 0)
+    if target is not None:
+        require_status_id(target.status_rules, name)
+    vm.push(target.statuses.get(name, 0) if target is not None else 0)
 
 
 def status_active(vm):
     name, target = vm.pop(), vm.pop()
-    vm.push(target is not None and target.canonical_status_name(name) in target.active_statuses)
+    if target is not None:
+        require_status_id(target.status_rules, name)
+    vm.push(target is not None and name in target.active_statuses)
 
 
 def repeat_while(vm):

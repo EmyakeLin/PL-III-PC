@@ -1,23 +1,23 @@
 {
   "faction": "帝国",
   "status_rules": {
-    "崩解": {
+    "Disintegration": {"display_name": "崩解",
       "cap": 5,
       "description": "常态持有，0 层仍然保留。0／1／2 层时所有骰子最终点数分别 +3／+2／+1，0 或 1 层时回合开始额外抽 1 卡。4 层时费用上限 −2。5 层时回合结束先于自愈即死，忽略毁灭生死。"
     },
-    "毁灭模式": {"cap":1,"description":"回合开始获得 1 崩解。自愈失效。普通定值直伤转为受者当前生命上限的（原伤害 × 10%），原有百分比保留。"}
+    "DestructionMode": {"display_name": "毁灭模式", "cap":1,"description":"回合开始获得 1 崩解。自愈失效。普通定值直伤转为受者当前生命上限的（原伤害 × 10%），原有百分比保留。"}
   },
   "status_entries": {
-    "崩解": [
+    "Disintegration": [
       {
         "trigger": "BEFORE RESOLVE_FINAL_SCORE",
         "description": "按当前崩解层数增加最终点数。",
-        "operation": {"op":"program","code":[3,"$self","崩解","STATUS_COUNT","SUB",0,"MAX","ADD"]}
+        "operation": {"op":"program","code":[3,"$self","Disintegration","STATUS_COUNT","SUB",0,"MAX","ADD"]}
       },
       {
         "trigger": "on_turn_start",
         "description": "0、1 层时额外抽 1 卡。",
-        "when": [{"left":{"field":"$self.statuses","key":"崩解","default":0},"op":"le","right":1}],
+        "when": [{"left":{"field":"$self.statuses","key":"Disintegration","default":0},"op":"le","right":1}],
         "operation": {"op":"program","code":["DRAW 1"]}
       },
       {
@@ -25,22 +25,22 @@
         "description": "4 层时通用费回补上限 −2。",
         "when": [
           {"left":"$event.refill","op":"eq","right":true},
-          {"left":{"field":"$self.statuses","key":"崩解","default":0},"op":"eq","right":4}
+          {"left":{"field":"$self.statuses","key":"Disintegration","default":0},"op":"eq","right":4}
         ],
         "operation": {"op":"program","code":["SWAP",2,"SUB","SWAP"]}
       },
       {
         "trigger": "on_turn_end",
         "description": "5 层时忽略毁灭生死，先于自愈即死。",
-        "when": [{"left":{"field":"$self.statuses","key":"崩解","default":0},"op":"ge","right":5}],
+        "when": [{"left":{"field":"$self.statuses","key":"Disintegration","default":0},"op":"ge","right":5}],
         "operation": {"op":"program","code":["$self",{"call":"INSTANT_DEATH","with":{"skip_sequence_revival":true}}]}
       }
     ],
-    "毁灭模式": [
+    "DestructionMode": [
       {
         "trigger": "on_turn_start",
         "description": "每回合开始获得 1 崩解。",
-        "operation": {"op":"program","code":["$self","崩解",1,"STATUS"]}
+        "operation": {"op":"program","code":["$self","Disintegration",1,"STATUS"]}
       },
       {
         "trigger": "BEFORE RESOLVE_DAMAGE_BASE",
@@ -57,7 +57,7 @@
       "name": "帝国第一序列兵",
       "rank": "EMPOWERED_BOSS",
       "max_hp": 18,
-      "resident_statuses": ["崩解"],
+      "resident_statuses": ["Disintegration"],
       "passive_skills": [
         {
           "name": "阴黑无明",
@@ -153,11 +153,11 @@
               "trigger": "on_turn_end",
               "description": "减少 1 崩解。",
               "when": [
-                {"left":{"field":"$self.statuses","key":"毁灭模式","default":0},"op":"eq","right":0},
-                {"left":{"field":"$self.statuses","key":"崩解","default":0},"op":"lt","right":5},
+                {"left":{"field":"$self.statuses","key":"DestructionMode","default":0},"op":"eq","right":0},
+                {"left":{"field":"$self.statuses","key":"Disintegration","default":0},"op":"lt","right":5},
                 {"left":{"field":"$self.turn_state","key":"待复活","default":false},"op":"eq","right":false}
               ],
-              "operation": {"op":"program","code":["$self","崩解",-1,"STATUS"]}
+              "operation": {"op":"program","code":["$self","Disintegration",-1,"STATUS"]}
             }
           ]
         },
@@ -198,12 +198,12 @@
               "authority": "最高话语权",
               "when": [
                 {"left":{"field":"$self.turn_state","key":"待复活","default":false},"op":"eq","right":true},
-                {"left":{"field":"$self.statuses","key":"崩解","default":0},"op":"lt","right":5}
+                {"left":{"field":"$self.statuses","key":"Disintegration","default":0},"op":"lt","right":5}
               ],
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "崩解", "STATUS_COUNT", "layers", "STORE", "$local.layers", 0, "GT",
+                  "$self", "Disintegration", "STATUS_COUNT", "layers", "STORE", "$local.layers", 0, "GT",
                   [
                     "$self.max_hp",
                     2,
@@ -217,7 +217,7 @@
                     0,
                     "GT",
                     [
-                      "$self", "$local.layers", "SET_HP", "$self", "崩解", "all", "SPEND_STATUS", "$self", "待复活",
+                      "$self", "$local.layers", "SET_HP", "$self", "Disintegration", "all", "SPEND_STATUS", "$self", "待复活",
                       false, "SET_TURN_STATE"
                     ],
                     "WHEN"
@@ -281,7 +281,7 @@
                   "description": "回复 2 生命，获得 1 崩解，施加 1 威压。",
                   "operation": {
                     "op": "program",
-                    "code": ["$self",2,"HEAL","$self","崩解",1,"STATUS","$event.target","威压",1,"STATUS"]
+                    "code": ["$self",2,"HEAL","$self","Disintegration",1,"STATUS","$event.target","Pressure",1,"STATUS"]
                   }
                 }
               ]
@@ -312,7 +312,7 @@
                 "op": "program",
                 "code": [
                   "$owner", "$event.card", "IS", "$owner.use_state", "打击命中", false, "LOOKUP", "NOT", "AND",
-                  ["$event.card","打击命中",true,"SET_SKILL_STATE","$self","崩解",1,"STATUS"], "WHEN"
+                  ["$event.card","打击命中",true,"SET_SKILL_STATE","$self","Disintegration",1,"STATUS"], "WHEN"
                 ]
               }
             }
@@ -340,7 +340,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "命中时施加 1 威压。",
-                  "operation": {"op":"program","code":["$event.target","威压",1,"STATUS"]}
+                  "operation": {"op":"program","code":["$event.target","Pressure",1,"STATUS"]}
                 }
               ]
             },
@@ -402,7 +402,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "命中时施加 1 威压。",
-                  "operation": {"op":"program","code":["$event.target","威压",1,"STATUS"]}
+                  "operation": {"op":"program","code":["$event.target","Pressure",1,"STATUS"]}
                 }
               ]
             },
@@ -414,7 +414,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "命中时施加 1 威压。",
-                  "operation": {"op":"program","code":["$event.target","威压",1,"STATUS"]}
+                  "operation": {"op":"program","code":["$event.target","Pressure",1,"STATUS"]}
                 }
               ]
             },
@@ -461,7 +461,7 @@
                           "uses": 1,
                           "require_source_alive": false,
                           "require_target_alive": true,
-                          "then": ["$event.scheduled.target","虚弱",1,"STATUS"]
+                          "then": ["$event.scheduled.target","Weakness",1,"STATUS"]
                         }
                       }
                     ]
@@ -494,7 +494,7 @@
                           "uses": 1,
                           "require_source_alive": false,
                           "require_target_alive": true,
-                          "then": ["$event.scheduled.target","虚弱",1,"STATUS"]
+                          "then": ["$event.scheduled.target","Weakness",1,"STATUS"]
                         }
                       }
                     ]
@@ -523,7 +523,7 @@
                           "uses": 1,
                           "require_source_alive": false,
                           "require_target_alive": true,
-                          "then": ["$event.scheduled.target","虚弱",1,"STATUS"]
+                          "then": ["$event.scheduled.target","Weakness",1,"STATUS"]
                         }
                       }
                     ]
@@ -552,7 +552,7 @@
                           "uses": 1,
                           "require_source_alive": false,
                           "require_target_alive": true,
-                          "then": ["$event.scheduled.target","虚弱",1,"STATUS"]
+                          "then": ["$event.scheduled.target","Weakness",1,"STATUS"]
                         }
                       }
                     ]
@@ -574,7 +574,7 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "崩解", 1, "STATUS",
+                  "$self", "Disintegration", 1, "STATUS",
                   {
                     "schedule": {
                       "event": "before_skill_start",
@@ -639,7 +639,7 @@
                           "uses": 1,
                           "require_source_alive": false,
                           "require_target_alive": true,
-                          "then": ["$event.scheduled.target","虚弱",4,"STATUS"]
+                          "then": ["$event.scheduled.target","Weakness",4,"STATUS"]
                         }
                       }
                     ]
@@ -660,8 +660,8 @@
               "operation": {
                 "op": "program",
                 "code": [
-                  "$self", "崩解", 1, "STATUS", "$event.target", "DUP", "NOT",
-                  ["POP","$event.card","SELECT_SKILL_TARGET"], "WHEN", "威压", 2, "STATUS"
+                  "$self", "Disintegration", 1, "STATUS", "$event.target", "DUP", "NOT",
+                  ["POP","$event.card","SELECT_SKILL_TARGET"], "WHEN", "Pressure", 2, "STATUS"
                 ]
               }
             }
@@ -689,7 +689,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "命中时获得 1 崩解。",
-                  "operation": {"op":"program","code":["$self","崩解",1,"STATUS"]}
+                  "operation": {"op":"program","code":["$self","Disintegration",1,"STATUS"]}
                 }
               ]
             },
@@ -701,7 +701,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "命中时施加 1 威压。",
-                  "operation": {"op":"program","code":["$event.target","威压",1,"STATUS"]}
+                  "operation": {"op":"program","code":["$event.target","Pressure",1,"STATUS"]}
                 }
               ]
             },
@@ -732,7 +732,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "命中时施加 1 威压。",
-                  "operation": {"op":"program","code":["$event.target","威压",1,"STATUS"]}
+                  "operation": {"op":"program","code":["$event.target","Pressure",1,"STATUS"]}
                 }
               ]
             },
@@ -780,7 +780,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "命中时施加 1 威压。",
-                  "operation": {"op":"program","code":["$event.target","威压",1,"STATUS"]}
+                  "operation": {"op":"program","code":["$event.target","Pressure",1,"STATUS"]}
                 }
               ]
             },
@@ -817,7 +817,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "命中时获得 1 崩解。",
-                  "operation": {"op":"program","code":["$self","崩解",1,"STATUS"]}
+                  "operation": {"op":"program","code":["$self","Disintegration",1,"STATUS"]}
                 }
               ]
             }
@@ -851,7 +851,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "命中时获得 1 崩解。",
-                  "operation": {"op":"program","code":["$self","崩解",1,"STATUS"]}
+                  "operation": {"op":"program","code":["$self","Disintegration",1,"STATUS"]}
                 }
               ]
             },
@@ -868,7 +868,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "命中时施加 1 威压。",
-                  "operation": {"op":"program","code":["$event.target","威压",1,"STATUS"]}
+                  "operation": {"op":"program","code":["$event.target","Pressure",1,"STATUS"]}
                 }
               ]
             },
@@ -885,7 +885,7 @@
             {
               "trigger": "on_skill_use",
               "description": "进入毁灭模式。",
-              "operation": {"op":"program","code":["$self","毁灭模式",1,"STATUS"]}
+              "operation": {"op":"program","code":["$self","DestructionMode",1,"STATUS"]}
             }
           ],
           "dice": [
@@ -926,12 +926,12 @@
           "id": "sequence_ruin",
           "name": "毁灭",
           "cost": 4,
-          "requires_status": {"毁灭模式":1},
+          "requires_status": {"DestructionMode":1},
           "entries": [
             {
               "trigger": "after_skill_use",
               "description": "退出毁灭模式，获得 2 崩解。",
-              "operation": {"op":"program","code":["$self","毁灭模式","all","SPEND_STATUS","$self","崩解",2,"STATUS"]}
+              "operation": {"op":"program","code":["$self","DestructionMode","all","SPEND_STATUS","$self","Disintegration",2,"STATUS"]}
             }
           ],
           "dice": [
@@ -984,7 +984,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "命中时施加 1 威压。",
-                  "operation": {"op":"program","code":["$event.target","威压",1,"STATUS"]}
+                  "operation": {"op":"program","code":["$event.target","Pressure",1,"STATUS"]}
                 }
               ]
             },
@@ -1001,7 +1001,7 @@
                 {
                   "trigger": "on_dice_hit",
                   "description": "命中时施加 1 威压。",
-                  "operation": {"op":"program","code":["$event.target","威压",1,"STATUS"]}
+                  "operation": {"op":"program","code":["$event.target","Pressure",1,"STATUS"]}
                 }
               ]
             }
