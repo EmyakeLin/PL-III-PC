@@ -61,7 +61,7 @@ function nav() {
       '<div class="navLabel">' +
       (pass
         ? "角色被动" + (!faction() && variant === "C" ? tool("newPassive", "plus", "添加角色被动", "mini") : "")
-        : "技能") +
+        : "技能" + (!faction() && pack().actors[sel.a] ? btn("newExtraSkill", ic("plus") + "额外技能", "flat mini", "新建额外技能", 'style="margin-left:auto"') : "")) +
       "</div>" +
       items
     );

@@ -24,7 +24,7 @@
 | 当前骰的最终点数 | `Get @D Status.FinalScore` | 尚未结算时可为空 |
 | 还可使用的骰面 | `Get @C Status.PlannedFaces` | 只读骰面列表，考虑重复和使用条件 |
 | 己方本回合拼点胜利次数 | `Get @S-P Status.ClashCount "win"` | 按所属玩家汇总 |
-| 对面所有存活角色的烧伤 | `Get @T-A Effect.Burn` | 求和，共享效果池只算一次 |
+| 目标一方所有存活角色的烧伤 | `Get @T-A Effect.Burn` | 求和，共享效果池只算一次 |
 | 当前事件的手牌变化前张数 | `Get @G Status.Event | Get Inst Status.PreviousCount -> Val-Old` | 用在 `on_hand_changed` |
 
 `@O` 始终指当前词条挂在哪个对象上。`@C`、`@D` 和 `@T` 依赖触发时机。单方面使用技能时有可能还没确定目标。示例中的 Spark 先在 `on_skill_use` 记录是否拥有能源。
@@ -52,6 +52,38 @@ Spark 的骰子上有两条 `on_dice_hit`。第一条读取卡上的记录，满
 ```
 
 直接写 `"2穿甲"` 可指定印刷伤害等级。普通词条里的 `Operate Damage` 不会自动附上伤害部分标记。`@T-A` 只决定目标范围。
+
+## 被命中后，给攻击者施加烧伤
+
+把下面这条被动放在 B 身上。A 命中 B 时，`@S` 指持有被动的 B，`@T` 指被命中的 B，`@F` 指这次命中的来源 A。由 B 向 A 施加两层烧伤。
+
+```json
+{
+  "trigger": "AFTER RESOLVE_HIT",
+  "subject": "target",
+  "operation": {"plscript": "Apply Effect.Burn +2 -> @F"}
+}
+```
+
+一次命中含两段伤害时，以上被动只触发一次。若改为 `AFTER DAMAGE`，则每段伤害都会触发一次。若 C 以 `any` 监听同一次命中，`@S` 指 C，`@F` 仍指 A，`@T` 仍指 B。
+
+| 引用 | 含义 | 示例 |
+| --- | --- | --- |
+| `@F` | 当前词条观察到的事件来源角色 | `Get @F Status.HP` |
+| `@F-P` | 来源角色所属玩家 | `Get @F-P Status.HandCount` |
+| `@F-A` | 来源方按队伍顺序排列的存活角色 | `Apply Effect.Burn +2 -> @F-A` |
+
+来源取自当前事件的 `Status.Source`，可能是友方或自己，也可能与伤害归属者不同。读取来源方的手牌张数不会开放其手牌内容。以上引用本身保留原有裸值，显式 `Get` 照常写入结果。
+
+部分玩家级费用事件没有来源角色，此时 `@F`、`@F-P` 均为 `None`，`@F-A` 为空名单。`Apply` 需要具体角色。可能无来源时，给动作加上判断。
+
+`Apply Effect.Burn +2 -> @F If @F != None`
+
+同一事件里，分支、循环、公共段和选择恢复都保留来源。等到下一次事件后，`@F` 随事件更新。需要保留这次来源时，可以先存到具名变量。
+
+`Set Inst-Old = @F | On Pulse: | Apply Effect.Burn +1 -> Inst-Old If Inst-Old != None | Apply Effect.Burn +2 -> @F If @F != None`
+
+若只想下一回合给本次命中的来源施加烧伤，可写 `Apply Effect.Burn +2 -> @F After Turn +1`。这次预约会在登记时确定接收者。
 
 ## 读取、计算和记录
 

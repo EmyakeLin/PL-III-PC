@@ -39,12 +39,18 @@ def check(root):
     draft["skills"][0]["entries"]=[pipes("Operate Heal 1 -> @S"),native(["$event.target","Ember",2,"STATUS"],"on_skill_use")]
     draft["skills"][0]["dice"][0]["entries"].append(native(["SHIELD normal 1 $self"],"on_dice_hit"))
     def update(item):return api("save_character",pack=cid,digest=1,draft=item,shared=common,shared_revision=0)
+    partial=api("create",id=pid,rank="NORMAL",max_hp=18,color="#889966",name="Partial")["id"]
+    revision=1
     for bad in [[],["ADD"],[1],["$self.data","POP"],["$event","POP"],[{"literal":[]}, "POP"],
                 ["$self","Ember",1,{"call":"STATUS","with":{"authority":1}}],["EVAL"],[True,[1],"WHEN"],
                 [1,"SCHEDULE_EFFECT"],["$event.target","private",1,"SET_CHARACTER_STATE","POP"]]:
-        doc=deepcopy(draft)
-        doc["passive_skills"][0]["entries"].append(native(bad))
-        invalid(lambda:update(doc))
+        doc=api("workbench",pack=partial)["character"]
+        doc["passive_skills"][0]["entries"]=[native(bad)]
+        result=api("save_character",pack=partial,digest=revision,draft=doc)
+        revision=result["revision"]
+        assert result["warnings"] and api("workbench",pack=partial)["character"]==doc
+        invalid(lambda:api("publish",pack=partial,digest=revision))
+        assert not s.published()
         assert api("workbench",pack=cid)["shared"]["revision"]==0
     assert update(draft)["revision"]==2
     assert api("publish",pack=cid,digest=2,shared_revision=1)["state"]=="direct"

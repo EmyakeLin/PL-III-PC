@@ -50,29 +50,15 @@ function chooseFile(accept, cb) {
 }
 function statusFile() {
   chooseFile(".json", (s, name) => {
-    let obj = parseJSON(s);
-    if (!structured(obj)) throw Error("请上传状态规则对象");
-    let rules = obj.status_rules || {},
-      rows = obj.status_entries || {};
-    if (!obj.status_rules && !obj.status_entries) {
-      let { name: key = name.slice(0, -5), entries = [], ...spec } = obj;
-      rules = { [safeName(key)]: spec };
-      if (entries.length) rows = { [key]: entries };
-    }
-    if (
-      !structured(rules) ||
-      !structured(rows) ||
-      !Object.values(rules).every(structured) ||
-      !Object.values(rows).every((x) => Array.isArray(x) && x.every(structured))
-    )
-      throw Error("请核对状态定义结构");
-    let keys = [...new Set([...Object.keys(rules), ...Object.keys(rows)])];
-    keys.forEach(safeName);
+    const {rules,rows,keys}=statusPayload(parseJSON(s),name.replace(/\.json$/i,""));
     if (!keys.length) throw Error("没有可导入的状态");
     let save = () => {
       change(() => {
-        Object.assign(pack().status_rules, rules);
-        Object.assign(pack().status_entries, rows);
+        for (const k of keys) {
+          pack().status_rules[k]=rules[k] || {};
+          if (Object.hasOwn(rows,k)) pack().status_entries[k]=rows[k];
+          else delete pack().status_entries[k];
+        }
       }, true);
       statuses();
       notify("已导入 " + keys.length + " 项状态");

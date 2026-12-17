@@ -336,6 +336,23 @@ function dispatchCommand(el, anchor) {
       toMain();
       break;
     }
+    case "newExtraSkill":
+      if (faction() || !p.actors[sel.a]) return;
+      if (ch.pages.filter(s => !s.passive).length >= 32) return notify("每名角色最多可保存 32 张技能卡，含额外技能。");
+      sheet(
+        "新建额外技能",
+        input("n", "", "技能名称") + note("不占常规技能名额，不加入抽牌堆。初始费用为 0，可在技能页修改。"),
+        ({ n }) => {
+          const name = required(n);
+          const extra = { ...skill(1, name), cost: 0, out_of_combat: true };
+          remember();
+          ch.pages.push(extra);
+          go(sel.a, ch.pages.length - 1, -1);
+          toMain();
+        },
+        "创建",
+      );
+      break;
     case "newPassive":
       sheet(
         "新建角色被动",

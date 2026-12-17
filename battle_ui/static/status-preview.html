@@ -1,0 +1,1246 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<title>光点计划 III · 状态效果汇总查看预览</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<style>
+ html,body{margin:0;background:#101a2a;overflow:hidden;width:100%;height:100%;overscroll-behavior:none}
+ body{display:flex;align-items:center;justify-content:center}
+ canvas{display:block;flex:none;touch-action:none;user-select:none}
+</style>
+</head>
+<body>
+<canvas tabindex="0"></canvas>
+<script>
+'use strict';
+
+// Embedded real game status catalog, visuals & presets (standalone preview; leaves arena.html untouched)
+const PRESETS = [{"id": "lin_yu", "name": "林羽", "side": 0, "color": "#2563eb", "spriteId": "emyake_lin_yu", "statuses": [{"id": "PlumePursuit", "stacks": 2, "details": []}, {"id": "PlumeBalance", "stacks": 3, "details": []}, {"id": "PlumeCounter", "stacks": 2, "details": []}, {"id": "Wound", "stacks": 12, "details": ["已存储伤害：14.5", "预计爆发伤害：15"]}, {"id": "Inscription", "stacks": 4, "details": []}, {"id": "EmyakeFoldedInscription", "stacks": 2, "details": []}, {"id": "PlumeFinale", "stacks": 1, "details": []}, {"id": "WoundRestraint", "stacks": 1, "details": []}]}, {"id": "burn_break", "name": "赫里斯", "side": 1, "color": "#c95a2b", "spriteId": "plan_b_heris", "statuses": [{"id": "Deflagration", "stacks": 2, "details": []}, {"id": "Burn", "stacks": 9, "details": []}, {"id": "Mending", "stacks": 3, "details": []}, {"id": "Rupture", "stacks": 2, "details": []}, {"id": "Breakdown", "stacks": 6, "details": []}, {"id": "Shock", "stacks": 4, "details": []}, {"id": "Current", "stacks": 7, "details": []}, {"id": "Paralysis", "stacks": 2, "details": []}]}, {"id": "angel_liu", "name": "流阴 · 混合", "side": 0, "color": "#1e8a78", "spriteId": null, "statuses": [{"id": "EnvironmentalSuppression", "stacks": 18, "details": []}, {"id": "EnvironmentalResonance", "stacks": 3, "details": []}, {"id": "DomainInsight", "stacks": 15, "details": []}, {"id": "GrayRealm", "stacks": 6, "details": []}, {"id": "DarkCage", "stacks": 2, "details": []}, {"id": "Restriction", "stacks": 2, "details": []}, {"id": "Separation", "stacks": 5, "details": []}, {"id": "StarKnot", "stacks": 4, "details": []}, {"id": "Vortex", "stacks": 6, "details": []}]}, {"id": "stress_24", "name": "24项压测", "side": 1, "color": "#6c52b5", "spriteId": null, "statuses": [{"id": "PlumePursuit", "stacks": 2, "details": []}, {"id": "PlumeBalance", "stacks": 5, "details": []}, {"id": "PlumeCounter", "stacks": 8, "details": []}, {"id": "Wound", "stacks": 11, "details": ["已存储伤害：18.4", "预计爆发伤害：19"]}, {"id": "Deflagration", "stacks": 14, "details": []}, {"id": "Burn", "stacks": 4, "details": []}, {"id": "Mending", "stacks": 7, "details": []}, {"id": "Rupture", "stacks": 10, "details": []}, {"id": "Breakdown", "stacks": 13, "details": []}, {"id": "EnvironmentalSuppression", "stacks": 3, "details": []}, {"id": "Restriction", "stacks": 6, "details": []}, {"id": "Separation", "stacks": 9, "details": []}, {"id": "Inscription", "stacks": 12, "details": []}, {"id": "PlumeFinale", "stacks": 2, "details": []}, {"id": "WoundRestraint", "stacks": 5, "details": []}, {"id": "Shock", "stacks": 8, "details": []}, {"id": "Current", "stacks": 11, "details": []}, {"id": "Paralysis", "stacks": 14, "details": []}, {"id": "DomainInsight", "stacks": 4, "details": []}, {"id": "EnvironmentalResonance", "stacks": 7, "details": []}, {"id": "GrayRealm", "stacks": 10, "details": []}, {"id": "DarkCage", "stacks": 13, "details": []}, {"id": "StarKnot", "stacks": 3, "details": []}, {"id": "Vortex", "stacks": 6, "details": []}]}];
+const STATUS_META = {"Breakdown": {"id": "Breakdown", "name": "崩析", "color": "#d48b14", "text": "每3层使进攻骰的直伤部分减1。达到8层时爆发，受到初始生命上限三分之一（向上取整）的超穿甲伤害后移除。受到直伤时下回合获得1虚弱；骰子造成至少1点直伤时传播1崩析，每骰一次。目标已有崩析则立即施加，否则在下回合施加。\n崩析达到8层时立即爆发。\n每3层崩析使自身进攻骰的直伤部分减1。\n受到直伤时下回合获得1层虚弱。\n骰子造成至少1点直伤时传播1层崩析，每骰一次。", "icon_path": null, "icon_symbol": null}, "Burn": {"id": "Burn", "name": "烧伤", "color": null, "text": "持有至少 4 层烧伤时自动结算一次。引燃可立即结算任意正层数的烧伤。按触发时的层数，每满 4 层算一组。承受等于组数的普通伤害（原始伤害至多 3 点），随后减少「组数 + 2」层，最低到 0。减伤或护盾全额抵挡时照常扣层。", "icon_path": null, "icon_symbol": null}, "Current": {"id": "Current", "name": "电流", "color": null, "text": "回合末每4层（向上取整）造成1点穿甲伤害，至多3点。超出上限的每点由持有者选择弃置一张手牌，然后解除。\n【回合结束】电流按层数造成穿甲伤害，持有者选择弃置溢出数量的手牌。", "icon_path": null, "icon_symbol": null}, "DarkCage": {"id": "DarkCage", "name": "暗笼", "color": null, "text": "拦截即将命中自身的骰子。成功拦截消耗1层，回合末减少1层。\n即将命中时消耗1暗笼，取消此次命中。\n暗笼减少1层。", "icon_path": null, "icon_symbol": null}, "Deflagration": {"id": "Deflagration", "name": "爆燃", "color": null, "text": "烧伤的伤害上限+X（即原始伤害至多为 3+X 点）；实际触发烧伤伤害时减少 1 层。", "icon_path": null, "icon_symbol": null}, "DomainInsight": {"id": "DomainInsight", "name": "领域洞悉", "color": "#e029a0", "text": "最大30；每持有15层领域洞悉，骰子等级提升1（最多2）\n每15层使骰级提升1，最多2级。", "icon_path": null, "icon_symbol": null}, "EmyakeFoldedInscription": {"id": "EmyakeFoldedInscription", "name": "折影化铭刻（Emyake）", "color": "#1a825e", "text": "折影化铭刻X：优先作为铭刻消耗；提供X个可供消耗的铭刻，在回合结束时清空这些额度。", "icon_path": null, "icon_symbol": null}, "EnvironmentalResonance": {"id": "EnvironmentalResonance", "name": "环境同调", "color": "#5e4db3", "text": "最大3；每一层提升1费用上限；若层数为3，则额外提升1费用上限\n双方回合回补费用时，每层同调增加1通用费上限，3层时另加1。", "icon_path": null, "icon_symbol": null}, "EnvironmentalSuppression": {"id": "EnvironmentalSuppression", "name": "环境压制", "color": "#5e4db3", "text": "无层数上限；生命值不高于X时，受到的伤害-50%（强化护甲）\n生命不高于环境压制层数时，受到的普通和穿甲伤害减半。", "icon_path": null, "icon_symbol": null}, "GrayRealm": {"id": "GrayRealm", "name": "灰界", "color": null, "text": "每次开牌每4层提高两种涌的共同上限1，至多8。每溢出一档回复1生命。", "icon_path": null, "icon_symbol": null}, "Inscription": {"id": "Inscription", "name": "铭刻", "color": "#1d6fe8", "text": "铭刻X：用于特定效果。折影化时，会变为折影化铭刻。", "icon_path": ["M 12 2.5 L 19.5 12 L 12 21.5 L 4.5 12 Z M 12 6.8 L 7.8 12 L 12 17.2 L 16.2 12 Z"], "icon_symbol": null}, "Mending": {"id": "Mending", "name": "弥合", "color": "#248a78", "text": "本回合受到的崩析爆发伤害−X。至少2层时，每次被施加崩析减少1层。回合结束时，崩析−X，随后解除。\n本回合受到的崩析爆发伤害减少等同于弥合层数。\n至少持有2层弥合时，每次被施加崩析减少1层。\n【回合结束】崩析减少等同于弥合层数，随后解除弥合。", "icon_path": null, "icon_symbol": null}, "Paralysis": {"id": "Paralysis", "name": "麻痹", "color": null, "text": "战斗骰的变动点数改取两枚同范围骰点差的绝对值，按正常下限处理，随后减少1层。回合末清空。\n本次战斗骰取两枚同范围骰的绝对差，随后减少1麻痹。", "icon_path": null, "icon_symbol": null}, "PlumeBalance": {"id": "PlumeBalance", "name": "羽流·制衡", "color": "#2563eb", "text": "羽流剑术状态，最大3；\n施加的虚弱、束缚+X/2（向上取整）；施加的限制、造成的减费、弃卡效果的数值+X/2（向下取整）；\n即将拼点失败时，若差值不高于X，则改为拼点打平", "icon_path": ["M 11 4 H 13 V 18 H 18 V 20 H 6 V 18 H 11 Z", "M 4 9 L 8 6 L 12 9 L 8 12 Z", "M 12 9 L 16 6 L 20 9 L 16 12 Z"], "icon_symbol": null}, "PlumeCounter": {"id": "PlumeCounter", "name": "羽流·反制", "color": "#2563eb", "text": "羽流剑术状态，最大3；\n回合开始时，获得X/2（向上取整）次 置卡或换卡机会 与X个人费", "icon_path": ["M 12 3 L 19 6.5 V 12.2 C 19 16.6 16 20.1 12 21.4 C 8 20.1 5 16.6 5 12.2 V 6.5 Z M 12 6.8 L 8.5 11.8 H 11.2 V 16.8 L 15.5 11.2 H 12.8 Z"], "icon_symbol": null}, "PlumeFinale": {"id": "PlumeFinale", "name": "羽流·终", "color": "#2563eb", "text": "羽流剑术状态；\n每回合开始时，使X层铭刻折影化（至多持有8层折影化铭刻）；", "icon_path": ["M 12 2 L 15.2 9.2 L 22 12 L 15.2 14.8 L 12 22 L 8.8 14.8 L 2 12 L 8.8 9.2 Z", "M 12 7.5 L 13.8 12 L 12 16.5 L 10.2 12 Z"], "icon_symbol": null}, "PlumePursuit": {"id": "PlumePursuit", "name": "羽流·延攻", "color": "#2563eb", "text": "羽流剑术状态，最大3；\n进攻型骰子最终点数+X；\n存储裂伤伤害时，存储的数额增加X*50%。", "icon_path": ["M 19.8 4.2 L 12.2 5.4 L 14.8 8 L 4.2 18.6 L 5.4 19.8 L 16 9.2 L 18.6 11.8 Z"], "icon_symbol": null}, "Restriction": {"id": "Restriction", "name": "限制", "color": "#94524a", "text": "全队共享X层，无法使用手牌中费用最高的X张，同费按手牌顺序。X不低于全队手牌数时，可任选一张全队最低费技能。任一队员用完一张技能减少1层。回合末保留。整队空过时，下回合开始先施加预约的限制，再清空一次。", "icon_path": ["M 12 3 A 9 9 0 1 0 21 12 A 9 9 0 0 0 12 3 Z M 7.2 8.6 L 8.6 7.2 L 16.8 15.4 L 15.4 16.8 Z"], "icon_symbol": null}, "Rupture": {"id": "Rupture", "name": "崩裂", "color": "#b8293d", "text": "本回合受到的崩析爆发伤害+X。至少2层时，每次被施加崩析额外增加1层。回合结束时，崩析+X，随后解除。\n本回合受到的崩析爆发伤害增加等同于崩裂层数。\n至少持有2层崩裂时，每次被施加崩析额外增加1层。\n【回合结束】崩析增加等同于崩裂层数，随后解除崩裂。", "icon_path": null, "icon_symbol": null}, "Separation": {"id": "Separation", "name": "崩离", "color": "#6b2537", "text": "生命上限减少X，无法解除。", "icon_path": null, "icon_symbol": null}, "Shock": {"id": "Shock", "name": "电击", "color": null, "text": "每次实际被命中时获得等同层数的电流及一半层数（向下取整）的失衡。受到的麻痹至多额外增加3层，回合末解除。\n【命中时】被命中时按当前电击获得电流与失衡。\n被施加的麻痹数量增加电击层数，至多+3。", "icon_path": null, "icon_symbol": null}, "StarKnot": {"id": "StarKnot", "name": "星结", "color": null, "text": "上限12。累计溢出跨回合保留。达到6点溢出的角色在回合结束前一同成为锁定目标，结算完毕清零累计，各目标星结至多保留6层。", "icon_path": null, "icon_symbol": null}, "Vortex": {"id": "Vortex", "name": "涡流", "color": null, "text": "自身拼点点数至少为当前涡流层数，保底最多计入10点。\n【回合结束】消耗2层涡流，并在下回合获得1层骰子等级降低。", "icon_path": null, "icon_symbol": null}, "Wound": {"id": "Wound", "name": "裂伤", "color": "#dc2626", "text": "裂伤X：至多25层；存储裂伤伤害（以小数伤害存储）；受到骰子造成的伤害时，裂伤伤害增加X/5（向下取整）*10%的伤害量。当裂伤达到25层时，承受等同于裂伤伤害向上取整数量的穿甲伤害，随后清空裂伤伤害并解除此效果。", "icon_path": null, "icon_symbol": null}, "WoundRestraint": {"id": "WoundRestraint", "name": "裂伤拘束", "color": "#d97706", "text": "裂伤拘束X：在裂伤即将达到25层时，限制为24层，随后消耗一层裂伤拘束；一轮内至多消耗一层裂伤拘束。", "icon_path": null, "icon_symbol": null}};
+const STATUS_SVGS = {"Breakdown": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 32 32\" role=\"img\" aria-label=\"崩析\">\n  <title>崩析</title>\n  <path fill=\"#D48B14\" d=\"M16 2.2 21.8 8.8 17.5 11.4 16 7.8 14.5 11.4 10.2 8.8Z\"/>\n  <path fill=\"#C2780E\" d=\"M29.8 16 23.2 21.8 20.6 17.5 24.2 16 20.6 14.5 23.2 10.2Z\"/>\n  <path fill=\"#D48B14\" d=\"M16 29.8 10.2 23.2 14.5 20.6 16 24.2 17.5 20.6 21.8 23.2Z\"/>\n  <path fill=\"#C2780E\" d=\"M2.2 16 8.8 10.2 11.4 14.5 7.8 16 11.4 17.5 8.8 21.8Z\"/>\n  <path fill=\"#C42B3B\" d=\"M16 10.6 21.4 16 16 21.4 10.6 16Z\"/>\n  <path fill=\"#FAD978\" d=\"M16 13.4 18.6 16 16 18.6 13.4 16Z\"/>\n</svg>\n", "Burn": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\">\n  <!-- 烧伤：锐利双层烈焰 -->\n  <path d=\"M 12 2 C 15.8 6.8 19 10.4 19 14.4 C 19 18.6 15.9 21.5 12 21.5 C 8.1 21.5 5 18.6 5 14.4 C 5 11.4 6.8 8.7 8.4 6.8 C 8.6 9.2 9.7 10.4 10.7 10.4 C 10.1 7.2 10.8 4.4 12 2 Z\" fill=\"#D13F20\"/>\n  <path d=\"M 12 11.2 C 13.8 13.4 15 15.0 15 16.8 C 15 18.6 13.7 19.8 12 19.8 C 10.3 19.8 9 18.6 9 16.8 C 9 15.0 10.2 13.4 12 11.2 Z\" fill=\"#FDE8B8\"/>\n</svg>\n", "Current": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\">\n  <title>电流</title>\n  <g fill=\"#193F82\">\n    <circle cx=\"3.4\" cy=\"13.6\" r=\"2.25\" />\n    <path d=\"M3.4 13.6h3.2l3.25-7.8 3.05 12.3 2.3-6.6h4.15\" fill=\"none\" stroke=\"#193F82\" stroke-width=\"2.35\" stroke-linejoin=\"round\" stroke-linecap=\"round\" />\n    <path d=\"m17.6 7.35 5.65 4.15-5.65 4.15Z\" />\n  </g>\n</svg>\n", "DomainInsight": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"168\" height=\"168\" viewBox=\"0 0 32 32\" role=\"img\" aria-labelledby=\"t\"><title id=\"t\">领域洞悉</title><path fill=\"#5C5D68\" d=\"M.9 16.2 8.2 8.55l5.05-2.62h5.5l5.05 2.62 7.3 7.65-4.98-.78-5.26-4.27L16 9.64l-4.86 1.51-5.26 4.27Z\"/><path fill=\"#5E4DB3\" d=\"M.9 16.2l4.98-.78 5.28 4.5L16 21.6l4.84-1.68 5.28-4.5 4.98.78-7.2 7.4-5.23 2.52h-5.34L8.1 23.6Z\"/><path fill=\"#E029A0\" d=\"M16 10.95 20.05 16 16 21.05 11.95 16Z\"/></svg>", "EmyakeFoldedInscription": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 32 32\" role=\"img\" aria-label=\"折影化铭刻\">\n  <title>折影化铭刻</title>\n  <defs>\n    <mask id=\"echo_cutout\" maskUnits=\"userSpaceOnUse\" x=\"0\" y=\"0\" width=\"32\" height=\"32\">\n      <rect x=\"0\" y=\"0\" width=\"32\" height=\"32\" fill=\"white\"/>\n      <!-- 对称平行菱形遮罩（斜率严格 1.25，法向边距上下严格相等为 1.18px，右顶点 22.90 刚好停在深紫右臂内斜边 22.92 左侧，分毫不削薄深紫臂！） -->\n      <polygon fill=\"black\" points=\"11.8,3.92 0.70,17.8 11.8,31.68 22.90,17.8\"/>\n    </mask>\n  </defs>\n  <!-- 底层折影圣徽（中心 20.0, 14.2，上下四臂壁厚严格对称均为完整 3.8px，内外斜率严格 1.25） -->\n  <g mask=\"url(#echo_cutout)\">\n    <polygon fill=\"#EC2892\" points=\"20.0,2.2 11.2,13.2 15.0,13.2 20.0,6.95\"/>\n    <polygon fill=\"#7C3AED\" points=\"20.0,2.2 28.8,13.2 25.0,13.2 20.0,6.95\"/>\n    <polygon fill=\"#9333EA\" points=\"20.0,26.2 11.2,15.2 15.0,15.2 20.0,21.45\"/>\n    <polygon fill=\"#5B21B6\" points=\"20.0,26.2 28.8,15.2 25.0,15.2 20.0,21.45\"/>\n    <polygon fill=\"#EC2892\" points=\"20.0,8.6 15.8,16.0 20.0,19.2 24.2,16.0\"/>\n    <path fill=\"#FBCFE8\" d=\"M20.0 10.0 L20.7 13.5 L24.2 14.2 L20.7 14.9 L20.0 18.4 L19.3 14.9 L15.8 14.2 L19.3 13.5 Z\"/>\n  </g>\n  <polygon fill=\"#EC2892\" points=\"29.5,15.6 30.9,18.4 29.5,21.2 28.1,18.4\"/>\n  <!-- 前景蓝色铭刻本体（中心 11.8, 17.8，上下四臂壁厚同样严格为完整 3.8px，内外斜率严格 1.25） -->\n  <polygon fill=\"#38BDF8\" points=\"2.0,11.0 3.3,13.6 2.0,16.2 0.7,13.6\"/>\n  <polygon fill=\"#38BDF8\" points=\"11.8,5.8 3.0,16.8 6.8,16.8 11.8,10.55\"/>\n  <polygon fill=\"#1D4ED8\" points=\"11.8,5.8 20.6,16.8 16.8,16.8 11.8,10.55\"/>\n  <polygon fill=\"#2563EB\" points=\"11.8,29.8 3.0,18.8 6.8,18.8 11.8,25.05\"/>\n  <polygon fill=\"#1E3A8A\" points=\"11.8,29.8 20.6,18.8 16.8,18.8 11.8,25.05\"/>\n  <polygon fill=\"#38BDF8\" points=\"11.8,12.2 7.6,19.6 11.8,22.6\"/>\n  <polygon fill=\"#1D4ED8\" points=\"11.8,12.2 16.0,19.6 11.8,22.6\"/>\n  <polygon fill=\"#BAE6FD\" points=\"11.8,12.9 8.3,19.1 15.3,19.1\" opacity=\"0.88\"/>\n  <path fill=\"#FFFDF8\" d=\"M11.8 13.8 L12.6 17.0 L15.8 17.8 L12.6 18.6 L11.8 21.8 L11.0 18.6 L7.8 17.8 L11.0 17.0 Z\"/>\n</svg>\n", "EnvironmentalResonance": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"168\" height=\"168\" viewBox=\"0 0 32 32\" role=\"img\" aria-labelledby=\"t\"><title id=\"t\">环境同调 · 1 层</title><path fill=\"#5E4DB3\" d=\"M3.09 17.42C1.8 11.23 5.14 4.95 11.12 2.55c4.99-2.01 10.59-.85 14.4 2.54-5.15-1.34-10.82.09-13.94 3.16-1.96 1.92-3.02 4.3-3.11 6.75l-3.39-2.1Z\"/><path fill=\"#5E4DB3\" d=\"M28.08 7.3c4.14 5.14 3.45 12.42-1.13 17.01-3.73 3.76-9.16 5.38-14.1 4.3 5.66-1.37 10.13-4.95 11.36-9.31.74-2.61.32-5.27-1.2-7.44l4.04.84Z\"/><path fill=\"#5E4DB3\" d=\"M22.13 18.11c-1.74 4.93-6.66 8.71-12.1 8.38-4.5-.28-8.15-3.5-9.49-7.35 3.41 2.97 7.67 3.73 11.18 2.4 1.51-.59 2.98-1.54 4.12-2.83l.22 2.71Z\"/><path fill=\"#E029A0\" d=\"m15.62 9.45 4.47 5.35-4.47 5.33-4.48-5.33Z\"/></svg>", "EnvironmentalSuppression": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"168\" height=\"168\" viewBox=\"0 0 32 32\" role=\"img\" aria-labelledby=\"t d\"><title id=\"t\">环境压制</title><desc id=\"d\">外界从两侧向流阴施压。相向的留白楔入蓝紫色领域，将中央品红光核挤成一线。</desc><path fill=\"#5E4DB3\" fill-rule=\"evenodd\" d=\"M16 1.9C9.22 1.9 3.83 6.5 2.4 12.63h4.38l-.92-3.17L12.58 16l-6.72 6.54.92-3.17H2.4C3.83 25.5 9.22 30.1 16 30.1s12.17-4.6 13.6-10.73h-4.38l.92 3.17L19.42 16l6.72-6.54-.92 3.17h4.38C28.17 6.5 22.78 1.9 16 1.9Zm0 4.7L12.55 16 16 25.4 19.45 16Z\"/>\n<path fill=\"#E029A0\" d=\"M16 8.82 18.24 16 16 23.18 13.76 16Z\"/></svg>", "Inscription": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 32 32\" role=\"img\" aria-label=\"铭刻\">\n  <title>铭刻</title>\n  <polygon fill=\"#38BDF8\" points=\"4.4,8.6 5.9,11.6 4.4,14.6 2.9,11.6\"/>\n  <polygon fill=\"#2563EB\" points=\"27.6,17.4 29.1,20.4 27.6,23.4 26.1,20.4\"/>\n  <polygon fill=\"#38BDF8\" points=\"16.0,1.6 5.8,14.8 10.2,14.8 16.0,7.2\"/>\n  <polygon fill=\"#1D4ED8\" points=\"16.0,1.6 26.2,14.8 21.8,14.8 16.0,7.2\"/>\n  <polygon fill=\"#2563EB\" points=\"16.0,30.4 5.8,17.2 10.2,17.2 16.0,24.8\"/>\n  <polygon fill=\"#1E3A8A\" points=\"16.0,30.4 26.2,17.2 21.8,17.2 16.0,24.8\"/>\n  <polygon fill=\"#38BDF8\" points=\"16.0,9.4 11.0,18.2 16.0,21.8\"/>\n  <polygon fill=\"#1D4ED8\" points=\"16.0,9.4 21.0,18.2 16.0,21.8\"/>\n  <polygon fill=\"#BAE6FD\" points=\"16.0,10.2 11.8,17.6 20.2,17.6\" opacity=\"0.88\"/>\n  <path fill=\"#FFFDF8\" d=\"M16.0 11.2 L16.9 15.1 L20.8 16.0 L16.9 16.9 L16.0 20.8 L15.1 16.9 L11.2 16.0 L15.1 15.1 Z\"/>\n</svg>\n", "Mending": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 32 32\" role=\"img\" aria-label=\"弥合\">\n  <title>弥合</title>\n  <path fill=\"#248A78\" d=\"M14.4 4.2 C7.8 5.2 3.8 10.2 3.8 16 C3.8 21.8 7.8 26.8 14.4 27.8 L14.4 22.2 C10.6 21.4 8.6 19 8.6 16 C8.6 13 10.6 10.6 14.4 9.8 Z\"/>\n  <path fill=\"#1B6E60\" d=\"M17.6 4.2 C24.2 5.2 28.2 10.2 28.2 16 C28.2 21.8 24.2 26.8 17.6 27.8 L17.6 22.2 C21.4 21.4 23.4 19 23.4 16 C23.4 13 21.4 10.6 17.6 9.8 Z\"/>\n  <path fill=\"#F4D078\" d=\"M11.6 11.2 H20.4 V13.6 H11.6 Z M10.4 14.8 H21.6 V17.2 H10.4 Z M11.6 18.4 H20.4 V20.8 H11.6 Z\"/>\n</svg>\n", "Paralysis": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\">\n  <title>麻痹</title>\n  <g fill=\"#70429A\" transform=\"rotate(-8 12 12)\">\n    <rect x=\"2.8\" y=\"2.8\" width=\"18.4\" height=\"18.4\" rx=\"4\" />\n    <path d=\"M14.4 1.8 9.1 11.7l3.35.25-2.7 10.5 6.05-12.8-3.45-.25 3.4-7.6Z\" fill=\"#FFFDF7\" />\n    <g fill=\"#FFFDF7\">\n      <circle cx=\"7.2\" cy=\"7.7\" r=\"1.5\" />\n      <circle cx=\"17.3\" cy=\"16.6\" r=\"1.5\" />\n    </g>\n  </g>\n</svg>\n", "PlumeBalance": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 32 32\" role=\"img\" aria-label=\"羽流·制衡\">\n  <title>羽流·制衡</title>\n  <!-- 【共享恒定主干 (中心严格对齐 16,16)】：45° 双尖空间长剑 + 平行错落三片流羽 -->\n  <polygon fill=\"#38BDF8\" points=\"5.4,16.2 18.2,8.4 15.0,12.8 8.0,17.2\"/>\n  <polygon fill=\"#2563EB\" points=\"4.0,20.4 14.0,14.2 11.4,17.8 6.0,21.2\"/>\n  <polygon fill=\"#5B28D9\" points=\"14.2,20.6 23.6,13.8 20.6,19.0 11.6,24.6\"/>\n  <polygon fill=\"#38BDF8\" points=\"3.6,28.4 13.2,15.6 28.4,3.6 16.0,16.0\"/>\n  <polygon fill=\"#1D4ED8\" points=\"3.6,28.4 16.4,18.8 28.4,3.6 16.0,16.0\"/>\n\n  <!-- 【一点差异化 · 制衡】：过 (16,16) 绝对水平对称展开的天平游标衡翼 + 中心品红锚点 -->\n  <polygon fill=\"#5B28D9\" points=\"2.2,16.0 7.4,13.6 24.6,13.6 29.8,16.0 24.6,18.4 7.4,18.4\"/>\n  <polygon fill=\"#38BDF8\" points=\"2.2,16.0 7.4,13.6 16.0,14.8 24.6,13.6 29.8,16.0\"/>\n  <polygon fill=\"#FFFDF8\" points=\"16.0,13.0 19.0,16.0 16.0,19.0 13.0,16.0\"/>\n  <polygon fill=\"#EC2892\" points=\"16.0,14.3 17.7,16.0 16.0,17.7 14.3,16.0\"/>\n</svg>\n", "PlumeCounter": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 32 32\" role=\"img\" aria-label=\"羽流·反制\">\n  <title>羽流·反制</title>\n  <!-- 【共享恒定主干 (中心严格对齐 16,16)】：45° 双尖空间长剑 + 平行错落三片流羽 -->\n  <polygon fill=\"#38BDF8\" points=\"5.4,16.2 18.2,8.4 15.0,12.8 8.0,17.2\"/>\n  <polygon fill=\"#2563EB\" points=\"4.0,20.4 14.0,14.2 11.4,17.8 6.0,21.2\"/>\n  <polygon fill=\"#5B28D9\" points=\"14.2,20.6 23.6,13.8 20.6,19.0 11.6,24.6\"/>\n  <polygon fill=\"#38BDF8\" points=\"3.6,28.4 13.2,15.6 28.4,3.6 16.0,16.0\"/>\n  <polygon fill=\"#1D4ED8\" points=\"3.6,28.4 16.4,18.8 28.4,3.6 16.0,16.0\"/>\n\n  <!-- 【一点差异化 · 反制】：右下至左下利落折返的防反护手钩翼 + 折角品红弹反点 -->\n  <polygon fill=\"#1D4ED8\" points=\"9.8,26.8 18.8,26.0 25.0,19.8 27.4,12.6 27.2,21.8 19.8,29.0\"/>\n  <polygon fill=\"#38BDF8\" points=\"9.8,26.8 19.8,29.0 14.8,29.6\"/>\n  <polygon fill=\"#EC2892\" points=\"20.4,24.2 24.0,22.2 22.0,26.6\"/>\n</svg>\n", "PlumeFinale": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 32 32\" role=\"img\" aria-label=\"羽流·终\">\n  <title>羽流·终</title>\n  <!-- 【一点差异化 · 终 (底层，严格三心合一于 16,16)】：同心推演星环 + 90° 竖直觉醒长刺 -->\n  <circle cx=\"16\" cy=\"16\" r=\"12.2\" fill=\"none\" stroke=\"#38BDF8\" stroke-width=\"1.4\" stroke-opacity=\"0.82\"/>\n  <polygon fill=\"#5B28D9\" points=\"16.0,1.8 17.5,16.0 16.0,30.2 14.5,16.0\"/>\n\n  <!-- 【共享恒定主干 (中心严格对齐 16,16)】：45° 双尖空间长剑 + 平行错落三片流羽 -->\n  <polygon fill=\"#38BDF8\" points=\"5.4,16.2 18.2,8.4 15.0,12.8 8.0,17.2\"/>\n  <polygon fill=\"#2563EB\" points=\"4.0,20.4 14.0,14.2 11.4,17.8 6.0,21.2\"/>\n  <polygon fill=\"#5B28D9\" points=\"14.2,20.6 23.6,13.8 20.6,19.0 11.6,24.6\"/>\n  <polygon fill=\"#38BDF8\" points=\"3.6,28.4 13.2,15.6 28.4,3.6 16.0,16.0\"/>\n  <polygon fill=\"#1D4ED8\" points=\"3.6,28.4 16.4,18.8 28.4,3.6 16.0,16.0\"/>\n\n  <!-- 【一点差异化 · 终 (顶层点睛)】：(16,16) 中心绽放的品红四芒意识奇点 -->\n  <path fill=\"#EC2892\" d=\"M16.0 9.6 L17.4 14.6 L22.4 16.0 L17.4 17.4 L16.0 22.4 L14.6 17.4 L9.6 16.0 L14.6 14.6 Z\"/>\n  <polygon fill=\"#FFFDF8\" points=\"16.0,14.2 17.8,16.0 16.0,17.8 14.2,16.0\"/>\n</svg>\n", "PlumePursuit": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 32 32\" role=\"img\" aria-label=\"羽流·延攻\">\n  <title>羽流·延攻</title>\n  <!-- 【共享恒定主干 (中心严格对齐 16,16)】：45° 双尖空间长剑 + 平行错落三片流羽 -->\n  <polygon fill=\"#38BDF8\" points=\"5.4,16.2 18.2,8.4 15.0,12.8 8.0,17.2\"/>\n  <polygon fill=\"#2563EB\" points=\"4.0,20.4 14.0,14.2 11.4,17.8 6.0,21.2\"/>\n  <polygon fill=\"#5B28D9\" points=\"14.2,20.6 23.6,13.8 20.6,19.0 11.6,24.6\"/>\n  <polygon fill=\"#38BDF8\" points=\"3.6,28.4 13.2,15.6 25.8,6.2 16.0,16.0\"/>\n  <polygon fill=\"#1D4ED8\" points=\"3.6,28.4 16.4,18.8 25.8,6.2 16.0,16.0\"/>\n\n  <!-- 【一点差异化 · 延攻】：剑尖右上方破空突进的前导激波锋矢 + 锋端一点品红奇点 -->\n  <polygon fill=\"#38BDF8\" points=\"29.8,2.2 18.6,4.8 22.0,6.6 29.8,2.2\"/>\n  <polygon fill=\"#1D4ED8\" points=\"29.8,2.2 27.2,13.4 25.4,10.0 29.8,2.2\"/>\n  <polygon fill=\"#EC2892\" points=\"29.8,2.2 25.6,4.4 27.6,6.4\"/>\n</svg>\n", "Rupture": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 32 32\" role=\"img\" aria-label=\"崩裂\">\n  <title>崩裂</title>\n  <path fill=\"#B8293D\" d=\"M13.6 3.2 4.2 9.2 6.8 22.8 14.4 28.8 11.8 20.2 14.6 15.6 10.8 11.4Z\"/>\n  <path fill=\"#941E30\" d=\"M18.4 3.2 27.8 9.2 25.2 22.8 17.6 28.8 20.4 18.8 17.2 14.6 21 10.4Z\"/>\n  <path fill=\"#F6C85F\" d=\"M16.8 3.6 13.2 11.2 17.2 15.2 13.8 20.6 16.2 28.4 18.6 20 15.2 15.6 19.2 10.8Z\"/>\n</svg>\n", "Separation": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 32 32\" role=\"img\" aria-label=\"崩离\">\n  <title>崩离</title>\n  <path fill=\"#6B2537\" d=\"M15.4 4.4 L6.4 11.6 L6.4 19.6 L16 28.4 L25.6 19.6 L25.6 15.8 L19.4 17.2 L17.6 12.6 L19.4 7.4 Z\"/>\n  <path fill=\"#D97736\" d=\"M21.2 4.2 L27.6 8.2 L26.2 13.4 L21.2 13.6 L20 9.6 Z\"/>\n  <path fill=\"#FAD978\" d=\"M27.8 3.6 L29.6 5.4 L27.4 6.6 Z M16 14.6 L11.4 18.6 L16 23.2 L17.8 21.4 L14.6 18.6 L17.4 16 Z\"/>\n</svg>\n", "Shock": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\">\n  <title>电击</title>\n  <g fill=\"#193F82\">\n    <path d=\"M13.4 1.5h6.15l-5.6 7.9h4.2L8.35 19l2.85-8.55H7.35z\" />\n    <path d=\"m1.55 15.1 5.65 2.05-.85 2.05-5.25-.95zm1.75 7.1 3.6-2.6 1.15 1.65L4.6 23.5zm7.45-2.65 4.15 2.1-1.2 1.85-3.95-2.5z\" />\n  </g>\n</svg>\n", "StarKnot": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\">\n  <title>星结</title>\n  <defs>\n    <path id=\"nova-ribbon\" d=\"M0 17.1 10.8 6.3 20.5 16 10.8 25.7 5.75 20.65v-4.1l5.05 5.05 5.6-5.6-5.6-5.6-6.7 6.7Z\" />\n    <mask id=\"under-top\" maskUnits=\"userSpaceOnUse\" x=\"-1\" y=\"-1\" width=\"34\" height=\"34\">\n      <rect x=\"-1\" y=\"-1\" width=\"34\" height=\"34\" fill=\"white\" />\n      <path d=\"m12 9.55 7.3 7.3\" fill=\"none\" stroke=\"black\" stroke-width=\"5.2\" />\n    </mask>\n    <mask id=\"under-bottom\" maskUnits=\"userSpaceOnUse\" x=\"-1\" y=\"-1\" width=\"34\" height=\"34\">\n      <rect x=\"-1\" y=\"-1\" width=\"34\" height=\"34\" fill=\"white\" />\n      <path d=\"m12.7 15.15 7.3 7.3\" fill=\"none\" stroke=\"black\" stroke-width=\"5.2\" />\n    </mask>\n  </defs>\n  <g fill=\"#202128\" transform=\"scale(.75)\">\n    <use xlink:href=\"#nova-ribbon\" mask=\"url(#under-bottom)\" />\n    <g mask=\"url(#under-top)\">\n      <use xlink:href=\"#nova-ribbon\" transform=\"rotate(180 16 16)\" />\n    </g>\n  </g>\n</svg>\n", "Wound": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 32 32\" role=\"img\" aria-label=\"裂伤\">\n  <title>裂伤</title>\n  <!-- 通用状态「裂伤」：不绑定任何角色色板，采用纯粹深血红 × 鲜猩红 × 炽白蓄伤内芯的深层撕裂创口 -->\n  <!-- 横向撕裂迸出的副创口裂刺 -->\n  <polygon fill=\"#7F1D2A\" points=\"3.8,10.2 16.6,14.2 28.2,21.8 15.4,17.8\"/>\n  <polygon fill=\"#9F122C\" points=\"10.2,4.6 17.2,14.8 21.8,27.4 14.8,17.2\"/>\n\n  <!-- 45° 主撕裂创口：左上受光鲜猩红唇 (#DC2626) + 右下深暗血红唇 (#7F1D2A) -->\n  <polygon fill=\"#DC2626\" points=\"2.4,29.6 9.4,17.2 12.4,18.0 13.8,9.4 29.6,2.4 16.0,16.0\"/>\n  <polygon fill=\"#7F1D2A\" points=\"29.6,2.4 22.6,14.8 19.6,14.0 18.2,22.6 2.4,29.6 16.0,16.0\"/>\n\n  <!-- 创口内壁鲜红与暗绛切面层次 -->\n  <polygon fill=\"#EF4444\" points=\"13.8,9.4 29.6,2.4 19.8,12.2 12.4,18.0\"/>\n  <polygon fill=\"#580E1A\" points=\"18.2,22.6 2.4,29.6 12.2,19.8 19.6,14.0\"/>\n\n  <!-- 创口深处积蓄待爆的穿甲内伤核心（浅绯红晕 #FDA4AF + 炽白亮芯 #FFFDF8） -->\n  <polygon fill=\"#FDA4AF\" points=\"6.8,25.2 12.6,17.4 14.6,17.8 15.6,12.2 25.2,6.8 19.4,14.6 17.4,14.2 16.4,19.8\"/>\n  <polygon fill=\"#FFFDF8\" points=\"10.2,21.8 14.4,16.6 15.8,16.8 16.4,13.8 21.8,10.2 17.6,15.4 16.2,15.2 15.6,18.2\"/>\n</svg>\n", "WoundRestraint": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 32 32\" role=\"img\" aria-label=\"裂伤拘束\">\n  <title>裂伤拘束</title>\n  <!-- 通用状态「裂伤拘束」：底层为通用猩红「裂伤」创口，两侧由通用琥珀鎏金×深古铜制动锁楔向内死死顶紧封缄 -->\n  <!-- 1. 底层通用「裂伤」45° 猩红主创口与炽白蓄伤亮芯 -->\n  <polygon fill=\"#DC2626\" points=\"2.4,29.6 9.4,17.2 12.4,18.0 13.8,9.4 29.6,2.4 16.0,16.0\"/>\n  <polygon fill=\"#7F1D2A\" points=\"29.6,2.4 22.6,14.8 19.6,14.0 18.2,22.6 2.4,29.6 16.0,16.0\"/>\n  <polygon fill=\"#EF4444\" points=\"13.8,9.4 29.6,2.4 19.8,12.2 12.4,18.0\"/>\n  <polygon fill=\"#580E1A\" points=\"18.2,22.6 2.4,29.6 12.2,19.8 19.6,14.0\"/>\n  <polygon fill=\"#FDA4AF\" points=\"6.8,25.2 12.6,17.4 14.6,17.8 15.6,12.2 25.2,6.8 19.4,14.6 17.4,14.2 16.4,19.8\"/>\n  <polygon fill=\"#FFFDF8\" points=\"10.2,21.8 14.4,16.6 15.8,16.8 16.4,13.8 21.8,10.2 17.6,15.4 16.2,15.2 15.6,18.2\"/>\n\n  <!-- 2. 左上方朝向中心压紧的通用琥珀鎏金封缄锁楔 -->\n  <polygon fill=\"#F59E0B\" points=\"11.0,14.6 8.2,4.0 6.2,9.6\"/>\n  <polygon fill=\"#B45309\" points=\"11.0,14.6 6.2,9.6 3.0,11.4\"/>\n\n  <!-- 3. 右下方 180° 中心对称朝向中心压紧的通用琥珀鎏金封缄锁楔 -->\n  <polygon fill=\"#B45309\" points=\"21.0,17.4 23.8,28.0 25.8,22.4\"/>\n  <polygon fill=\"#F59E0B\" points=\"21.0,17.4 25.8,22.4 29.0,20.6\"/>\n</svg>\n"};
+const CHAR_SVGS = {"emyake_lin_yu": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 160 160\" data-foot=\"80,136\">\n  <title>林羽 · Emyake</title>\n  <defs>\n    <!-- 内层长发：纯净天蓝与深蓝为主导，向发梢平滑融入棱紫与品红 -->\n    <linearGradient id=\"ly_hair_prism\" x1=\"0.82\" y1=\"0.08\" x2=\"0.08\" y2=\"0.96\">\n      <stop offset=\"0%\" stop-color=\"#38BDF8\"/>\n      <stop offset=\"48%\" stop-color=\"#1D5CE6\"/>\n      <stop offset=\"80%\" stop-color=\"#6B32E8\"/>\n      <stop offset=\"100%\" stop-color=\"#E02892\"/>\n    </linearGradient>\n    <!-- 高腰长裙：夜墨深蓝 -> 深邃钴蓝 -> 裙底微融棱紫与品红暗韵 -->\n    <linearGradient id=\"ly_skirt\" x1=\"0.25\" y1=\"0\" x2=\"0.78\" y2=\"1\">\n      <stop offset=\"0%\" stop-color=\"#152242\"/>\n      <stop offset=\"52%\" stop-color=\"#1B44B5\"/>\n      <stop offset=\"84%\" stop-color=\"#4B2CA8\"/>\n      <stop offset=\"100%\" stop-color=\"#8F2482\"/>\n    </linearGradient>\n    <!-- 背景同心推演星轨光谱 -->\n    <linearGradient id=\"ly_halo_ring\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\">\n      <stop offset=\"0%\" stop-color=\"#38BDF8\"/>\n      <stop offset=\"50%\" stop-color=\"#2563EB\"/>\n      <stop offset=\"82%\" stop-color=\"#7C3AED\"/>\n      <stop offset=\"100%\" stop-color=\"#E62892\"/>\n    </linearGradient>\n    <!-- 空间切割主剑轴：深蓝 -> 交点紫品红折射 -> 锋端高纯度天蓝 -->\n    <linearGradient id=\"ly_blade_main\" x1=\"0\" y1=\"1\" x2=\"1\" y2=\"0\">\n      <stop offset=\"0%\" stop-color=\"#172554\"/>\n      <stop offset=\"24%\" stop-color=\"#5B28D6\"/>\n      <stop offset=\"32%\" stop-color=\"#E0248F\"/>\n      <stop offset=\"44%\" stop-color=\"#1D4ED8\"/>\n      <stop offset=\"78%\" stop-color=\"#0EA5E9\"/>\n      <stop offset=\"100%\" stop-color=\"#38BDF8\"/>\n    </linearGradient>\n    <!-- 剑格翼刺光谱 -->\n    <linearGradient id=\"ly_wing_spur\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\">\n      <stop offset=\"0%\" stop-color=\"#38BDF8\"/>\n      <stop offset=\"52%\" stop-color=\"#1E40AF\"/>\n      <stop offset=\"100%\" stop-color=\"#7C3AED\"/>\n    </linearGradient>\n    <clipPath id=\"ly_tc\">\n      <path d=\"M 80 69.5 L 95 83.5 L 92 95 L 101 136 L 59 136 L 68 95 L 65 83.5 Z\"/>\n    </clipPath>\n    <clipPath id=\"ly_hc\">\n      <circle cx=\"80\" cy=\"56\" r=\"13.5\"/>\n    </clipPath>\n  </defs>\n\n  <!-- 1. 背后双层同心几何推演星环与立绘十字细针星 -->\n  <g id=\"bone_back_hair\" data-pivot=\"80,86\">\n    <circle cx=\"80\" cy=\"86\" r=\"43\" fill=\"#EDF7FF\" fill-opacity=\"0.68\" stroke=\"url(#ly_halo_ring)\" stroke-width=\"1.25\" stroke-opacity=\"0.54\"/>\n    <circle cx=\"80\" cy=\"86\" r=\"35.5\" fill=\"none\" stroke=\"#2568E8\" stroke-width=\"0.85\" stroke-opacity=\"0.24\"/>\n    <!-- 左上与右上细长针芒十字星 -->\n    <path d=\"M 43 58.5 L 43.9 64.1 L 49.5 65 L 43.9 65.9 L 43 71.5 L 42.1 65.9 L 36.5 65 L 42.1 64.1 Z\" fill=\"#29A8FA\" opacity=\"0.9\"/>\n    <path d=\"M 109.5 48 L 110.2 52.3 L 114.5 53 L 110.2 53.7 L 109.5 58 L 108.8 53.7 L 104.5 53 L 108.8 52.3 Z\" fill=\"#6D35EB\" opacity=\"0.78\"/>\n  </g>\n\n  <!-- 2. 外夜墨蓝 × 内纯净天蓝光谱飘逸及腰长发 -->\n  <g id=\"bone_cape_back\" data-pivot=\"70,82\">\n    <!-- 内层光谱挑染长发（自耳后中段向发梢流淌出天蓝->深蓝->紫->品红） -->\n    <path d=\"M 76 62 C 67 80 51 97 23 108 C 44 110 60 103 71 90 C 65 103 50 116 33 122 C 57 120 73 107 79 84 Z\" fill=\"url(#ly_hair_prism)\"/>\n    <!-- 外层深邃夜墨蓝主长发（严密承接后颈与左肩） -->\n    <path d=\"M 83 47 C 71 46 63 55 57 70 C 51 84 38 96 20 101 C 40 101 55 92 65 79 C 62 89 54 98 42 104.5 C 60 99 73 85 82 68 Z\" fill=\"#141E36\"/>\n    <!-- 纯净天蓝内层流光细丝 -->\n    <path d=\"M 65 74 Q 53 92 32 104\" fill=\"none\" stroke=\"#7DD3FC\" stroke-width=\"1.4\" stroke-linecap=\"round\" opacity=\"0.9\"/>\n  </g>\n\n  <!-- 3. 极简白衬衫细黑领结 × 高腰深蓝光谱长裙 -->\n  <g id=\"bone_torso\" data-pivot=\"80,136\">\n    <!-- 外围微白托底光晕，兼容深浅任意背景 -->\n    <path d=\"M 80 69.5 L 95 83.5 L 92 95 L 101 136 L 59 136 L 68 95 L 65 83.5 Z\" fill=\"none\" stroke=\"#FFFDF8\" stroke-width=\"3.2\" stroke-linejoin=\"round\"/>\n    <!-- 裙体主渐变底 -->\n    <path d=\"M 80 69.5 L 95 83.5 L 92 95 L 101 136 L 59 136 L 68 95 L 65 83.5 Z\" fill=\"url(#ly_skirt)\"/>\n    <g clip-path=\"url(#ly_tc)\">\n      <!-- 纯白上半身衬衫 -->\n      <path d=\"M 58 68 H 102 V 93.5 Q 80 95.5 58 93.5 Z\" fill=\"#FFFDF9\"/>\n      <!-- 裙摆极简斜切纱层折面 -->\n      <polygon points=\"82,96 102,136 86,136 74,96\" fill=\"#38BDF8\" opacity=\"0.18\"/>\n      <line x1=\"74.5\" y1=\"97\" x2=\"86.5\" y2=\"136\" stroke=\"#E62892\" stroke-width=\"0.95\" opacity=\"0.48\"/>\n      <!-- 高腰深墨束腰封 -->\n      <path d=\"M 58 92.2 Q 80 94.4 102 92.2 V 97.2 Q 80 99.4 58 97.2 Z\" fill=\"#121A2E\"/>\n      <!-- 腰间一缕纯净天蓝垂穗 -->\n      <line x1=\"74\" y1=\"97.2\" x2=\"72.6\" y2=\"114\" stroke=\"#38BDF8\" stroke-width=\"1.75\" stroke-linecap=\"round\"/>\n      <polygon points=\"74,99 75.8,101.4 74,103.8 72.2,101.4\" fill=\"#7DD3FC\"/>\n      <!-- 领口极简细黑蝴蝶结 -->\n      <path d=\"M 81 78.2 L 76.6 76.5 L 77.6 80.2 Z M 81 78.2 L 85.4 76.5 L 84.4 80.2 Z\" fill=\"#151E36\"/>\n      <path d=\"M 81 78.2 L 79.1 87.2 M 81 78.2 L 83.1 87.2\" fill=\"none\" stroke=\"#151E36\" stroke-width=\"1.35\" stroke-linecap=\"round\"/>\n    </g>\n    <!-- 清晰利落的深靛墨结构轮廓边，确保白衬衫肩线在浅纸面上分明挺拔 -->\n    <path d=\"M 80 69.5 L 95 83.5 L 92 95 L 101 136 L 59 136 L 68 95 L 65 83.5 Z\" fill=\"none\" stroke=\"#223052\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/>\n  </g>\n\n  <!-- 4. 象牙白少女圆首 + 柔顺清冷刘海与内层天蓝鬓缕 -->\n  <g id=\"bone_head\" data-pivot=\"80,68\">\n    <circle cx=\"80\" cy=\"56\" r=\"13.5\" fill=\"#FFFDF8\"/>\n    <g clip-path=\"url(#ly_hc)\">\n      <!-- 内层纯净天蓝挑染鬓缕（自黑发内缘纤细垂落收尖） -->\n      <path d=\"M 68.4 49.5 C 72.2 53.5 73.1 60.2 70.8 67.6 C 69.5 62.2 69.2 55.5 68.4 49.5 Z\" fill=\"#38BDF8\"/>\n      <!-- 外层深墨蓝鬓发与两段柔顺微弧刘海（告别生硬锯齿） -->\n      <path d=\"M 65.5 67.5 C 68.8 61.5 70.2 55.5 70.6 51.8 Q 77.2 56.2 84.2 50.6 Q 88.4 54.6 94.4 53.6 C 93.8 45.8 88.4 41.5 80.4 41.5 C 71.8 41.5 66 47.2 65.5 58 Z\" fill=\"#141E36\"/>\n    </g>\n    <circle cx=\"80\" cy=\"56\" r=\"13.5\" fill=\"none\" stroke=\"#22283D\" stroke-width=\"1.75\"/>\n  </g>\n\n  <!-- 5. 意识空间切割之剑（严格按原图像素比例 0.48x 仿射映射，纯锐角针楔） -->\n  <g id=\"bone_weapon\" data-pivot=\"102,102\">\n    <!-- 清冽冰蓝空间微辉衬边，浅底隐形、深底清晰且保留剑尖蓝色锋芒 -->\n    <g fill=\"none\" stroke=\"#BAE6FD\" stroke-width=\"1.15\" stroke-linejoin=\"miter\" stroke-miterlimit=\"6\" opacity=\"0.72\">\n      <polygon points=\"94.4,115.0 109.7,97.7 154.0,57.4 112.3,100.3\"/>\n      <polygon points=\"110.8,80.8 112.1,99.0 111.2,117.6 109.9,99.0\"/>\n      <polygon points=\"110.9,89.6 99.7,88.6 110.9,91.8\"/>\n      <polygon points=\"105.6,89.2 95.9,96.8 107.4,90.4\"/>\n      <polygon points=\"111.2,98.9 125.6,102.6 111.1,101.0\"/>\n      <polygon points=\"119.2,101.0 113.2,108.6 121.2,101.6\"/>\n    </g>\n    <!-- 左上反折翼刺（横刺 + 平行回掠斜刺） -->\n    <polygon points=\"110.9,89.6 99.7,88.6 110.9,91.8\" fill=\"url(#ly_wing_spur)\"/>\n    <polygon points=\"105.6,89.2 95.9,96.8 107.4,90.4\" fill=\"#6D32E8\"/>\n    <!-- 右下反折翼刺（中心对称：横刺 + 平行回掠斜刺） -->\n    <polygon points=\"111.2,98.9 125.6,102.6 111.1,101.0\" fill=\"url(#ly_wing_spur)\"/>\n    <polygon points=\"119.2,101.0 113.2,108.6 121.2,101.6\" fill=\"#6D32E8\"/>\n    <!-- 90° 竖直纵贯长针刺 -->\n    <polygon points=\"110.8,80.8 112.1,99.0 111.2,117.6 109.9,99.0\" fill=\"#1E3A8A\"/>\n    <!-- 45° 贯通主针刃 -->\n    <polygon points=\"94.4,115.0 109.7,97.7 154.0,57.4 112.3,100.3\" fill=\"url(#ly_blade_main)\"/>\n    <!-- 剑轴高能切割细芯与交点品红锋丝 -->\n    <line x1=\"103\" y1=\"106.7\" x2=\"147\" y2=\"64.1\" stroke=\"#E0F7FF\" stroke-width=\"0.7\" stroke-linecap=\"round\"/>\n    <polygon points=\"111.0,96.4 112.4,99.0 111.0,101.6 109.6,99.0\" fill=\"#EC2892\"/>\n  </g>\n</svg>\n", "plan_b_heris": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 160 160\" data-foot=\"80,136\">\n  <defs>\n    <linearGradient id=\"hr_body\" x1=\"0\" y1=\"0\" x2=\"0.8\" y2=\"1\">\n      <stop offset=\"0%\" stop-color=\"#DB5E2E\"/>\n      <stop offset=\"100%\" stop-color=\"#A13B1A\"/>\n    </linearGradient>\n    <linearGradient id=\"hr_gold\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\">\n      <stop offset=\"0%\" stop-color=\"#FCE084\"/>\n      <stop offset=\"100%\" stop-color=\"#DE921F\"/>\n    </linearGradient>\n    <clipPath id=\"hr_tc\"><path d=\"M 64 76 L 97 78 L 100 136 L 60 136 Z\"/></clipPath>\n    <clipPath id=\"hr_hc\"><circle cx=\"80\" cy=\"56\" r=\"13.5\"/></clipPath>\n  </defs>\n\n  <!-- 1. Ember Spark Halo -->\n  <g id=\"bone_back_hair\" data-pivot=\"80,86\">\n    <circle cx=\"80\" cy=\"86\" r=\"42\" fill=\"#FEF1E2\" fill-opacity=\"0.72\" stroke=\"#D1542A\" stroke-width=\"1.3\" stroke-opacity=\"0.32\"/>\n    <polygon points=\"39,72 44,63 47,74 41,79\" fill=\"url(#hr_gold)\" opacity=\"0.88\"/>\n  </g>\n\n  <!-- 2. Flowing Flame Scarf (Tucked Cleanly Behind Shoulder) -->\n  <g id=\"bone_cape_back\" data-pivot=\"70,82\">\n    <path d=\"M 74 80 Q 48 84 28 102\" fill=\"none\" stroke=\"url(#hr_gold)\" stroke-width=\"5.6\" stroke-linecap=\"round\"/>\n    <path d=\"M 72 88 Q 50 98 34 114\" fill=\"none\" stroke=\"#D1542A\" stroke-width=\"3.4\" stroke-linecap=\"round\" opacity=\"0.68\"/>\n  </g>\n\n  <!-- 3. Grounded Tactical Torso (Clip-Perfect Harness) -->\n  <g id=\"bone_torso\" data-pivot=\"80,136\">\n    <path d=\"M 64 76 L 97 78 L 100 136 L 60 136 Z\" fill=\"url(#hr_body)\"/>\n    <g clip-path=\"url(#hr_tc)\">\n      <line x1=\"60\" y1=\"78\" x2=\"100\" y2=\"124\" stroke=\"url(#hr_gold)\" stroke-width=\"3.6\"/>\n      <polygon points=\"81,92 87,100 81,108 75,100\" fill=\"url(#hr_gold)\"/>\n    </g>\n    <path d=\"M 64 76 L 97 78 L 100 136 L 60 136 Z\" fill=\"none\" stroke=\"#FFFDF7\" stroke-width=\"2.2\" stroke-linejoin=\"round\"/>\n  </g>\n\n  <!-- 4. Ivory Head + Clipped Brass Goggles (Zero Protrusion!) -->\n  <g id=\"bone_head\" data-pivot=\"80,68\">\n    <circle cx=\"80\" cy=\"56\" r=\"13.5\" fill=\"#FFFDF7\"/>\n    <g clip-path=\"url(#hr_hc)\">\n      <rect x=\"66\" y=\"50\" width=\"28\" height=\"4\" fill=\"#3B322A\" opacity=\"0.75\"/>\n      <circle cx=\"79\" cy=\"52\" r=\"4.4\" fill=\"#7A6856\" stroke=\"#3B322A\" stroke-width=\"1.3\"/>\n      <circle cx=\"79\" cy=\"52\" r=\"2.3\" fill=\"url(#hr_gold)\"/>\n      <circle cx=\"89\" cy=\"52\" r=\"4.0\" fill=\"#7A6856\" stroke=\"#3B322A\" stroke-width=\"1.3\"/>\n      <circle cx=\"89\" cy=\"52\" r=\"2.1\" fill=\"url(#hr_gold)\"/>\n    </g>\n    <circle cx=\"80\" cy=\"56\" r=\"13.5\" fill=\"none\" stroke=\"#3B322A\" stroke-width=\"1.8\"/>\n  </g>\n\n  <!-- 5. Heavy Blazing Warhammer (Cleanly on Front Flank) -->\n  <g id=\"bone_weapon\" data-pivot=\"98,102\">\n    <line x1=\"96\" y1=\"114\" x2=\"128\" y2=\"74\" stroke=\"#3B322A\" stroke-width=\"4.0\" stroke-linecap=\"round\"/>\n    <rect x=\"112\" y=\"54\" width=\"30\" height=\"20\" rx=\"4\" transform=\"rotate(-38 127 64)\" fill=\"#7A6856\" stroke=\"#D1542A\" stroke-width=\"2.0\"/>\n    <line x1=\"120\" y1=\"58\" x2=\"135\" y2=\"70\" stroke=\"url(#hr_gold)\" stroke-width=\"3.2\" stroke-linecap=\"round\"/>\n  </g>\n</svg>\n"};
+
+// =========================================================================
+// Core typography & Chinese line-breaking (shared with arena.html)
+// =========================================================================
+const PLText = (() => {
+ const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('zh', {granularity: 'grapheme'}) : null;
+ function graphemes(value){
+  const s = String(value);
+  return segmenter ? Array.from(segmenter.segment(s), part => part.segment) : Array.from(s);
+ }
+ function fit(value, limit, measure){
+  const s = String(value);
+  if(!s || limit <= 0) return '';
+  if(!Number.isFinite(limit) || measure(s) <= limit) return s;
+  if(measure('…') > limit) return '';
+  const chars = graphemes(s);
+  let lo = 0, hi = chars.length;
+  while(hi - lo > 1){
+   const mid = (hi + lo) >> 1;
+   if(measure(chars.slice(0, mid).join('') + '…') <= limit) lo = mid; else hi = mid;
+  }
+  return chars.slice(0, lo).join('') + '…';
+ }
+ function lines(value, width, measure){
+  const rows = [];
+  for(const paragraph of String(value).split(/\r?\n/)){
+   if(!paragraph || measure(paragraph) <= width){ rows.push(paragraph); continue }
+   const chars = graphemes(paragraph);
+   const closing = /^[，。！？、：；）》】％,.:;!?%]/u, opening = /^[（《【(]$/u;
+   const latin = /^[a-z0-9_]+$/i;
+   for(let start = 0; start < chars.length;){
+    let end = start + 1;
+    while(end < chars.length && measure(chars.slice(start, end + 1).join('')) <= width) end++;
+    if(end < chars.length){
+     let split = end;
+     while(split > start + 1 && (closing.test(chars[split]) || opening.test(chars[split - 1]))) split--;
+     if(latin.test(chars[split]) && latin.test(chars[split - 1])){
+      let word = split;
+      while(word > start && latin.test(chars[word - 1])) word--;
+      if(word > start) split = word;
+     }
+     end = split;
+    }
+    rows.push(chars.slice(start, end).join(''));
+    start = end;
+   }
+  }
+  return rows;
+ }
+ return Object.freeze({graphemes, fit, lines});
+})();
+
+// =========================================================================
+// Universal Status Formula Evaluator (No status-specific special cases!)
+// Evaluates arithmetic expressions involving stack variable X, including:
+//   X, +X, -X, −X, 3+X, X*50%, X×50%, X/2（向上取整）, X/2（向下取整）,
+//   X/5（向下取整）*10%, （X+1）*2, X÷3（四舍五入）
+// Never touches X inside English words (e.g., PlanB, EX, MAX) or unknown stacks.
+// =========================================================================
+const ROUND_OPS = {
+ '向上取整': Math.ceil,
+ '向下取整': Math.floor,
+ '四舍五入': Math.round,
+};
+
+function tokenizeFormula(src){
+ const tokens = [];
+ let i = 0;
+ while(i < src.length){
+  const ch = src[i];
+  if(/\s/.test(ch)){ i++; continue }
+  const roundMatch = src.slice(i).match(/^[（(]\s*(向上取整|向下取整|四舍五入)\s*[）)]/);
+  if(roundMatch){
+   tokens.push({type: 'round', op: roundMatch[1], raw: roundMatch[0], start: i, end: i + roundMatch[0].length});
+   i += roundMatch[0].length;
+   continue;
+  }
+  if(ch === 'X' || ch === 'x'){
+   const prev = i > 0 ? src[i - 1] : '';
+   const next = i + 1 < src.length ? src[i + 1] : '';
+   if(/[A-Za-z_]/.test(prev) || /[A-Za-z_]/.test(next)) return null;
+   tokens.push({type: 'var', raw: ch, start: i, end: i + 1});
+   i++;
+   continue;
+  }
+  const numMatch = src.slice(i).match(/^\d+(?:\.\d+)?%?/);
+  if(numMatch){
+   const raw = numMatch[0];
+   const pct = raw.endsWith('%');
+   tokens.push({type: 'num', val: parseFloat(pct ? raw.slice(0, -1) : raw), pct, raw, start: i, end: i + raw.length});
+   i += raw.length;
+   continue;
+  }
+  if('+-−*×/÷(（)）'.includes(ch)){
+   const norm = ch === '−' ? '-' : ch === '×' ? '*' : ch === '÷' ? '/' : ch === '（' ? '(' : ch === '）' ? ')' : ch;
+   tokens.push({type: 'op', op: norm, raw: ch, start: i, end: i + 1});
+   i++;
+   continue;
+  }
+  return null;
+ }
+ return tokens;
+}
+
+function evalFormulaTokens(tokens, stacks){
+ if(!tokens || !tokens.length || !tokens.some(t => t.type === 'var')) return null;
+ let pos = 0;
+ const peek = () => tokens[pos];
+ const take = () => tokens[pos++];
+
+ function parseExpr(){
+  let left = parseTerm();
+  if(!left) return null;
+  while(peek()?.type === 'op' && (peek().op === '+' || peek().op === '-')){
+   const op = take().op;
+   const right = parseTerm();
+   if(!right) return null;
+   if(left.pct !== right.pct) return null;
+   left = {val: op === '+' ? left.val + right.val : left.val - right.val, pct: left.pct};
+  }
+  while(peek()?.type === 'round'){
+   const fn = ROUND_OPS[take().op];
+   left = {val: fn(left.val), pct: left.pct};
+  }
+  return left;
+ }
+
+ function parseTerm(){
+  let left = parseFactor();
+  if(!left) return null;
+  while(true){
+   if(peek()?.type === 'round'){
+    const fn = ROUND_OPS[take().op];
+    left = {val: fn(left.val), pct: left.pct};
+   }else if(peek()?.type === 'op' && (peek().op === '*' || peek().op === '/')){
+    const op = take().op;
+    const right = parseFactor();
+    if(!right) return null;
+    if(op === '*'){
+     if(left.pct && right.pct) left = {val: (left.val * right.val) / 100, pct: true};
+     else left = {val: left.val * right.val, pct: left.pct || right.pct};
+    }else{
+     if(right.val === 0) return null;
+     if(left.pct && right.pct) left = {val: left.val / right.val, pct: false};
+     else if(right.pct) left = {val: left.val / (right.val / 100), pct: false};
+     else left = {val: left.val / right.val, pct: left.pct};
+    }
+   }else{
+    break;
+   }
+  }
+  return left;
+ }
+
+ function parseFactor(){
+  const t = peek();
+  if(!t) return null;
+  if(t.type === 'var'){
+   take();
+   return {val: stacks, pct: false};
+  }
+  if(t.type === 'num'){
+   take();
+   return {val: t.val, pct: t.pct};
+  }
+  if(t.type === 'op' && t.op === '('){
+   take();
+   const inner = parseExpr();
+   if(!inner || peek()?.type !== 'op' || peek().op !== ')') return null;
+   take();
+   return inner;
+  }
+  return null;
+ }
+
+ const res = parseExpr();
+ if(!res || pos !== tokens.length || !Number.isFinite(res.val)) return null;
+ const rounded = Math.abs(res.val - Math.round(res.val)) < 1e-9 ? Math.round(res.val) : Number(res.val.toFixed(2));
+ return String(rounded) + (res.pct ? '%' : '');
+}
+
+// Extract maximal valid formula spans containing standalone X from Chinese/mixed text.
+function resolveStatusText(text, stacks){
+ const s = String(text || '');
+ if(typeof stacks !== 'number' || !Number.isFinite(stacks)){
+  return [{kind: 'raw', text: s}];
+ }
+ // Scan candidate arithmetic spans that may include X, numbers, operators, parens and rounding notes.
+ const segs = [];
+ const candRe = /(?:(?<![A-Za-z_])(?:\d+(?:\.\d+)?%?|[Xx]|[（(]\s*(?=[0-9Xx（(])))(?:[\s+\-−*×/÷0-9.%Xx]|[（(]\s*(?:向上取整|向下取整|四舍五入)\s*[）)]|[（(](?=[0-9Xx（(])|[）)])*/g;
+ let cursor = 0;
+ let m;
+ while((m = candRe.exec(s)) !== null){
+  const start = m.index;
+  let raw = m[0];
+  // Trim trailing whitespace, operators, or unbalanced closing parens
+  while(raw.length){
+   const last = raw[raw.length - 1];
+   if(/[\s+\-−*×/÷(（]/.test(last)){ raw = raw.slice(0, -1); continue }
+   const opens = (raw.match(/[（(]/g) || []).length;
+   const closes = (raw.match(/[）)]/g) || []).length;
+   if(closes > opens && (last === ')' || last === '）')){ raw = raw.slice(0, -1); continue }
+   break;
+  }
+  if(!raw || !/(?<![A-Za-z_])[Xx](?![A-Za-z_])/.test(raw)) continue;
+  // Ensure X isn't adjacent to English letters on the outer boundaries
+  const end = start + raw.length;
+  if(raw.startsWith('X') || raw.startsWith('x')){
+   if(start > 0 && /[A-Za-z_]/.test(s[start - 1])) continue;
+  }
+  if(raw.endsWith('X') || raw.endsWith('x')){
+   if(end < s.length && /[A-Za-z_]/.test(s[end])) continue;
+  }
+  const tokens = tokenizeFormula(raw);
+  const value = evalFormulaTokens(tokens, stacks);
+  if(value == null) continue;
+
+  // Check if immediately preceded by a semantic modifier sign (+/- /−) with no numeric operand before it
+  let signPrefix = '';
+  let emitStart = start;
+  if(start > cursor && /[+\-−]/.test(s[start - 1])){
+   const beforeSign = start >= 2 ? s[start - 2] : '';
+   if(!/[0-9%.)）Xx]/.test(beforeSign)){
+    signPrefix = s[start - 1];
+    emitStart = start - 1;
+   }
+  }
+  if(emitStart > cursor) segs.push({kind: 'raw', text: s.slice(cursor, emitStart)});
+  segs.push({kind: 'computed', text: signPrefix + value, formula: signPrefix + raw.trim(), stacks});
+  cursor = end;
+  candRe.lastIndex = end;
+ }
+ if(cursor < s.length) segs.push({kind: 'raw', text: s.slice(cursor)});
+ return segs.length ? segs : [{kind: 'raw', text: s}];
+}
+
+// =========================================================================
+// Canvas setup & design tokens (1:1 visual family with arena.html)
+// =========================================================================
+const W = 1480, H = 820, U = 1040, R = W - U, C = U / 2;
+const INK = '#182843', MUTED = '#546981', WHITE = '#ffffff', BLUE = '#205fde', RED = '#cd4937';
+const TONE = {navy: '#102138', paper: '#f7fafe', well: '#e9f0f8', line: '#c5d3e2', quiet: '#7b92ab', teal: '#0e6f7a'};
+const CN = '"Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif';
+const NUM = 'Bahnschrift,"Arial",' + CN;
+
+const surface = document.querySelector('canvas');
+const g = surface.getContext('2d', {alpha: false});
+let px = 1, frameDue = 0, tickAt = performance.now();
+
+const clip = (v, a, b) => Math.max(a, Math.min(b, v));
+const blend = (a, b, t) => a + (b - a) * t;
+
+function rgbHex(s){
+ if(!s) return '#2f6bc4';
+ if(s.length === 4 || s.length === 5) return '#' + s[1] + s[1] + s[2] + s[2] + s[3] + s[3];
+ return s.slice(0, 7);
+}
+function tint(s, a){
+ return rgbHex(s) + Math.round(255 * clip(a, 0, 1)).toString(16).padStart(2, '0');
+}
+function statusColor(id){
+ const meta = STATUS_META[id];
+ if(meta?.color) return meta.color;
+ // Deterministic clean palette fallback for statuses without explicit pack color
+ const fallback = ['#2563eb', '#c95a2b', '#1e8a78', '#c44558', '#6c52b5', '#b87d24', '#2f85a8', '#5d8f2c'];
+ let h = 0;
+ for(let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+ return fallback[h % fallback.length];
+}
+function setFont(size, bold = false, numeric = false){
+ g.font = (bold ? 'bold ' : '') + size + 'px ' + (numeric ? NUM : CN);
+}
+const widthCache = new Map();
+function measureTextW(s, size, bold = false, numeric = false){
+ const key = size + '/' + (bold ? 1 : 0) + '/' + (numeric ? 1 : 0) + '/' + s;
+ let v = widthCache.get(key);
+ if(v == null){
+  setFont(size, bold, numeric);
+  v = g.measureText(String(s)).width;
+  if(widthCache.size > 16000) widthCache.clear();
+  widthCache.set(key, v);
+ }
+ return v;
+}
+function txt(s, x, y, size = 15, col = INK, align = 'left', bold = false, maxW = Infinity, numeric = false){
+ if(s == null) return;
+ const str = String(s);
+ const out = Number.isFinite(maxW) ? PLText.fit(str, maxW, t => measureTextW(t, size, bold, numeric)) : str;
+ setFont(size, bold, numeric);
+ g.textAlign = align;
+ g.textBaseline = 'middle';
+ g.fillStyle = col;
+ g.fillText(out, x, y + (numeric ? 1 : 0));
+}
+function box(x, y, w, h, col, r = 0, stroke = null, lw = 1){
+ g.beginPath();
+ if(!r) g.rect(x, y, w, h); else g.roundRect(x, y, w, h, r);
+ if(col){ g.fillStyle = col; g.fill() }
+ if(stroke){ g.strokeStyle = stroke; g.lineWidth = lw; g.stroke() }
+}
+function polyline(pts, col, stroke = null, lw = 1){
+ g.beginPath();
+ for(let j = 0; j < pts.length; j += 2) g.lineTo(pts[j], pts[j + 1]);
+ if(col){ g.closePath(); g.fillStyle = col; g.fill() }
+ if(stroke){ g.lineWidth = lw; g.strokeStyle = stroke; g.stroke() }
+}
+function cut(x, y, w, h, col, d = 8, stroke = null, lw = 1){
+ const k = Math.min(d, w / 2, h / 2);
+ polyline([x + k, y, x + w, y, x + w, y + h - k, x + w - k, y + h, x, y + h, x, y + k], col, stroke, lw);
+}
+function line(x1, y1, x2, y2, col, lw = 1){
+ polyline([x1, y1, x2, y2], null, col, lw);
+}
+function gradient(x1, y1, x2, y2, ...stops){
+ const gr = g.createLinearGradient(x1, y1, x2, y2);
+ stops.forEach((c, i) => gr.addColorStop(i / (stops.length - 1), c));
+ return gr;
+}
+function clipRect(x, y, w, h){
+ g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+}
+function iconPath(kind, x, y, size, col, lw = 1.9){
+ const defs = {
+  close: 'M6 6l12 12M18 6 6 18',
+  pin: 'M9 4h6l-1 5 3 3v1.5H7V12l3-3-1-5ZM12 13.5V21',
+  minus: 'M6 12h12',
+  plus: 'M12 6v12M6 12h12',
+ };
+ g.save();
+ g.translate(x - size / 2, y - size / 2);
+ g.scale(size / 24, size / 24);
+ g.strokeStyle = col;
+ g.lineWidth = lw;
+ g.lineCap = g.lineJoin = 'round';
+ g.stroke(new Path2D(defs[kind]));
+ g.restore();
+}
+
+// Preload real SVG status icons & character sprites
+const statusImgs = new Map();
+for(const [id, svg] of Object.entries(STATUS_SVGS)){
+ const img = new Image();
+ img.onload = () => { statusImgs.set(id, img); redraw() };
+ img.src = 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg.replace('<svg ', '<svg width="96" height="96" '));
+}
+const charImgs = new Map();
+for(const [id, svg] of Object.entries(CHAR_SVGS)){
+ const img = new Image();
+ img.onload = () => { charImgs.set(id, img); redraw() };
+ img.src = 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg.replace('<svg ', '<svg width="512" height="512" '));
+}
+
+function drawStatusIcon(id, cx, cy, size, color){
+ const img = statusImgs.get(id);
+ if(img){
+  g.drawImage(img, cx - size / 2, cy - size / 2, size, size);
+  return;
+ }
+ const meta = STATUS_META[id];
+ if(meta?.icon_path?.length){
+  g.save();
+  g.translate(cx - size / 2, cy - size / 2);
+  g.scale(size / 24, size / 24);
+  g.fillStyle = color;
+  for(const d of meta.icon_path) g.fill(new Path2D(d));
+  g.restore();
+  return;
+ }
+ // Crisp geometric emblem fallback (never Emoji)
+ const r = size * .38;
+ polyline([cx, cy - r, cx + r, cy, cx, cy + r, cx - r, cy], tint(color, .22), color, 1.6);
+ polyline([cx, cy - r * .42, cx + r * .42, cy, cx, cy + r * .42, cx - r * .42, cy], color);
+}
+
+// =========================================================================
+// Internal rich-text composer for each status card body (with live computed values!)
+// =========================================================================
+const wordsSeg = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('zh', {granularity: 'word'}) : null;
+const richCache = new Map();
+
+function findRichClose(src, from, delim){
+ for(let i = from; i < src.length; i++){
+  if(src[i] === '\\' && i + 1 < src.length){ i++; continue }
+  if(src.startsWith(delim, i)) return i;
+ }
+ return -1;
+}
+
+function parseRichMarkdown(src){
+ const s = String(src || ''), runs = [];
+ let bold = false, underline = false, buf = '';
+ const flush = () => {
+  if(!buf) return;
+  const prev = runs[runs.length - 1];
+  if(prev && prev.kind === 'text' && prev.bold === bold && prev.underline === underline) prev.text += buf;
+  else runs.push({kind: 'text', text: buf, bold, underline});
+  buf = '';
+ };
+ for(let i = 0; i < s.length;){
+  if(s[i] === '\\' && i + 1 < s.length && '*_[]【】\\'.includes(s[i + 1])){
+   buf += s[i + 1]; i += 2; continue;
+  }
+  if(s.startsWith('[[', i) || s[i] === '【'){
+   const openLen = s[i] === '【' ? 1 : 2, closeDelim = s[i] === '【' ? '】' : ']]';
+   const close = findRichClose(s, i + openLen, closeDelim);
+   if(close > i + openLen){
+    const raw = s.slice(i + openLen, close).replace(/\\([*_[\]【】\\])/g, '$1').trim();
+    if(raw){
+     flush();
+     runs.push({kind: 'trigger', text: raw});
+     i = close + closeDelim.length;
+     if(s[i] === ' ') i++;
+     continue;
+    }
+   }
+   buf += s.slice(i, i + openLen); i += openLen; continue;
+  }
+  if(s.startsWith('**', i)){
+   if(bold){ flush(); bold = false; i += 2; continue }
+   if(findRichClose(s, i + 2, '**') > i + 2){ flush(); bold = true; i += 2; continue }
+   buf += '**'; i += 2; continue;
+  }
+  if(s.startsWith('__', i)){
+   if(underline){ flush(); underline = false; i += 2; continue }
+   if(findRichClose(s, i + 2, '__') > i + 2){ flush(); underline = true; i += 2; continue }
+   buf += '__'; i += 2; continue;
+  }
+  buf += s[i++];
+ }
+ flush();
+ return runs;
+}
+
+function composeStatusBody(paragraph, stacks, width, fs = 14){
+ const key = width + '/' + fs + '/' + stacks + '/' + paragraph;
+ if(richCache.has(key)) return richCache.get(key);
+ const runs = parseRichMarkdown(paragraph), pieces = [];
+ for(const run of runs){
+  if(run.kind === 'trigger'){
+   const tagFs = fs - 1, limit = Math.max(1, width - 20);
+   const measure = s => measureTextW(s, tagFs, true, false);
+   const parts = measure(run.text) > limit ? PLText.lines(run.text, limit, measure) : [run.text];
+   for(const word of parts){
+    const pillW = measure(word) + 14;
+    pieces.push({word, kind: 'trigger', bold: true, underline: false, fs: tagFs, pillW, len: pillW + 6, start: true});
+   }
+   continue;
+  }
+  const resolved = resolveStatusText(run.text, stacks);
+  for(const seg of resolved){
+   if(seg.kind === 'computed'){
+    const chipW = measureTextW(seg.text, fs, true, false) + 10;
+    pieces.push({
+     word: seg.text, kind: 'computed', formula: seg.formula, stacks: seg.stacks,
+     bold: true, underline: run.underline, fs, chipW, len: chipW + 4, start: true
+    });
+    continue;
+   }
+   const s = seg.text;
+   if(!s) continue;
+   const boundaries = new Set(wordsSeg ? [...wordsSeg.segment(s)].map(t => t.index) : []);
+   const chars = PLText.graphemes(s);
+   const wordRun = /[A-Za-z0-9]+(?:[._/%+-][A-Za-z0-9]+)*%?/uy;
+   const measure = t => measureTextW(t, fs, run.bold, false);
+   for(let i = 0, pos = 0; i < chars.length;){
+    const start = pos; wordRun.lastIndex = start;
+    const end = wordRun.test(s) ? wordRun.lastIndex : start + 1;
+    while(pos < end) pos += chars[i++].length;
+    const raw = s.slice(start, pos);
+    const parts = measure(raw) > width ? PLText.lines(raw, width, measure) : [raw];
+    for(const word of parts){
+     pieces.push({word, kind: 'text', bold: run.bold, underline: run.underline, fs, len: measure(word), start: boundaries.has(start)});
+    }
+   }
+  }
+ }
+ const n = pieces.length, dp = Array(n + 1).fill(Infinity), next = [];
+ dp[n] = 0;
+ for(let i = n - 1; i >= 0; i--){
+  let w = 0;
+  for(let j = i; j < n; j++){
+   const t = pieces[j]; w += t.len;
+   if(w > width && j > i) break;
+   const last = j + 1 === n, after = pieces[j + 1];
+   const gap = 1 - w / width;
+   let penalty = last ? gap * gap * 8 : gap * gap * 42;
+   if(!last){
+    if(/^[，,。；：！？、）】％%]/.test(after.word) || /^[（(]$/.test(t.word)) penalty += 260;
+    if(t.kind === 'trigger') penalty += 140;
+    if(wordsSeg && !after.start) penalty += 40;
+    if(/[；。！？]$/.test(t.word) || after.kind === 'trigger') penalty -= 28;
+    else if(/[，：、]$/.test(t.word)) penalty -= 14;
+    if(t.kind === 'computed' && /^[\u3400-\u9fff]/.test(after.word)) penalty += 24;
+   }
+   if(w < Math.min(width * .36, fs * 4) && w < width - t.len) penalty += 68;
+   const score = dp[j + 1] + penalty + 54;
+   if(score < dp[i]){ dp[i] = score; next[i] = j + 1 }
+  }
+ }
+ const rows = [];
+ for(let i = 0; i < n; i = next[i]){
+  const merged = [];
+  for(let k = i; k < next[i]; k++){
+   const part = pieces[k], prev = merged[merged.length - 1];
+   if(part.kind === 'text' && prev && prev.kind === 'text' && prev.bold === part.bold && prev.underline === part.underline && prev.fs === part.fs){
+    prev.word += part.word;
+   }else merged.push({...part});
+  }
+  let x = 0;
+  for(let m = 0; m < merged.length; m++){
+   const part = merged[m]; part.x = x;
+   if(part.kind === 'text'){
+    part.len = measureTextW(part.word, part.fs, part.bold, false);
+    x += part.len;
+   }else if(part.kind === 'trigger'){
+    const prev = m > 0 ? merged[m - 1] : null;
+    part.lead = prev && prev.kind !== 'trigger' ? 3 : 0;
+    x += part.lead + part.pillW + 5;
+   }else{
+    x += part.len;
+   }
+  }
+  rows.push(merged);
+ }
+ if(richCache.size > 8000) richCache.clear();
+ richCache.set(key, rows);
+ return rows;
+}
+
+// =========================================================================
+// Structured Status Card Layout (Top-to-bottom independent cards + side rail)
+// =========================================================================
+const PANEL_METRICS = Object.freeze({
+ width: 432,
+ railSlot: 24,
+ headerH: 50,
+ padX: 12,
+ padY: 12,
+ cardGap: 10,
+ cardPadX: 13,
+ cardHeadH: 38,
+ lineH: 22,
+ paraGap: 6,
+ anchorX: 18,
+ anchorY: 76,
+ maxH: H - 76 - 118,
+});
+
+function buildStatusLayout(preset){
+ const items = preset.statuses || [];
+ function measureWithRail(hasRail){
+  const railW = hasRail ? PANEL_METRICS.railSlot : 0;
+  const contentW = PANEL_METRICS.width - railW;
+  const cardW = contentW - PANEL_METRICS.padX * 2;
+  const bodyW = cardW - PANEL_METRICS.cardPadX * 2;
+  const cards = [];
+  let y = PANEL_METRICS.padY;
+
+  for(let idx = 0; idx < items.length; idx++){
+   const entry = items[idx];
+   const meta = STATUS_META[entry.id] || {id: entry.id, name: entry.id, text: ''};
+   const accent = statusColor(entry.id);
+   // Preserve real paragraphs from catalog text
+   const rawLines = String(meta.text || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+   const paragraphs = rawLines.map(lineStr => composeStatusBody(lineStr, entry.stacks, bodyW, 14));
+   let bodyH = 10;
+   if(paragraphs.length){
+    for(let pi = 0; pi < paragraphs.length; pi++){
+     bodyH += paragraphs[pi].length * PANEL_METRICS.lineH;
+     if(pi < paragraphs.length - 1) bodyH += PANEL_METRICS.paraGap;
+    }
+   }else{
+    bodyH += PANEL_METRICS.lineH;
+   }
+   bodyH += 10;
+   const details = (entry.details || []).filter(Boolean);
+   const detailH = details.length ? 30 : 0;
+   const h = PANEL_METRICS.cardHeadH + bodyH + detailH;
+   cards.push({
+    index: idx, entry, meta, accent, paragraphs, details, detailH,
+    x: PANEL_METRICS.padX, y, w: cardW, h
+   });
+   y += h + PANEL_METRICS.cardGap;
+  }
+  const totalH = items.length ? y - PANEL_METRICS.cardGap + PANEL_METRICS.padY : 68;
+  return {hasRail, railW, contentW, panelW: hasRail ? PANEL_METRICS.width : contentW, cardW, cards, totalH};
+ }
+ let layout = measureWithRail(items.length > 1);
+ if(!layout.hasRail && layout.totalH > PANEL_METRICS.maxH - PANEL_METRICS.headerH){
+  layout = measureWithRail(true);
+ }
+ return layout;
+}
+
+function computeRailSegments(cards, railY, railH){
+ const n = cards.length;
+ if(!n) return [];
+ const gap = n > 1 ? Math.min(4, Math.max(1.5, (railH * 0.06) / (n - 1))) : 0;
+ const usable = Math.max(n * 4, railH - gap * (n - 1));
+ const minSeg = Math.min(16, usable / n);
+ const weights = cards.map(c => c.h + PANEL_METRICS.cardGap);
+ const heights = Array(n).fill(0);
+ const locked = Array(n).fill(false);
+ let remain = usable;
+ for(let pass = 0; pass < n; pass++){
+  let freeSum = 0;
+  for(let i = 0; i < n; i++) if(!locked[i]) freeSum += weights[i];
+  let clamped = false;
+  for(let i = 0; i < n; i++){
+   if(locked[i]) continue;
+   const h = remain * (weights[i] / Math.max(1, freeSum));
+   if(h < minSeg){
+    heights[i] = minSeg;
+    locked[i] = true;
+    remain -= minSeg;
+    clamped = true;
+   }
+  }
+  if(!clamped){
+   for(let i = 0; i < n; i++){
+    if(!locked[i]) heights[i] = remain * (weights[i] / Math.max(1, freeSum));
+   }
+   break;
+  }
+ }
+ const segs = [];
+ let curY = railY;
+ for(let i = 0; i < n; i++){
+  segs.push({index: i, card: cards[i], y: curY, h: heights[i]});
+  curY += heights[i] + gap;
+ }
+ return segs;
+}
+
+// =========================================================================
+// Interactive Preview State
+// =========================================================================
+STATUS_META.MarkdownDemo = {
+ name: '语法验证 · 状态',
+ color: '#2563eb',
+ text: '[[回合开始]] **进攻型骰子最终点数+X**；__存储伤害增加X*50%__。\n未标记的普通数字（如 25层、3点）保持正常字重，只有 **显式加粗** 与 **__加粗下划线__** 会生效。'
+};
+PRESETS[0].statuses.unshift({id: 'MarkdownDemo', stacks: 2, details: ['公式与类 Markdown 语法可自由组合']});
+const state = {
+ activePreset: PRESETS[0],
+ pinned: true,
+ dock: 'left',
+ x: PANEL_METRICS.anchorX,
+ y: PANEL_METRICS.anchorY,
+ customPos: false,
+ scroll: 0,
+ targetScroll: 0,
+ maxScroll: 0,
+ reveal: 0,
+ hoverSeg: -1,
+ segHoverT: [],
+ pulseIndex: -1,
+ pulseAge: 99,
+ hoverFormula: null,
+ mouse: {x: -1, y: -1},
+ nodes: [],
+ down: null,
+};
+
+function selectPreset(preset){
+ if(state.activePreset === preset) return;
+ state.activePreset = preset;
+ state.pinned = true;
+ state.scroll = 0;
+ state.targetScroll = 0;
+ state.reveal = 0;
+ state.hoverSeg = -1;
+ state.segHoverT = [];
+ state.pulseIndex = -1;
+ state.hoverFormula = null;
+ if(!state.customPos){
+  state.x = PANEL_METRICS.anchorX;
+  state.y = PANEL_METRICS.anchorY;
+ }
+}
+
+function hit(r, x, y){ return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h }
+function region(id, x, y, w, h, props = {}){
+ const node = {id, x, y, w, h, ...props};
+ state.nodes.push(node);
+ return hit(node, state.mouse.x, state.mouse.y);
+}
+function topNode(x = state.mouse.x, y = state.mouse.y){
+ for(let i = state.nodes.length - 1; i >= 0; i--){
+  if(hit(state.nodes[i], x, y)) return state.nodes[i];
+ }
+ return null;
+}
+
+// =========================================================================
+// Arena spatial context + preset character switcher
+// =========================================================================
+function drawArenaBackdrop(){
+ box(0, 0, U, H, gradient(0, 0, 0, H, '#f9fbfd', '#eef3f8', '#d8e1ec'));
+ const hy = H * .44;
+ box(0, hy, U, H - hy, gradient(0, hy, 0, H, '#e4ecf5', '#d3dde9', '#c4d1e0'));
+ line(0, hy, U, hy, '#9fb2c744', 1);
+ polyline([U * .08, H * .78, U * .92, H * .78, U * .82, hy + 26, U * .18, hy + 26], '#f2f6fb66', '#b7c7d966', 1.2);
+
+ // Top cost band replica
+ box(0, 0, U, 64, '#f9fbfe');
+ line(0, 64, U, 64, TONE.line, 1.4);
+ txt('5', 35, 26, 30, BLUE, 'center', true, Infinity, true);
+ txt('通用', 35, 49, 12.5, MUTED, 'center', true);
+ for(let j = 0; j < 5; j++){
+  const l = 69 + j * 22, r = l + 19;
+  polyline([l + 7, 17, r + 7, 17, r, 37, l, 37], j === 4 ? '#83a5dc' : BLUE);
+  if(j === 4) line(l + 2, 34, r, 34, '#f2f7ff', 2);
+ }
+ polyline([C - 44, 0, C + 44, 0, C + 35, 52, C, 64, C - 35, 52], TONE.navy);
+ txt('04', C, 21, 25, WHITE, 'center', true, Infinity, true);
+ txt('回合', C, 44, 12, '#c3d5ee', 'center', true);
+
+ // Right clash rail placeholder
+ box(U, 0, R, H, '#122238');
+ line(U, 0, U, H, '#2d4563', 1.5);
+ txt('交锋区', U + R / 2, 36, 15, '#7e98b7', 'center', true);
+ for(let k = 0; k < 4; k++){
+  const cy = 96 + k * 82;
+  cut(U + 22, cy, R / 2 - 30, 62, '#1c324e', 7, '#314b6c');
+  cut(U + R / 2 + 8, cy, R / 2 - 30, 62, '#1c324e', 7, '#314b6c');
+ }
+
+ line(18, H - 104, U - 18, H - 104, '#8fa7bf44', 1);
+
+ // Preset character tokens positioned cleanly on the right side of the battlefield
+ const spots = [[610, 270], [835, 270], [610, 495], [835, 495]];
+ PRESETS.forEach((preset, idx) => {
+  const [ax, ay] = spots[idx];
+  const active = state.activePreset === preset;
+  const hot = region('preset/' + preset.id, ax - 76, ay - 62, 152, 146, {preset});
+
+  g.save();
+  g.beginPath();
+  g.ellipse(ax, ay + 34, 38, 9, 0, 0, Math.PI * 2);
+  g.fillStyle = active || hot ? tint(preset.color, .22) : '#46597324';
+  g.fill();
+  if(active || hot){
+   g.strokeStyle = preset.color;
+   g.lineWidth = active ? 2.4 : 1.5;
+   g.stroke();
+  }
+  g.restore();
+
+  const img = preset.spriteId ? charImgs.get(preset.spriteId) : null;
+  if(img){
+   g.drawImage(img, ax - 48, ay - 56, 96, 96);
+  }else{
+   cut(ax - 24, ay - 34, 48, 56, tint(preset.color, .14), 10, preset.color, 2);
+   polyline([ax, ay - 18, ax + 11, ay - 6, ax, ay + 6, ax - 11, ay - 6], preset.color);
+  }
+
+  // Name plate + mini status preview strip underneath
+  const pw = 148, px0 = ax - pw / 2, py0 = ay + 42;
+  box(px0, py0, pw, 23, active ? TONE.navy : '#f7fafeeb', 3, active ? preset.color : '#c2d1e1', active ? 1.5 : 1);
+  box(px0, py0, 3.5, 23, preset.color);
+  txt(preset.name + ' · ' + preset.statuses.length + '状态', ax + 2, py0 + 11.5, 12, active ? WHITE : INK, 'center', true, pw - 12);
+
+  // Mini icons row below plate (matching real unit status icons)
+  const shown = Math.min(6, preset.statuses.length);
+  for(let j = 0; j < shown; j++){
+   const st = preset.statuses[j];
+   const sx = px0 + 11 + j * 22, sy = py0 + 36;
+   drawStatusIcon(st.id, sx, sy, 16, statusColor(st.id));
+   txt(String(st.stacks), sx + 9, sy + 6, 10, INK, 'center', true, Infinity, true);
+  }
+  if(preset.statuses.length > shown){
+   txt('+' + (preset.statuses.length - shown), px0 + 11 + shown * 22 + 4, py0 + 36, 10.5, MUTED, 'left', true, Infinity, true);
+  }
+ });
+}
+
+// =========================================================================
+// Status Overview Floating Layer (Top-to-bottom cards + live formula values)
+// =========================================================================
+function drawStatusPanel(dt){
+ const preset = state.activePreset;
+ if(!preset) return;
+
+ const layout = buildStatusLayout(preset);
+ const {hasRail, railW, contentW, panelW, cards, totalH} = layout;
+ const naturalH = PANEL_METRICS.headerH + totalH;
+ const panelH = Math.min(PANEL_METRICS.maxH, naturalH);
+ const bodyH = panelH - PANEL_METRICS.headerH;
+ const maxScroll = state.maxScroll = Math.max(0, totalH - bodyH);
+
+ const scrollRate = 1 - Math.exp(-18 * dt);
+ state.targetScroll = clip(state.targetScroll, 0, maxScroll);
+ state.scroll += (state.targetScroll - state.scroll) * scrollRate;
+ if(Math.abs(state.targetScroll - state.scroll) < .35) state.scroll = state.targetScroll;
+
+ const revealRate = 1 - Math.exp(-22 * dt);
+ state.reveal = state.reveal + (1 - state.reveal) * revealRate;
+ if(1 - state.reveal < .004) state.reveal = 1;
+ state.pulseAge += dt;
+
+ const x = state.x = clip(state.x, 12, U - panelW - 12);
+ const y = state.y = clip(state.y, 70, H - panelH - 12);
+ const bodyY = y + PANEL_METRICS.headerH;
+
+ region('panel/body', x, bodyY, contentW, bodyH, {panelBody: true});
+ region('panel/header', x, y, panelW - 36, PANEL_METRICS.headerH, {panelHeader: true});
+
+ const railY = bodyY + 8, railH = Math.max(24, bodyH - 16), railX = x + contentW;
+ const segs = hasRail ? computeRailSegments(cards, railY, railH) : [];
+
+ state.hoverSeg = -1;
+ state.hoverFormula = null;
+ if(hasRail){
+  for(const seg of segs){
+   const isHot = region('rail/seg/' + seg.index, railX - 2, seg.y - 1.5, railW + 6, seg.h + 3, {
+    railSeg: seg,
+    scrollTarget: clip(seg.card.y - PANEL_METRICS.padY, 0, maxScroll),
+   });
+   if(isHot) state.hoverSeg = seg.index;
+  }
+ }
+ const segRate = 1 - Math.exp(-24 * dt);
+ for(let i = 0; i < segs.length; i++){
+  const target = state.hoverSeg === i ? 1 : 0;
+  const cur = state.segHoverT[i] ?? 0;
+  let next = cur + (target - cur) * segRate;
+  if(Math.abs(target - next) < .005) next = target;
+  state.segHoverT[i] = next;
+ }
+
+ // Horizontal clip reveal from left identity spine (never fade-in-up)
+ g.save();
+ g.beginPath();
+ g.rect(x - 6, y - 8, (panelW + 18) * state.reveal, panelH + 22);
+ g.clip();
+
+ g.save();
+ g.shadowColor = 'rgba(16, 37, 67, .20)';
+ g.shadowBlur = 18;
+ g.shadowOffsetY = 6;
+ cut(x, y, panelW, panelH, TONE.well, 10);
+ g.restore();
+
+ cut(x, y, panelW, panelH, TONE.well, 10, '#b5c6d8', 1.2);
+ cut(x, y, panelW, PANEL_METRICS.headerH, TONE.paper, 10);
+ box(x, y + PANEL_METRICS.headerH - 10, panelW, 10, TONE.paper);
+ line(x + 4, bodyY, x + panelW, bodyY, '#cfdce9', 1.2);
+
+ // Left identity spine
+ g.save();
+ g.beginPath();
+ g.moveTo(x + 10, y); g.lineTo(x + panelW, y); g.lineTo(x + panelW, y + panelH - 10);
+ g.lineTo(x + panelW - 10, y + panelH); g.lineTo(x, y + panelH); g.lineTo(x, y + 10);
+ g.closePath();
+ g.clip();
+ box(x, y, 4.5, panelH, preset.color);
+ g.restore();
+
+ // Header identity
+ const headMidY = y + PANEL_METRICS.headerH / 2;
+ const charImg = preset.spriteId ? charImgs.get(preset.spriteId) : null;
+ let titleX = x + 16;
+ if(charImg){
+  const px0 = x + 13, py0 = y + 7, ps = 36;
+  cut(px0, py0, ps, ps, tint(preset.color, .10), 6, tint(preset.color, .38), 1);
+  clipRect(px0 + 1, py0 + 1, ps - 2, ps - 2);
+  g.drawImage(charImg, px0 - 6, py0 - 4, ps + 12, ps + 12);
+  g.restore();
+  titleX = px0 + ps + 10;
+ }
+ txt(preset.name + ' · 状态', titleX, headMidY, 17, TONE.navy, 'left', true, panelW - (titleX - x) - 108);
+
+ const countLabel = cards.length + ' 项状态';
+ const countW = measureTextW(countLabel, 11.5, true) + 12;
+ const countX = x + panelW - 38 - countW;
+ box(countX, headMidY - 9, countW, 18, tint(preset.color, .10), 3);
+ txt(countLabel, countX + countW / 2, headMidY, 11.5, preset.color, 'center', true);
+
+ const closeHot = region('panel/close', x + panelW - 30, y + 9, 24, 32, {action: 'close'});
+ box(x + panelW - 29, y + 13, 22, 24, closeHot ? '#e5eef8' : null, 4);
+ iconPath('close', x + panelW - 18, headMidY, 14, closeHot ? INK : TONE.quiet, 1.9);
+
+ // ---- Independent Status Cards Viewport (Top-to-bottom fully expanded) ----
+ clipRect(x + 4.5, bodyY + 1, contentW - 4.5, bodyH - 2);
+ for(const card of cards){
+  const cy = bodyY + card.y - state.scroll;
+  if(cy + card.h < bodyY - 8 || cy > bodyY + bodyH + 8) continue;
+
+  const cx = x + card.x;
+  const isHoverTarget = state.hoverSeg === card.index;
+  const pulse = state.pulseIndex === card.index && state.pulseAge < .55
+   ? Math.sin(Math.min(1, state.pulseAge / .55) * Math.PI) : 0;
+  const borderCol = isHoverTarget || pulse > .05 ? card.accent : '#d1deec';
+  cut(cx, cy, card.w, card.h, WHITE, 7, borderCol, isHoverTarget || pulse > .05 ? 1.5 : 1);
+
+  if(pulse > .02){
+   box(cx + 1, cy + 6, 3.5, card.h - 12, tint(card.accent, .78 * pulse), 1.5);
+  }
+
+  // Card header: real status icon + formal Chinese display_name + interactive stack badge (preview adjustment)
+  const headCenterY = cy + PANEL_METRICS.cardHeadH / 2;
+  const iconBoxX = cx + 10, iconBoxY = cy + 6, iconBoxS = 26;
+  cut(iconBoxX, iconBoxY, iconBoxS, iconBoxS, tint(card.accent, .12), 5, tint(card.accent, .40), 1);
+  drawStatusIcon(card.entry.id, iconBoxX + iconBoxS / 2, iconBoxY + iconBoxS / 2, 18, card.accent);
+
+  // Right-side stack capsule with -/+ stepper for live formula testing in preview
+  const stackText = card.entry.stacks + ' 层';
+  const stackTextW = Math.max(36, measureTextW(stackText, 13, true) + 12);
+  const btnW = 19, pillH = 22, pillW = btnW * 2 + stackTextW;
+  const pillX = cx + card.w - 10 - pillW, pillY = headCenterY - pillH / 2;
+
+  txt(card.meta.name, iconBoxX + iconBoxS + 9, headCenterY, 15.5, TONE.navy, 'left', true, pillX - (iconBoxX + iconBoxS + 16));
+
+  box(pillX, pillY, pillW, pillH, tint(card.accent, .10), 4, tint(card.accent, .38), 1);
+  const inView = cy + PANEL_METRICS.cardHeadH > bodyY + 2 && cy < bodyY + bodyH - 2;
+  const minusHot = inView && region('stack/dec/' + card.index, pillX, pillY, btnW, pillH, {stepEntry: card.entry, delta: -1});
+  const plusHot = inView && region('stack/inc/' + card.index, pillX + pillW - btnW, pillY, btnW, pillH, {stepEntry: card.entry, delta: 1});
+  if(minusHot) box(pillX + 1, pillY + 1, btnW - 1, pillH - 2, tint(card.accent, .18), 3);
+  if(plusHot) box(pillX + pillW - btnW, pillY + 1, btnW - 1, pillH - 2, tint(card.accent, .18), 3);
+  line(pillX + btnW, pillY + 4, pillX + btnW, pillY + pillH - 4, tint(card.accent, .25), 1);
+  line(pillX + pillW - btnW, pillY + 4, pillX + pillW - btnW, pillY + pillH - 4, tint(card.accent, .25), 1);
+  iconPath('minus', pillX + btnW / 2, headCenterY, 11, card.entry.stacks > 1 ? card.accent : '#9eb0c4', 2);
+  iconPath('plus', pillX + pillW - btnW / 2, headCenterY, 11, card.accent, 2);
+  txt(stackText, pillX + btnW + stackTextW / 2, headCenterY, 13, card.accent, 'center', true);
+
+  // Header/body divider
+  line(cx + 10, cy + PANEL_METRICS.cardHeadH, cx + card.w - 10, cy + PANEL_METRICS.cardHeadH, '#e5edf6', 1);
+
+  // Card body: Internal rich text with live evaluated formula chips
+  let ty = cy + PANEL_METRICS.cardHeadH + 10 + PANEL_METRICS.lineH / 2;
+  const bx = cx + PANEL_METRICS.cardPadX;
+  for(let pi = 0; pi < card.paragraphs.length; pi++){
+   const rows = card.paragraphs[pi];
+   for(const row of rows){
+    for(const p of row){
+     const px1 = bx + p.x;
+     if(p.kind === 'computed'){
+      const cw = p.chipW, ch = p.fs + 6;
+      const chipX = px1 + 2, chipY = ty - ch / 2;
+      const fHot = inView && ty > bodyY + 4 && ty < bodyY + bodyH - 4
+       && hit({x: chipX, y: chipY, w: cw, h: ch}, state.mouse.x, state.mouse.y);
+      box(chipX, chipY, cw, ch, tint(card.accent, fHot ? .22 : .13), 3);
+      line(chipX + 2, chipY + ch - 1, chipX + cw - 2, chipY + ch - 1, card.accent, 1.5);
+      txt(p.word, chipX + cw / 2, ty - .5, p.fs, card.accent, 'center', true);
+      if(fHot){
+       state.hoverFormula = {
+        x: chipX + cw / 2, y: chipY - 6,
+        formula: p.formula, stacks: p.stacks, value: p.word, accent: card.accent
+       };
+      }
+     }else if(p.kind === 'trigger'){
+      const pillX = px1 + (p.lead || 0), tw = p.pillW, th = p.fs + 6;
+      box(pillX, ty - th / 2, tw, th, tint(card.accent, .11), 2.5);
+      line(pillX + 1.5, ty - th / 2 + 2.5, pillX + 1.5, ty + th / 2 - 2.5, card.accent, 2.4);
+      txt(p.word, pillX + 8, ty, p.fs, card.accent, 'left', true);
+     }else{
+      const col = p.bold ? '#0d2952' : p.underline ? '#173459' : '#273c56';
+      txt(p.word, px1, ty, p.fs, col, 'left', p.bold);
+      if(p.underline){
+       const uy = ty + Math.round(p.fs * .5) + 1.5;
+       line(px1, uy, px1 + p.len, uy, p.bold ? card.accent : tint(card.accent, .78), p.bold ? 1.5 : 1.25);
+      }
+     }
+    }
+    ty += PANEL_METRICS.lineH;
+   }
+   if(pi < card.paragraphs.length - 1) ty += PANEL_METRICS.paraGap;
+  }
+
+  // Optional live status_details strip (e.g., stored Wound damage)
+  if(card.detailH){
+   const dy = cy + card.h - card.detailH;
+   box(cx + 1, dy, card.w - 2, card.detailH - 1, tint(card.accent, .065));
+   line(cx + 10, dy, cx + card.w - 10, dy, tint(card.accent, .22), 1);
+   txt(card.details.join('   ·   '), cx + 13, dy + card.detailH / 2, 12.5, card.accent, 'left', true, card.w - 26);
+  }
+ }
+
+ if(state.scroll > 2){
+  box(x + 5, bodyY + 1, contentW - 6, 14, gradient(0, bodyY + 1, 0, bodyY + 15, '#e9f0f8ee', '#e9f0f800'));
+ }
+ if(maxScroll - state.scroll > 2){
+  box(x + 5, bodyY + bodyH - 16, contentW - 6, 15, gradient(0, bodyY + bodyH - 16, 0, bodyY + bodyH - 1, '#e9f0f800', '#e9f0f8f0'));
+ }
+ g.restore();
+
+ // ---- Proportional Side Navigation Rail (each segment tinted with its status color) ----
+ if(hasRail){
+  line(railX, bodyY + 6, railX, bodyY + bodyH - 6, '#d6e2ef', 1);
+  const viewTop = state.scroll, viewBot = state.scroll + bodyH;
+  const railCenterX = railX + railW / 2;
+
+  for(const seg of segs){
+   const ht = state.segHoverT[seg.index] ?? 0;
+   const barW = blend(5, 8.5, ht);
+   const bx = railCenterX - barW / 2;
+   const segAccent = seg.card.accent;
+
+   const baseCol = ht > .02 ? tint(segAccent, .28 + .32 * ht) : tint(segAccent, .26);
+   box(bx, seg.y, barW, seg.h, baseCol, 2.5);
+
+   const cTop = seg.card.y, cBot = seg.card.y + seg.card.h;
+   const ovTop = Math.max(viewTop, cTop), ovBot = Math.min(viewBot, cBot);
+   if(ovBot > ovTop){
+    const a = (ovTop - cTop) / Math.max(1, cBot - cTop);
+    const b = (ovBot - cTop) / Math.max(1, cBot - cTop);
+    const vy = seg.y + a * seg.h;
+    const vh = Math.max(Math.min(seg.h, 3), (b - a) * seg.h);
+    box(bx, vy, barW, vh, segAccent, 2.5);
+   }else if(ht > .05){
+    box(bx, seg.y, barW, seg.h, tint(segAccent, .82 * ht), 2.5);
+   }
+  }
+ }
+
+ g.restore(); // end reveal clip
+
+ // ---- Floating Status-Name Tooltip beside hovered rail segment ----
+ if(hasRail && state.hoverSeg >= 0 && state.reveal > .85){
+  const seg = segs[state.hoverSeg];
+  if(seg){
+   const nameStr = seg.card.meta.name;
+   const stackStr = seg.card.entry.stacks + '层';
+   const tw = Math.min(200, measureTextW(nameStr, 14, true));
+   const sw = measureTextW(stackStr, 12.5, true);
+   const tipW = 34 + tw + 10 + sw + 14;
+   const tipH = 32;
+   const tipX = x + panelW + 10;
+   const midY = seg.y + seg.h / 2;
+   const tipY = clip(midY - tipH / 2, bodyY, bodyY + bodyH - tipH);
+
+   g.save();
+   g.shadowColor = 'rgba(16, 37, 67, .26)';
+   g.shadowBlur = 12;
+   g.shadowOffsetY = 3;
+   cut(tipX, tipY, tipW, tipH, TONE.navy, 6, tint(seg.card.accent, .72), 1.2);
+   g.restore();
+
+   const py = clip(midY, tipY + 8, tipY + tipH - 8);
+   polyline([tipX, py - 5, tipX - 6, py, tipX, py + 5], TONE.navy);
+   drawStatusIcon(seg.card.entry.id, tipX + 16, tipY + tipH / 2, 16, seg.card.accent);
+   txt(nameStr, tipX + 30, tipY + tipH / 2, 14, WHITE, 'left', true, 200);
+   txt(stackStr, tipX + 30 + tw + 10, tipY + tipH / 2, 12.5, '#ffd98a', 'left', true);
+  }
+ }
+
+ // ---- Hover Formula Source Micro-Popover (shows original formula behind computed value) ----
+ if(state.hoverFormula){
+  const hf = state.hoverFormula;
+  const label = hf.formula + '  →  ' + hf.value + '  (X=' + hf.stacks + ')';
+  const lw = measureTextW(label, 12, true);
+  const pw = lw + 18, ph = 24;
+  const px0 = clip(hf.x - pw / 2, x + 8, x + contentW - pw - 8);
+  const py0 = Math.max(bodyY + 4, hf.y - ph);
+  g.save();
+  g.shadowColor = 'rgba(16, 37, 67, .24)';
+  g.shadowBlur = 8;
+  g.shadowOffsetY = 2;
+  cut(px0, py0, pw, ph, TONE.navy, 5, tint(hf.accent, .75), 1);
+  g.restore();
+  txt(label, px0 + pw / 2, py0 + ph / 2, 12, WHITE, 'center', true);
+ }
+}
+
+// =========================================================================
+// Main loop & unified pointer/wheel/keyboard input
+// =========================================================================
+function resize(){
+ const scale = Math.min(innerWidth / W, innerHeight / H);
+ surface.style.width = W * scale + 'px';
+ surface.style.height = H * scale + 'px';
+ px = clip(Math.ceil(scale * (devicePixelRatio || 1)), 1, 2);
+ if(surface.width !== W * px || surface.height !== H * px){
+  surface.width = W * px;
+  surface.height = H * px;
+ }
+ g.setTransform(px, 0, 0, px, 0, 0);
+ redraw();
+}
+
+function toCanvas(ev){
+ const rect = surface.getBoundingClientRect();
+ return {
+  x: (ev.clientX - rect.left) * W / rect.width,
+  y: (ev.clientY - rect.top) * H / rect.height
+ };
+}
+
+function dragScrollFromRail(py){
+ const preset = state.activePreset;
+ if(!preset) return;
+ const layout = buildStatusLayout(preset);
+ const panelH = Math.min(PANEL_METRICS.maxH, PANEL_METRICS.headerH + layout.totalH);
+ const bodyH = panelH - PANEL_METRICS.headerH;
+ const railY = state.y + PANEL_METRICS.headerH + 8;
+ const railH = Math.max(24, bodyH - 16);
+ state.targetScroll = clip((py - railY) / railH, 0, 1) * state.maxScroll;
+}
+
+surface.addEventListener('pointermove', ev => {
+ const pt = state.mouse = toCanvas(ev);
+ if(state.down){
+  const dx = pt.x - state.down.x, dy = pt.y - state.down.y;
+  if(Math.hypot(dx, dy) > 4) state.down.moved = true;
+  if(state.down.kind === 'header' && state.down.moved){
+   state.x = state.down.left + dx;
+   state.y = state.down.top + dy;
+   state.customPos = true;
+  }else if(state.down.kind === 'rail'){
+   dragScrollFromRail(pt.y);
+  }
+  redraw();
+  return;
+ }
+ const n = topNode(pt.x, pt.y);
+ surface.style.cursor = n?.panelHeader ? 'grab' : (n?.preset || n?.railSeg || n?.action || n?.stepEntry) ? 'pointer' : 'default';
+ redraw();
+});
+
+surface.addEventListener('pointerdown', ev => {
+ if(ev.button !== 0) return;
+ surface.focus();
+ const pt = state.mouse = toCanvas(ev);
+ const n = topNode(pt.x, pt.y);
+ if(n?.panelHeader){
+  state.down = {kind: 'header', x: pt.x, y: pt.y, left: state.x, top: state.y, moved: false, id: ev.pointerId};
+  surface.setPointerCapture(ev.pointerId);
+ }else if(n?.railSeg){
+  state.down = {kind: 'rail', x: pt.x, y: pt.y, seg: n.railSeg, scrollTarget: n.scrollTarget, moved: false, id: ev.pointerId};
+  surface.setPointerCapture(ev.pointerId);
+ }else if(n){
+  state.down = {kind: 'click', node: n, x: pt.x, y: pt.y, moved: false, id: ev.pointerId};
+  surface.setPointerCapture(ev.pointerId);
+ }
+ redraw();
+});
+
+surface.addEventListener('pointerup', ev => {
+ const d = state.down;
+ if(!d || d.id !== ev.pointerId) return;
+ const pt = state.mouse = toCanvas(ev);
+ state.down = null;
+ const n = topNode(pt.x, pt.y);
+
+ if(d.kind === 'rail' && !d.moved){
+  state.targetScroll = d.scrollTarget;
+  state.pulseIndex = d.seg.index;
+  state.pulseAge = 0;
+ }else if(d.kind === 'click' && !d.moved && n && n.id === d.node.id){
+  if(n.preset){
+   selectPreset(n.preset);
+  }else if(n.stepEntry){
+   n.stepEntry.stacks = clip(n.stepEntry.stacks + n.delta, 1, 99);
+  }else if(n.action === 'close'){
+   state.activePreset = null;
+  }
+ }
+ redraw();
+});
+
+surface.addEventListener('dblclick', ev => {
+ const pt = toCanvas(ev);
+ const n = topNode(pt.x, pt.y);
+ if(n?.panelHeader){
+  state.x = PANEL_METRICS.anchorX;
+  state.y = PANEL_METRICS.anchorY;
+  state.customPos = false;
+  redraw();
+ }
+});
+
+surface.addEventListener('wheel', ev => {
+ ev.preventDefault();
+ const pt = state.mouse = toCanvas(ev);
+ const n = topNode(pt.x, pt.y);
+ if((n?.panelBody || n?.railSeg || n?.panelHeader || n?.stepEntry) && state.maxScroll > 0){
+  const delta = ev.deltaMode === 1 ? ev.deltaY * 34 : ev.deltaY * 0.9;
+  state.targetScroll = clip(state.targetScroll + delta, 0, state.maxScroll);
+  redraw();
+ }
+}, {passive: false});
+
+window.addEventListener('keydown', ev => {
+ if(ev.code === 'Escape'){
+  state.activePreset = null;
+  redraw();
+ }else if(ev.code === 'PageDown' || ev.code === 'PageUp'){
+  if(state.maxScroll > 0){
+   const dir = ev.code === 'PageDown' ? 1 : -1;
+   state.targetScroll = clip(state.targetScroll + dir * 280, 0, state.maxScroll);
+   ev.preventDefault();
+   redraw();
+  }
+ }
+});
+
+function redraw(){
+ if(!frameDue) frameDue = requestAnimationFrame(paint);
+}
+
+function paint(now){
+ frameDue = 0;
+ const dt = clip((now - tickAt) / 1000, .001, .05);
+ tickAt = now;
+ state.nodes = [];
+ box(0, 0, W, H, '#eef3f8');
+ drawArenaBackdrop();
+ drawStatusPanel(dt);
+
+ const animating =
+  state.reveal < 1 ||
+  Math.abs(state.targetScroll - state.scroll) > .2 ||
+  state.pulseAge < .6 ||
+  state.segHoverT.some((v, i) => Math.abs((state.hoverSeg === i ? 1 : 0) - v) > .005);
+ if(animating) redraw();
+}
+
+window.addEventListener('resize', resize);
+resize();
+</script>
+</body>
+</html>

@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from game import Game
-from loader import load_characters_from_packs
+from tests.pls_archive import load_with_printings
 from models.card import Card
 from models.opcode import OpCode
 from player.player import Player
@@ -41,10 +41,10 @@ def compare_entries(test, original, variant):
 class PlanBTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.pool = {row["id"]: row for row in load_characters_from_packs()}
+        cls.pool = {row["id"]: row for row in load_with_printings()}
 
     def test_printing(self):
-        rewritten = json.loads((PACKS / "plan_b_plscript.json").read_text(encoding="utf8"))
+        rewritten = json.loads((PACKS.with_name("_packs_legacy") / "plan_b_plscript.json").read_text(encoding="utf8"))
         self.assertEqual(set(rewritten), {"faction", "characters"})
         self.assertEqual(rewritten["faction"], "PlanB")
         self.assertEqual(len(rewritten['characters']), 4)

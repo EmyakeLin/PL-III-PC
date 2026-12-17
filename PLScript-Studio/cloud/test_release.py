@@ -196,25 +196,36 @@ def checks(where,serial):
         def save(digest,draft):
             return api("save_character",pack=cid,digest=digest,draft=draft)
         if scenario=="mixed":
+            partial=api("create",id=pid,name="Partial",rank="NORMAL",max_hp=100,color="#abcdef")["id"]
+            def draft_only(bad,label=""):
+                before=api("workbench",pack=partial)
+                result=api("save_character",pack=partial,digest=before["revision"],draft=bad)
+                assert result["warnings"]
+                prior=api("workbench",pack=partial)["character"]
+                assert prior["id"]==partial and prior["skills"][0]["dice"]==bad["skills"][0]["dice"]
+                assert prior["skills"][0]["entries"]==bad["skills"][0]["entries"]
+                if label:assert label in str(prior)
+                rejected(lambda:api("publish",pack=partial,digest=result["revision"]),label)
+                assert all(partial not in released.data for released in s.published())
             for k,v in (("authority",42),("protection",True),("when",[]),("hidden",True),("scope","global"),
                         ("target","self"),("studio_stack",True),("studio_contract","forged"),("trigger_type","event")):
                 bad=deepcopy(doc)
                 bad["skills"][0]["dice"][0]["entries"][1][k]=v
-                rejected(lambda:save(1,bad),k)
+                draft_only(bad,k)
             for k in ("skills","dice","entries"):
                 bad=deepcopy(doc)
                 host=bad["skills"][0]
                 if k!="skills":host=host["dice"][0]
                 if k=="entries":host=host["entries"][1]
                 host["unknown_meta"]={"x":1}
-                rejected(lambda:save(1,bad),"unknown_meta")
+                draft_only(bad,"unknown_meta")
             for invalid in ("Operate Damage 5 -> @T","3 穿甲 | Operate Draw 1","群体 2 光点","-3"):
                 bad=deepcopy(doc)
                 bad["skills"][0]["dice"][0]["entries"][0]=invalid
-                rejected(lambda:save(1,bad))
+                draft_only(bad)
             invalid=deepcopy(doc)
             invalid["skills"][0]["entries"]=["3"]
-            rejected(lambda:save(1,invalid))
+            draft_only(invalid)
             assert api("workbench",pack=cid)["revision"]==1
         assert save(1,doc)["revision"]==2
         reopened=api("workbench",pack=cid)["character"]
@@ -280,7 +291,7 @@ if __name__=="__main__":
     print(json.dumps(report,ensure_ascii=False))
     (STAGE/"results.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf8")
     with zipfile.ZipFile(STAGE/"flow.zip") as archive:
-        for name in ("test_workbench","test_native","verify_contract"):
+        for name in ("test_workbench","test_native","test_drafts","test_sources","verify_contract"):
             path=STAGE/(name+".py")
             fixture=archive.read("verification/"+name+".py").decode()
             # Use only this build, never another installation.

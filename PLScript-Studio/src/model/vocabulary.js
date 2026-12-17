@@ -38,6 +38,7 @@ const T = Object.fromEntries(lib.triggers.map((x, i) => [x, tnames[i]])),
     enemy: "敌方",
     any: "任意主体",
   };
+T["AFTER RESOLVE_HIT"] = "命中结算后";
 const ranks = ["常人", "精英", "首领", "强化首领", "极端战力"],
   rankIds = ["NORMAL", "ELITE", "BOSS", "EMPOWERED_BOSS", "EXTREME"],
   sizes = [3, 5, 7, 11, 15],
@@ -80,12 +81,13 @@ const handPattern =
 const ranges = ["近战", "普通远程", "强化远程", "极限远程"],
   compare = { ">=": "不低于", ">": "高于", "<=": "不超过", "<": "低于", "==": "等于", "!=": "不等于" },
   targets = {
+    ...Object.fromEntries(eventLessons.map((x) => [x.keyword, x.title])),
     "@S": "自身",
     "@T": "目标",
     "@S-P": "己方玩家",
-    "@T-P": "对方玩家",
+    "@T-P": "目标所属玩家",
     "@S-A": "全体友方",
-    "@T-A": "全体敌方",
+    "@T-A": "目标方存活角色",
     "@G-A": "全场存活角色",
     "@C": "当前技能",
     "@D": "当前骰子",
@@ -123,7 +125,7 @@ const examples = [
     "on_skill_use",
   ],
   ["向全体敌方施加 2 层失衡", "Apply Effect.Tremor +2 -> @T-A", "on_skill_use"],
-  ["获得护盾", "Operate Shield 2 -> @S", "on_turn_start"],
+  ["获得护盾", "Operate Shield normal, 2 -> @S", "on_turn_start"],
   ["回复生命", "Operate Heal 1 -> @S", "on_dice_hit"],
   ["抽一张牌", "Operate Draw 1", "on_skill_use"],
 ];

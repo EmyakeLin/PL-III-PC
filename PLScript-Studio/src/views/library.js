@@ -74,12 +74,7 @@ function statusEdit(i) {
       if (!structured(obj) || !Array.isArray(en) || !en.every(structured))
         throw Error("请核对规则对象和词条数组");
       if (o.cap && !/^[1-9]\d*$/.test(o.cap)) throw Error("上限须为正整数或留空");
-      for (let x of en)
-        if (
-          x.operation?.plscript != null &&
-          (!x.operation.plscript.trim() || /[\r\n]/.test(x.operation.plscript))
-        )
-          throw Error("请填写非空的单行脚本");
+      statusPayload({status_rules:{[n]:obj},status_entries:{[n]:en}});
       change(() => {
         pack().status_rules[n] = {
           ...obj,
@@ -119,6 +114,20 @@ function library() {
     "公共段与固定选项",
     (cloud ? cloud.library() : note("仅当前卡包可用。写入 Run 或 Choose 时使用这里的英文名。")) +
       btn("newRun", "新建公共段", "outline") +
+      '<details><summary>公共段教程 · 定义、调用与迎击示例</summary>' +
+      note("1. 点「新建公共段」，英文名填 Gift，脚本填下面这一行，保存。") +
+      textBlock("Operate Draw 1 | Operate Shield normal, 2 -> @S") +
+      note("2. 在角色被动添加「回合开始时」词条，填入下面的主脚本。手牌至少三张时，先抽一张，再获得两点护盾。") +
+      textBlock("Get @S Status.HandCount | Run Gift If Val >= 3") +
+      note("3. Run 在调用处执行公共段，正常结束后继续主脚本。触发时机与监听对象由调用的词条决定。改好后请保存角色。") +
+      (cloud ? note("这里新建的段随角色草稿保存。要跨角色复用，请在卡包页管理账号公共段。私人段直接用 Run Gift，转正后用 Run 包名.Gift，包名填获批的英文命名空间。") : "") +
+      '<details><summary>实战 · 致命失衡时用额外技能迎击</summary>' +
+      note("在左侧「技能」旁点「＋额外技能」，命名为「破绽？逗逗你呀」，配置骰子。在这里新建 Counter，填入以下正文。") +
+      textBlock("Get @S Status.SkillCards | Loop [List] -> Inst-Card | Get Inst-Card Status.OutOfCombat | Continue If Bool == False | Get Inst-Card Status.Name | Check Inst == \"破绽？逗逗你呀\" | True: | Operate SkillCopy Inst-Card -> @S | Log -> Inst-Copy | Operate InsertSkill respond_to_die -> Inst-Copy | Break | Check-End | Loop-End") +
+      note("在角色被动里选择「单方面攻击前」，监听目标 target。主脚本填写下面这一行。") +
+      textBlock("Get @S Effect.FatalStagger | Run Counter If Val > 0") +
+      note("先找同名的战斗外技能，再把它复制给自己。Log 取回副本，InsertSkill 让副本应对当前攻击骰。若有同名额外技能，只尝试第一张。技能改名时也要修改脚本内的名称。") +
+      '</details></details>' +
       Object.entries(p.runs)
         .map(([k, s], i) => opt("runEdit:" + i, "Run " + k, "编辑"))
         .join("") +
@@ -145,16 +154,16 @@ function libraryEdit(choice, index) {
           '"></label><label>每行一个选项，名称与脚本之间用等号分开<textarea name="v" spellcheck="false">' +
           esc(
             item?.options.map((o) => o.label + " = " + o.then.plscript).join("\n") ||
-              "抽牌 = Operate Draw 1\n护盾 = Operate Shield 2",
+              "抽牌 = Operate Draw 1\n护盾 = Operate Shield normal, 2 -> @S",
           ) +
           "</textarea></label>"
-        : input("v", item || "Operate Shield 2", "PLScript", ScriptLimits.length)) +
+        : input("v", item ?? "Operate Shield normal, 2 -> @S", "PLScript", ScriptLimits.length)) +
       (name ? btn("removeLib:" + group + ":" + index, "删除定义", "flat danger") : ""),
     ({ n, v, title }) => {
       n = safeName(n);
       if (!/^[A-Za-z][\w.-]*$/.test(n) || (n !== name && Object.hasOwn(obj, n)))
         throw Error("英文名无效或重复");
-      let value = required(v);
+      let value = v.trim();
       if (choice)
         value = {
           title,
@@ -167,10 +176,11 @@ function libraryEdit(choice, index) {
               return {
                 id: "opt" + i,
                 label: required(s.slice(0, j)),
-                then: { plscript: required(s.slice(j + 1)) },
+                then: { plscript: s.slice(j + 1).trim() },
               };
             }),
         };
+      validateLibrary({[group]:{[n]:value}},"卡包");
       change(() => {
         if (name) delete obj[name];
         obj[n] = value;

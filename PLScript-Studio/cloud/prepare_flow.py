@@ -7,21 +7,22 @@ import sys
 import zipfile
 
 root = Path(__file__).resolve().parents[2]
+if (root/"entry").is_dir(): root = root.parent
 
 
 def prepare(destination, revision=None):
     revision = revision or os.environ.get("PLSCRIPT_REVISION","HEAD")
     archive = subprocess.check_output(
-        ["git", "archive", "--format=zip", revision, "*.py", "_packs"],
+        ["git", "archive", "--format=zip", revision, "*.py", "_packs*"],
         cwd=root/"V1.0.0",
     )
     required = {
         "entry/effects.py": ["def printed_damage(", "_program_damage_part"],
         "models/observations.py": ["def effect_rule("],
         "pipeline/timings.py": ["def community_entry_triggers(", "def wait_headers("],
-        "entry/pls/binding.py": ["GROUP_ROOTS", "def signature(", "SELECT_SOURCE", "TARGET_SELECTION"],
         "entry/pls/native.py": ["community=False"],
-        "entry/interfaces.py": ["batch_size:"],
+        "entry/interfaces.py": ["batch_size:", "event_source"],
+        "entry/pls/binding.py": ["GROUP_ROOTS", "def signature(", "SELECT_SOURCE", "TARGET_SELECTION", "event_source", "@F-A"],
     }
     with zipfile.ZipFile(io.BytesIO(archive)) as z:
         missing=[path for path,markers in required.items()

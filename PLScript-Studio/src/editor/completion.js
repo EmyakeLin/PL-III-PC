@@ -47,6 +47,9 @@ function authoringOptions(meta, text, start, end, library = {}) {
     receipt = op && d.actions[op[1]]?.result;
   }
   const objects = Object.keys(names).filter((k) => Object.hasOwn(d.fields, names[k]));
+  if (/\bCredit\s+$/.test(left)) return ["@D"];
+  if (/^Apply\s+.+->\s*$/.test(left))
+    return [...objects.filter((key) => names[key] === d.roots["@S"]), ...groups];
   if (declaration && /->\s*$/.test(left)) {
     const accepts = (k) => declaration.receivers.includes(names[k]);
     return [...objects.filter(accepts), ...(declaration.receivers.includes(d.roots["@S"]) ? groups : [])];

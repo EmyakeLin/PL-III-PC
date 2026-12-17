@@ -30,7 +30,11 @@ from battle_mcp.hosting import Lobby
 l=Lobby(13,mount="/pls")
 lineup=l.lineup("regular","online")
 print(len(lineup["catalog"]),[r["id"] for r in lineup["catalog"] if r["id"].endswith("_plscript")])
-assert sum(r["id"].endswith("_plscript") for r in lineup["catalog"])==11
+from pathlib import Path
+active = {c["id"] for c in load_characters_from_packs() if c["id"].endswith("_plscript")}
+assert {r["id"] for r in lineup["catalog"] if r["id"].endswith("_plscript")} == active
+assert all(i in {r["id"] for r in lineup["catalog"]} for i in ("waa_lake","plan_b_sa"))
+l.create(dict(mode="regular",variant="hotseat",roster=[["plan_b_sa"],["waa_lake"]]))
 for r in lineup['catalog']:
  if r['id'].endswith('_plscript'):
   print(r['id'],end=' ')

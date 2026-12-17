@@ -1,0 +1,48 @@
+[
+  {
+    "keyword": "@F",
+    "title": "事件来源角色",
+    "summary": "取当前词条所观察事件的来源。它可能是自己或友方，也可能没有角色来源。",
+    "example": "Apply Effect.Burn +2 -> @F",
+    "blocks": [
+      "让受到攻击的角色反击。在角色被动中选择 AFTER RESOLVE_HIT，主体选目标 target。",
+      "Apply Effect.Burn +2 -> @F",
+      "A 命中 B 时，B 的被动里 @S 和 @T 都是 B，@F 是 A。B 发起施加烧伤，A 增加 2 层，B 不变。第三位角色以 any 监听时，@S 换成该角色。",
+      "试算条件中可选来源。比较自己命中、被对方命中和友方命中。一次命中可以产生多段伤害，AFTER DAMAGE 逐段监听。",
+      "来源取决于事件。状态层数变化时，来源可能是状态持有者。伤害归属不能代替事件来源。",
+      "**来源可能为空**",
+      "Apply Effect.Burn +2 -> @F If @F != None",
+      "战斗开始等事件可没有来源角色。条件不成立时跳过本节。省略条件时，接收对象必须符合动作要求。隐藏对象仍受原权限限制。",
+      "**保留观察到的来源**",
+      "Choose 保留原事件。公共段、循环和分支也沿用当前观察。等待触发头收到新事件后，@F 随新事件更新。需要记住旧来源时，在等待前保存到具名实例变量。",
+      "Set Inst-First = @F | On Pulse: | Apply Effect.Burn +2 -> Inst-First If Inst-First != None",
+      "独立预约在登记时确定接收者。读取 @F 本身不会写入 Val、Bool、Inst 或 List。"
+    ]
+  },
+  {
+    "keyword": "@F-P",
+    "title": "来源角色所属玩家",
+    "summary": "取来源角色当前所属玩家。无来源时为空。只能按原有可见性规则读取其信息。",
+    "example": "Get @F-P Status.HandCount",
+    "blocks": [
+      "Get @F-P Status.HandCount",
+      "读取来源方玩家整手的牌数。对方牌数可见，手牌内容仍受保护。卡牌换人控制后，命中以实际使用它的角色为来源。",
+      "Get @F-P Status.HandCount ?? 0",
+      "无来源时 @F-P 为 None。上例使用 0 作为手牌数的备用值。"
+    ]
+  },
+  {
+    "keyword": "@F-A",
+    "title": "来源方存活角色",
+    "summary": "按所属玩家的角色顺序选取当时存活的角色。无来源时为空名单。",
+    "example": "Apply Effect.Burn +2 -> @F-A",
+    "blocks": [
+      "Apply Effect.Burn +2 -> @F-A",
+      "来源方所有存活角色依次获得 2 层烧伤。友方是来源时，这会作用于友方。与 @S-A 一样，这个名单不会自行建立攻击主目标。",
+      "Get @F-A Char.List -> List-Team",
+      "无来源时名单为空，群体动作执行零次。来源角色已离场时，仍按其所属玩家筛选存活的队友。",
+      "要固定选取自身玩家的对方，从所属玩家读取对手关系。",
+      "Get @S-P Status.Opponent | Get Inst Status.AliveCharacters -> List-Team"
+    ]
+  }
+]

@@ -1,4 +1,20 @@
-function trial(line) {
+function trial(line, edit = current(), inputs = {}) {
+  // Offline estimates use the selected dummy roles only. Live event dispatch,
+  // target legality and observer permissions stay in the hosted native trial.
+  let origin = inputs.origin;
+  const needsSource = /@F\b/.test(line);
+  const hit = edit?.trigger === "AFTER RESOLVE_HIT" || edit?.trigger === "on_dice_hit";
+  if (!origin || origin === "auto")
+    origin = !hit ? "none" : ["target","enemy"].includes(edit?.subject) ? "other"
+      : ["any","ally"].includes(edit?.subject) ? "ally" : "self";
+  const target = inputs.noTarget ? null : !needsSource ? "@T" :
+    edit?.subject === "target" || origin === "other" ? "@S" : "@T";
+  const source = {self:"@S",other:"@T",same:target,ally:"友方",none:null}[origin];
+  const role = (to) => to === "@F" ? source : to === "@T" ? target : to;
+  const group = source == null ? [] : source === "@T" ? ["@T","对方队友"] : ["@S","友方"];
+  const label = (to) => to === "@T" && needsSource && target === "@S" ? "对方" : to;
+  const notes = needsSource ? ["@S 自身 · @F " + (targets[label(source)] || label(source) || "无") +
+      " · @T " + (targets[target] || "无")] : [];
   const vals = {},
     events = [],
     rows = [],
@@ -30,14 +46,19 @@ function trial(line) {
     return to + "." + fx;
   };
   const read = (to, field) => {
+    if (to === "@F-P" && field === "Status.HandCount")
+      return source == null ? null : source === "@T" ? inputs.sourceHand ?? 3 : s.hand;
+    if (to === "@F-A") return group.reduce((v,key) => v+read(key, field),0);
+    if (to === "@F") to = source;
+    if (to == null) return null;
     if (field === "Status.TurnCount" && to === "@G") return s.turn;
     if (field === "Stat.Speed") return to === "@T" ? s.otherSpeed : s.speed;
-    if (field.startsWith("Effect.") && effectRecord(field.slice(7)) && ["@S", "@T"].includes(to))
+    if (field.startsWith("Effect.") && effectRecord(field.slice(7)) && ["@S", "@T","友方","对方队友"].includes(to))
       return s[which(to, field.slice(7))] ?? 0;
     if (field === "Stat.HandCount" && to === "@S-P") return s.hand;
     if (field === "Stat.MaxHP" && to === "@S") return actor().hp;
     if (field === "Stat.HP") return to === "@T" ? s.enemy : s.hp;
-    if (field === "[Effect.Burn + Effect.Tremor]" && ["@S", "@T"].includes(to))
+    if (field === "[Effect.Burn + Effect.Tremor]" && ["@S", "@T","友方","对方队友"].includes(to))
       return read(to, "Effect.Burn") + read(to, "Effect.Tremor");
     throw Error("此读取需到游戏中验证");
   };
@@ -50,6 +71,7 @@ function trial(line) {
   try {
     if (!line.trim()) throw Error("请写入第一条命令");
     if (segments(line).length > ScriptLimits.steps) throw Error("超出单行管道容量");
+    if (needsSource && hit && (!source || !target)) throw Error("命中需要来源和目标");
     for (let seg of segments(line)) {
       pos++;
       let t = seg,
@@ -60,6 +82,11 @@ function trial(line) {
         nextBare = false;
       if (guard.length > 1) {
         t = guard[0];
+        if (/^@F (?:!=|==) None$/.test(guard[1])) {
+          ok = guard[1].includes("!=") ? source != null : source == null;
+          cond = ok;
+          checks.push(ok);
+        } else {
         m = guard[1].match(/^([\w.-]+) (>=|<=|==|!=|>|<) ([\w.-]+)$/);
         if (!m) throw Error("此条件未在样稿内试算");
         let x = val(m[1]),
@@ -67,20 +94,21 @@ function trial(line) {
         ok = { ">=": x >= y, "<=": x <= y, "==": x === y, "!=": x !== y, ">": x > y, "<": x < y }[m[2]];
         cond = ok;
         checks.push(ok);
+        }
       }
       let delayed = t.match(/ After (Turn|Duel)\s*\+(\d+)$/);
       if (delayed) t = t.slice(0, -delayed[0].length);
       function put(x, key) {
         vals[key || "Val"] = x;
         nextBare = !key;
-        reply = (key || "Val") + " = " + +x.toFixed(4);
+        reply = (key || "Val") + " = " + (x == null ? "None" : +x.toFixed(4));
       }
       if (/^[+*/-]\s+/.test(t)) {
         if (!previous) throw Error("省略 Val 时，上一步必须产生裸数值");
         t = "Val " + t;
       }
       if ((m = t.match(/^Get (@[\w.-]+) (.+?)(?: -> (Val[\w-]*))?$/))) {
-        if (ok) put(read(m[1], m[2]), m[3]);
+        if (ok) put(read(m[1] === "@T" ? target : m[1], m[2]), m[3]);
       } else if (
         !/^(?:Min|Max|Round(?:-Up|-Down)?|Abs)\b/.test(t) &&
         (m = t.match(/^(?:Set (Val[\w-]*) = )?(-?[\w.-]+(?:\s+[-+*/]\s+[\w.-]+)?)(?: -> (Val[\w-]*))?$/))
@@ -125,20 +153,23 @@ function trial(line) {
       ) {
         let [_, field, fx, sign, amt, to] = m;
         if (fx && !effectRecord(fx)) throw Error("此效果未在样稿内试算");
-        let k = fx ? which(to, fx) : to + ".score",
+        for (const recipient of ok ? (to === "@F-A" ? group : [role(to)]) : []) {
+        if (!recipient) throw Error("没有来源或目标角色，请先判断空值");
+        let k = fx ? which(recipient, fx) : recipient + ".score",
           b = s[k] ?? 0,
           delta = exp(amt) * (sign === "-" ? -1 : 1);
         if (!Number.isInteger(delta)) throw Error("施加前需要取整");
-        if (!["@S", "@T", "@D", "@C"].includes(to)) throw Error("多人或对位目标需在游戏中验证");
+        if (!["@S", "@T", "@D", "@C","友方","对方队友"].includes(recipient)) throw Error("多人或对位目标需在游戏中验证");
         let a = ok
           ? Math.min(
               fx === "Tremor" ? 20 : Infinity,
               Math.max(field.startsWith("Stat") ? -999 : 0, b + delta),
             )
           : b;
-        log = add(effectRecord(fx)?.title || "最终点数", b, a, to, delayed);
+        log = add(effectRecord(fx)?.title || "最终点数", b, a, label(recipient), delayed);
         if (!delayed) s[k] = a;
         reply = (effectRecord(fx)?.title || "最终点数") + " " + (log >= 0 ? "+" : "") + log;
+        }
       } else if (
         (m = t.match(
           /^Operate (Damage(?:\.Normal|\.Pierce|\.Real|\.Concept)?|Shield(?:\.Reinforced|\.Concept)?|Heal|Draw) (.+?)(?: -> (@[\w-]+))?$/,
@@ -156,7 +187,7 @@ function trial(line) {
                   : "hp",
           b = s[k] || 0,
           n = ok ? exp(m[2]) : 0;
-        if (!["@S", "@T"].includes(to)) throw Error("多人目标需在游戏中验证");
+        if (!["@S", "@T","友方","对方队友"].includes(to)) throw Error("多人目标需在游戏中验证");
         const a = Math.max(
           0,
           Math.min(m[1] === "Heal" && to === "@S" ? actor().hp : Infinity, b + (dmg ? -n : n)),
@@ -183,5 +214,5 @@ function trial(line) {
       cond: null,
     };
   }
-  return { valid, events, rows, cond };
+  return { valid, events, rows, cond, notes };
 }

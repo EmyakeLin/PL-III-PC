@@ -1,7 +1,7 @@
 """Draft and publish pack-level data once, independent of the number of characters."""
 from copy import deepcopy
 import json,re
-from . import workbench, vectors, libraries, definitions, changes
+from . import workbench, vectors, libraries, definitions, changes, drafts
 from .community import title, small_int, validate, check_source
 from . import contract_bridge as bridge
 EFFECTS=bridge.definitions().status_rules
@@ -62,7 +62,7 @@ def work_catalog(doc):
     return catalog(doc,branches=False)[0]
 
 
-def build(draft,book,current=None):
+def build(draft,book,current=None, *, publish=False):
     current=current or EMPTY
     protected=workbench.preserved(draft,current,{"faction_passives","status_rules","status_entries","_studio"},"卡包共用")
     team=workbench.rows(draft["faction_passives"],1,1,"阵营被动")[0]
@@ -75,8 +75,8 @@ def build(draft,book,current=None):
     local=definitions.portable(draft.get("_studio",{}))
     if local: obj["_studio"]=local
     if len(encode(obj).encode())>1572864: raise ValueError("卡包共用内容最多 1.5 MiB。")
-    check_shared(obj,book)
-    return obj
+    resolved=check_shared(obj,book)
+    return resolved if publish else obj
 
 
 def check_shared(data,book):
@@ -96,11 +96,12 @@ def require_revision(current,requested):
         raise Conflict("共用内容已在其他页面修改，请保留草稿并重新打开。")
 
 
-def save(db,pid,d,book):
+def save(db,pid,d,book,messages):
     current=read(db,pid)
     require_revision(current,d.get("shared_revision"))
-    data=build(d["shared"],book,current["data"])
-    if data==current["data"]: return current["revision"]
+    data=drafts.shared(current["data"],d["shared"],messages)
+    drafts.advise(messages,lambda:build(data,book,released(db,pid)))
+    if encode(data)==encode(current["data"]): return current["revision"]
     rev=current["revision"]+1
     db.execute("""INSERT INTO studio_content(pack,revision,draft) VALUES(?,?,?)
       ON CONFLICT(pack) DO UPDATE SET revision=excluded.revision,draft=excluded.draft""",(pid,rev,encode(data)))
@@ -108,6 +109,10 @@ def save(db,pid,d,book):
 
 
 def character_check(char,book,pid,db,publish=False):
+    # Drafts are editable JSON, never a trusted source of native fields.
+    original=db.execute("SELECT data FROM revisions WHERE cid=? AND revision=1",(char["id"],)).fetchone()
+    char=workbench.build(json.loads(original[0]),char)
+    char.pop("_studio",None)
     doc={k:v for k,v in char.items() if k!="portrait"}
     checked=validate(doc,publish=publish,book=book,custom=read(db,pid)["data"]["status_rules"])
     if char.get("portrait"): checked["portrait"]=char["portrait"]
@@ -164,7 +169,8 @@ def prepare(db,pid,name,char,d,book):
         require_revision(current,d.get("shared_revision"))
     changed=current["revision"]!=current["live"]
     if not changed and not char: raise ValueError("没有待发布的共用改动。")
-    data=check_shared(current["data"],book) if changed else released(db,pid)
+    baseline=released(db,pid)
+    data=build(current["data"],book,baseline,publish=True) if changed else baseline
     chars=[json.loads(row[0]) for row in db.execute("""SELECT coalesce(f.data,r.data) FROM characters c
         JOIN revisions r ON r.cid=c.id AND r.revision=c.live LEFT JOIN releases f ON f.cid=c.id AND f.revision=c.live
         WHERE c.pack=? AND c.id!=? AND c.id NOT IN (SELECT cid FROM archived_characters)""",(pid,char.get("id","")))]
@@ -211,6 +217,23 @@ def review_documents(db,c,previous):
     return encode(before),encode(after),images
 
 
+def trial_listeners(group,name):
+    """Empty editor slots have no callback. Validate every nonempty body as usual."""
+    rows=[]
+    label=f"试算状态 {name}"
+    for entry in workbench.rows(group,0,32,label):
+        op=drafts.mapping(entry,label).get("operation",{})
+        if isinstance(op,dict):
+            if not op or (op.get("op")=="program" and op.get("code")==[]):
+                continue
+            if isinstance(op.get("plscript"),str) and not op["plscript"].strip():
+                continue
+        if not (entry.get("description") or "").strip():
+            entry=dict(entry,description=label)
+        rows.append(entry)
+    return workbench.entries({"entries":rows},where=label)
+
+
 def trial_fixture(d,book):
     """Supply only validated printed data and the pack's scoped status listeners."""
     raw=d.get("fixture",{})
@@ -225,7 +248,7 @@ def trial_fixture(d,book):
               for i,v in enumerate(workbench.rows(skill["dice"],1,8,"试算骰子"))]
         if any(type(e) is not str for face in dice for e in face["entries"]):
             raise ValueError("试算技能只接受印刷骰面。")
-        shape["skill"]=dict(name=title(skill["name"],32),cost=small_int(skill["cost"],0,30),
+        shape["skill"]=dict(name=title(skill.get("name",""),32,True) or "试算技能",cost=small_int(skill["cost"],0,30),
                             range_level=small_int(skill["range_level"],0,3),dice=dice)
         shape["index"]=small_int(raw.get("index",0),0,len(dice)-1)
     entries=raw.get("status_entries",{})
@@ -233,8 +256,7 @@ def trial_fixture(d,book):
     if type(entries) is not dict or entries.keys()-custom.keys():
         raise ValueError("状态试算需要已登记的卡包效果。")
     if entries:
-        checked={name:workbench.entries({"entries":group},where=f"试算状态 {name}")
-                 for name,group in entries.items()}
+        checked={name:trial_listeners(group,name) for name,group in entries.items()}
         shared=check_shared(dict(faction_passives=[],status_entries=checked,status_rules=custom),book)
         shape["status_entries"]=json.loads(package("trial","Trial",[],shared).data)["status_entries"]
     return shape
@@ -275,8 +297,9 @@ def handle(studio,db,u,d,now):
         proposal=prepare(db,pid,row["name"],{},d,book)
         return changes.submit(db,studio.quota_key(db,u),u,d,pid,now,proposal=proposal)
     if cmd=="save_shared":
-        rev=save(db,pid,d,book)
+        messages=[]
+        rev=save(db,pid,d,book,messages)
         db.execute("INSERT INTO audit VALUES(?,?,?,?)",(u["id"],cmd,pid,now))
-        return {"shared_revision":rev}
+        return {"shared_revision":rev,"warnings":messages}
     require_revision(current,d.get("shared_revision"))
     return trial(d,book)

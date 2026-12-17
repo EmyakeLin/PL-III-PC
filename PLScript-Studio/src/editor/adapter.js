@@ -21,7 +21,7 @@ function localTrial(edit, v = {}) {
         ["@S", "self"],
       ])
         test[t + "." + f] = v[k + f] ?? 0;
-    result = trial(edit.line);
+    result = trial(edit.line,edit,v);
   } finally {
     for (const k in test) if (!(k in backup)) delete test[k];
     Object.assign(test, backup);
@@ -38,7 +38,7 @@ function localTrial(edit, v = {}) {
     b,
     a,
   ]);
-  return { trace, rows: changes, notes: ["本地试算 · 仅当前脚本，未接入对战服务。"] };
+  return { trace, rows: changes, notes: [...result.notes, "本地试算 · 仅当前脚本，未接入对战服务。"] };
 }
 function localInfo() {
   updateContext();

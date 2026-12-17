@@ -37,10 +37,15 @@ def run(directory):
     draft["skills"][0]["dice"][0].update(roll_max=10,base_value=3,final_bonus=1,multiplier=2)
     draft["skills"][1]["dice"].append(dict(type="block",level=4,entries=[]))
     save=lambda doc:api("save_character",pack=cid,digest=1,draft=doc)
+    incomplete=api("create",id=pid,name="Partial",rank="NORMAL",max_hp=19,color="#067961")["id"]
     bad=deepcopy(draft)
     bad["skills"][0]["entries"]=[{"description":"test","trigger":"on_skill_use","operation":{"op":"program"}}]
-    expect(ValueError,lambda:save(bad))
-    expect(ValueError,lambda:save(dict(draft,skills=[])))
+    for rev,doc in enumerate((bad,dict(draft,skills=[])),1):
+        assert api("save_character",pack=incomplete,digest=rev,draft=doc)["warnings"]
+        reopened=api("workbench",pack=incomplete)["character"]
+        assert [s["entries"] for s in reopened["skills"]]==[s["entries"] for s in doc["skills"]]
+        expect(ValueError,lambda:api("publish",pack=incomplete,digest=rev+1))
+    assert not s.published()
     assert get()==original
     assert save(draft)["revision"]==2
     expect(Conflict,lambda:save(draft))

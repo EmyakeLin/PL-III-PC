@@ -1,0 +1,1047 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<title>光点计划 III · 角色被动浮层预览</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<style>
+ html,body{margin:0;background:#101a2a;overflow:hidden;width:100%;height:100%;overscroll-behavior:none}
+ body{display:flex;align-items:center;justify-content:center}
+ canvas{display:block;flex:none;touch-action:none;user-select:none}
+</style>
+</head>
+<body>
+<canvas tabindex="0"></canvas>
+<script>
+'use strict';
+
+// Embedded real character passives & SVG art (standalone preview, leaves arena.html untouched)
+const ACTORS = [{"id": "emyake_lin_yu", "name": "林羽", "side": 0, "color": "#2563eb", "passives": [{"name": "剑术·羽流", "text": "回合开始时，获得2羽流·势。\n使用费用等同于羽流·势层数的技能时，该技能骰子的变动点数+3且第一枚斩击骰子无条件触发以下效果（最高话语权，变为空白骰后不触发）：\n-【拼点胜利】获得1层羽流·延攻并获得羽流·势层数一半（向上取整）层强壮\n-【拼点失败】获得1层羽流·反制并抽取羽流·势层数一半（向上取整）数量的卡牌\n-不属于上述两种情况：获得1层羽流·制衡并获得羽流·势层数一半（向上取整）数量的护盾\n成功触发上述效果并获取了羽流剑术状态后，消耗全部羽流·势。\n-若上述状态在获得时超出上限，则改为获取1层羽流·终", "faction": false}, {"name": "铭刻视界", "text": "战斗开始时，获得3层铭刻。\n回合开始时，每有一种羽流剑术状态层数达到3，则获得1层铭刻（至多3）；每回合开始时都会额外获得1铭刻。\n自身护盾在回合结束时保留，消耗1层以回复1生命值。\n自身铭刻不高于12时，所有消耗铭刻的词条均选择性触发。\n即将受到单方面攻击时，消耗4铭刻以使用技能-闪回识破-迎击（每回合至多2次）", "faction": false, "value": "3/3"}, {"name": "锋破间之心", "text": "铭刻不低于8时，造成的裂伤+1。\n自身攻击即将使裂伤达到25时，使该次攻击至多使裂伤达到24（每回合1次，选择性触发）", "faction": false}]}, {"id": "angel", "name": "光暗使 安吉尔", "side": 0, "color": "#c26e1d", "passives": [{"name": "灰度光暗/光暗使", "text": "光破属光，对应光涌；暗蚀属暗，对应暗涌。若目标的异属性标记多于同属性标记，特殊光点伤害增加其差值。命中时从自身向目标转移1层同属性标记；无法转移时，改为造成原始伤害÷3（四舍五入）的物理伤害。光涌与暗涌的全场上限各为3，始终相等。缺额补给安吉尔。", "faction": false}, {"name": "光暗均衡", "text": "回合末，全场各角色受到自身光涌与暗涌之差绝对值的一半（向上取整）的真实伤害，安吉尔自身少受2点。随后其他角色的两类标记逐对抵消，返还安吉尔。", "faction": false}, {"name": "光点解构", "text": "在场时，每名敌方角色每实际失去当前形态群上限1/4的完整度，受到其生命上限10%的小数超穿甲伤害。每次崩塌前至多触发3次。", "faction": false}, {"name": "解放家·黑白共舞", "text": "回合开始时，灰界至少6层则进入黑白共舞，否则退出。首次进入时，两张决战技立即入手并参与正常循环。共舞时费用上限+2、交锋数+1、速度+4，回合末失去2灰界。", "faction": false}, {"name": "与光竞速", "text": "速度每高于目标2点，最终点数+1并无视1级远程。共舞额外叠加1层，两项加成都至多3。", "faction": false}, {"name": "与暗争变", "text": "每回合有2次可选重投，共舞额外1次。可在骰出结果后、拼点结算或单方面攻击命中前重投自身骰子。同一枚骰每经此机会重投一次，最终点数再+1。", "faction": false, "value": "2/2"}]}, {"id": "liu_yin", "name": "流阴", "side": 0, "color": "#1e8a78", "passives": [{"name": "行至阴处", "text": "【战斗开始】获得18层环境压制\n每回合使用的第一张技能费用-1，且【使用后】减少1层环境压制\n若环境压制被减少至0，则获得12层领域洞悉（仅一次）", "faction": false}, {"name": "影剑·光枪·残影机甲", "text": "若处于战甲状态，则获得领域洞悉的同时获得等量的能源\n领域洞悉每首次达到10的倍数，则下回合开牌前使用“领域覆写”对任意目标发起攻击\n根据自身的环境同调层数，获得下列效果：\n不低于1层：近战斩击骰子造成光点伤害（除百分比伤害），伤害量为物理伤害的3倍+1\n不低于2层：远程突刺骰子造成光点伤害（除百分比伤害），伤害量为物理伤害的3倍+1；自身常驻持有1强壮与1迅捷\n不低于3层：可以进入战甲状态；造成物理伤害时，额外追加等同于伤害量的光点伤害；造成光点形态群崩塌时，回复3生命值", "faction": false}, {"name": "篡改万物，灭杀万物，创造万物", "text": "自身技能被摧毁或无效化时，立即摧毁对方技能（最高话语权）且立刻失去4层环境压制并使对方获得1劣势次数；自身回复生命值时，对全场所有角色造成等同于回复量的光点伤害；造成百分比伤害时，额外追加等量的光点伤害", "faction": false}, {"name": "天性解放", "text": "当环境压制减少至0后，减少环境压制的效果改为获得能源，拼点开始时对对方造成1光点伤害，【拼点失败】额外追加1光点伤害", "faction": false}, {"name": "光生会：心河", "text": "【回合开始】若手牌数不低于5，则获得1层领域洞悉\n-若手牌数不低于9，则额外获得1层", "faction": true}]}, {"id": "lan_qing", "name": "澜清", "side": 0, "color": "#2f85a8", "passives": [{"name": "经值事务所", "text": "初始3交锋，始终至少2交锋。【回合开始】上一回合自身至少打出3张手牌时，回复1生命，本回合费用上限+1。", "faction": false}, {"name": "幽蓝残雪", "text": "本回合首次即将拼负时摧毁对方骰子，仍视为自身拼负。此后本回合自身骰子的基础值+2。", "faction": false}, {"name": "涌流灌注", "text": "自身的非空白战斗骰结算最终点数时，加上本回合「转势·涌流灌注」累计的加值。", "faction": false}, {"name": "电叉工坊X", "text": "【命中时】命中带有电击的敌方目标时，对其施加1虚弱。", "faction": false}, {"name": "力量把握", "text": "自身造成的直伤在结算致命失衡前不足2点时不触发，不翻倍也不扣层。触发时该段转为穿甲。", "faction": false}, {"name": "深秋工作室", "text": "回合开始至声称置卡结束时期，选择触发：\n1. 获得2护盾\n2. 为1张已置卡赋予+1远程等级\n3. 为1张已置卡提升1级骰子等级\n4. 本回合+1交锋并+1费用", "faction": false}]}, {"id": "cang_feng_ji_xia", "name": "季夏", "side": 1, "color": "#c44558", "passives": [{"name": "红线缠缚", "text": "在开牌前被动迎击时，该技能费用−1。\n在开牌前被动迎击时，该技能无视 1 级远程。\n自身的闪避骰子拼点胜利时，对目标施加 2 烧伤与 2 失衡，下回合自身获得 1 迅捷（每回合至多 2 次）。", "faction": false}, {"name": "顺丝叩响", "text": "触发【防反】时，或敌方进攻型骰子拼点败给友方闪避骰子且该敌方失衡不低于 6 时，可使用一次 -滑步点射- 对该目标发起攻击（每回合 1 次，选择性触发）。\n本局首次自身闪避骰累计拼赢 4 次时解锁 -千丝收束·零距礼花- 并本回合交锋数+1；此后每当单回合内自身闪避骰拼赢不低于 2 次，再次置入手牌。", "faction": false}, {"name": "藏锋事务所", "text": "【回合开始】己方每有一名存活的藏锋事务所角色满足“手牌中属于自身的技能不低于 3 张”或“持有偏转力场”，该角色获得 2 护盾且己方提升 1 费用（每回合至多以此提升 2 费用）。\n敌方角色获得致命失衡时，立即对其触发一次引燃。", "faction": true}]}, {"id": "plan_b_heris", "name": "赫里斯", "side": 1, "color": "#b5482e", "passives": [{"name": "PlanB 组织", "text": "【回合开始】若自己的三张技能集满，本回合额外获得1交锋和1通用费。", "faction": false}, {"name": "B级条目", "text": "初始交锋上限为2。【回合开始】回复1生命。", "faction": false}, {"name": "火焰之锤", "text": "每回合重新累计火焰之锤的两次触发。\n打击命中前记录目标是否已有烧伤。本回合已触发两次后，目标每8烧伤使这次命中的骰子伤害+1，至多+2。\n【命中时】打击命中原本带有烧伤的目标时，施加1烧伤，每回合2次。", "faction": false, "value": "1/2"}, {"name": "爆燃清算", "text": "其他友方角色的攻击触发引燃时，对同一目标发起一次「重锤！」追击。调用技能副本，减免1费，【使用时】照常结算。每位队友每回合至多触发一次。", "faction": false}, {"name": "能源聚集", "text": "每累计实际消耗8能源，获得1凝聚。余数跨回合保留。", "faction": false, "value": "5/8"}]}, {"id": "stress_long", "name": "长文本压测 · 钟枢", "side": 1, "color": "#6c52b5", "passives": [{"name": "第一重 · 刻度校准", "value": "2/3", "faction": false, "text": "【回合开始】若自身持有不低于2层余震，则本回合所有近战骰子的最终点数+1；若同时处于先手方，再额外获得1点个人费。\n-【拼点胜利】将本次拼点差值的一半（向下取整，至多3）转化为自身护盾，并在下一次单方面攻击命中时附带等量额外穿甲伤害。\n-【拼点失败】保留该骰子至多1次迎击机会，且下一次使用同一角色技能时费用-1（每回合至多触发2次）。"}, {"name": "第二重 · 钟摆回响（超长分段）", "value": "6层", "faction": false, "text": "【使用时】记录本回合已声明的交锋顺序。每当本回合内有任意角色完成了开牌前交锋、即时插队交锋或后排协同交锋时，自身获得1层回响（单回合至多以此获得6层）。\n根据自身当前持有的回响层数，在进入常规交锋结算阶段前依次激活以下效果，且各档位效果相互叠加：\n不低于2层：所有斩击与打击骰子在拼点前若目标持有任意减益状态，使该骰子基础下限+1、上限+2，并使本次拼点不会因外力强制改判为平局。\n不低于4层：每回合首次触发【命中时】时，复制当前命中的这枚骰子并在本条交锋末尾追加1次独立结算，该追加骰子保留原有远程等级与无法摧毁性质，但伤害量固定为原始伤害的75%（四舍五入），且不重复触发本条追加。\n不低于6层：本回合自身所有需要消耗个人费的技能，在成功支付费用后立刻返还1点个人费或1点通用费（优先返还个人费，若个人费已满则转为下回合初获得2层护盾）。\n-若本回合结束时自身回响达到上限8层，则消耗全部回响，对全场所有敌方角色造成等同于本回合累计拼点胜场数×2的光点伤害，并在下回合【回合开始】额外抽取2张属于自身的技能卡。\n-若本回合未触发任何回响消耗，则回合末仅衰减2层回响，保留剩余层数进入下一回合，且不会清除已经预约的开牌前声明。"}, {"name": "第三重 · 短锚点", "faction": false, "text": "【战斗开始】初始交锋上限为3，速度+1。"}, {"name": "第四重 · 弦音折射与转火规约", "value": "1/1", "faction": false, "text": "当友方其他角色成为敌方单方面攻击的目标且自身仍有未启用的防卫型骰子时，可在开牌前窗口消耗1次迎击声明，将该次单方面攻击的对象重定向至自身，并使自身本次防卫骰子最终点数+2。\n-【防反】成功格挡本次重定向攻击时，对攻击者施加2层失衡与1层虚弱，同时将原本属于攻击者的1点本回合预计速度转移给被保护的友方角色。\n-若自身在格挡期间生命值降至30%以下，则本次重定向不再消耗个人费，改为直接以当前剩余护盾抵消超出部分，并使下一次常规置卡无视同费限制。"}, {"name": "第五重 · 残响封存", "faction": false, "text": "自身技能被摧毁、跳过或空白化时，不会立刻进入弃牌堆，而是暂存为1枚残响印记（至多并存4枚）。\n【回合结束】每持有1枚残响印记，回复1点生命值；若累计持有满4枚，则改为在下一回合开始时全部释放，令己方全体本回合第一张技能费用-1并获得1层强壮。"}, {"name": "第六重 · 精密齿列与阈值跃迁", "faction": false, "text": "本局内每累计造成12点物理伤害或18点光点伤害，齿列刻度推进1格（无上限，跨回合持续累计）。\n1. 刻度达到第1格：所有远程骰子获得+1远程等级，且在拼点平局时视为自身小胜并保留骰子继续下一次对撞。\n2. 刻度达到第2格：每回合可免费执行1次换卡操作，该换卡不消耗机会次数，且若替换后的技能费用低于原技能，差额部分直接转化为等量本回合可用通用费。\n3. 刻度达到第3格：自身【命中时】无视目标至多4点普通护盾；若目标同时持有强化护盾与概念护盾，则优先削减强化护盾并使本次伤害额外+2。\n4. 刻度达到第4格及以上：每再推进1格，本局剩余回合中自身全部骰子变动点数上限+1，且每次触发追加命中时额外抽取1张牌（若此时手牌已达20张及以上，则改为使最左侧1张手牌本回合费用-1）。"}, {"name": "第七重 · 静默节拍", "faction": false, "text": "每回合若自身未在开牌前阶段使用任何技能，则在进入常规交锋时获得2层专注与3点护盾。"}, {"name": "第八重 · 终幕合鸣与长效清算", "faction": false, "text": "【回合开始】当战斗进入第4回合及以后时，检视己方全体已置入队列的技能总数。若不少于4张，则按交锋槽从前到后的顺序依次赋予以下增益：\n- 第1个交锋槽内的己方技能：首枚骰子获得无法摧毁，且拼点前使对方对应骰子基础值-1。\n- 第2个交锋槽内的己方技能：命中时额外施加2层烧伤，若目标已有不低于6层烧伤则立刻引燃一次造成半数层数（向上取整）的光点伤害。\n- 第3个交锋槽及之后的己方技能：使用时若通用费不足，允许透支至多1点通用费并在下回合回合开始时偿还；若成功全额支付则自身回复2点生命并获得1层迅捷。"}, {"name": "时钟塔 · 守时协定", "faction": true, "text": "【回合开始】己方每有一名存活的时钟塔成员，队伍通用费上限+1（至多+2）；当所有成员本回合均至少参与1次交锋时，回合末己方全体获得2点护盾。"}]}, {"id": "stress_short", "name": "极短样本 · 见习哨兵", "side": 0, "color": "#2f85a8", "passives": [{"name": "警戒姿态", "faction": false, "text": "【回合开始】获得2点护盾，若自身速度不低于对方则额外+1。"}]}];
+const SPRITES = {"emyake_lin_yu": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 160 160\" data-foot=\"80,136\">\n  <title>林羽 · Emyake</title>\n  <defs>\n    <!-- 内层长发：纯净天蓝与深蓝为主导，向发梢平滑融入棱紫与品红 -->\n    <linearGradient id=\"ly_hair_prism\" x1=\"0.82\" y1=\"0.08\" x2=\"0.08\" y2=\"0.96\">\n      <stop offset=\"0%\" stop-color=\"#38BDF8\"/>\n      <stop offset=\"48%\" stop-color=\"#1D5CE6\"/>\n      <stop offset=\"80%\" stop-color=\"#6B32E8\"/>\n      <stop offset=\"100%\" stop-color=\"#E02892\"/>\n    </linearGradient>\n    <!-- 高腰长裙：夜墨深蓝 -> 深邃钴蓝 -> 裙底微融棱紫与品红暗韵 -->\n    <linearGradient id=\"ly_skirt\" x1=\"0.25\" y1=\"0\" x2=\"0.78\" y2=\"1\">\n      <stop offset=\"0%\" stop-color=\"#152242\"/>\n      <stop offset=\"52%\" stop-color=\"#1B44B5\"/>\n      <stop offset=\"84%\" stop-color=\"#4B2CA8\"/>\n      <stop offset=\"100%\" stop-color=\"#8F2482\"/>\n    </linearGradient>\n    <!-- 背景同心推演星轨光谱 -->\n    <linearGradient id=\"ly_halo_ring\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\">\n      <stop offset=\"0%\" stop-color=\"#38BDF8\"/>\n      <stop offset=\"50%\" stop-color=\"#2563EB\"/>\n      <stop offset=\"82%\" stop-color=\"#7C3AED\"/>\n      <stop offset=\"100%\" stop-color=\"#E62892\"/>\n    </linearGradient>\n    <!-- 空间切割主剑轴：深蓝 -> 交点紫品红折射 -> 锋端高纯度天蓝 -->\n    <linearGradient id=\"ly_blade_main\" x1=\"0\" y1=\"1\" x2=\"1\" y2=\"0\">\n      <stop offset=\"0%\" stop-color=\"#172554\"/>\n      <stop offset=\"24%\" stop-color=\"#5B28D6\"/>\n      <stop offset=\"32%\" stop-color=\"#E0248F\"/>\n      <stop offset=\"44%\" stop-color=\"#1D4ED8\"/>\n      <stop offset=\"78%\" stop-color=\"#0EA5E9\"/>\n      <stop offset=\"100%\" stop-color=\"#38BDF8\"/>\n    </linearGradient>\n    <!-- 剑格翼刺光谱 -->\n    <linearGradient id=\"ly_wing_spur\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\">\n      <stop offset=\"0%\" stop-color=\"#38BDF8\"/>\n      <stop offset=\"52%\" stop-color=\"#1E40AF\"/>\n      <stop offset=\"100%\" stop-color=\"#7C3AED\"/>\n    </linearGradient>\n    <clipPath id=\"ly_tc\">\n      <path d=\"M 80 69.5 L 95 83.5 L 92 95 L 101 136 L 59 136 L 68 95 L 65 83.5 Z\"/>\n    </clipPath>\n    <clipPath id=\"ly_hc\">\n      <circle cx=\"80\" cy=\"56\" r=\"13.5\"/>\n    </clipPath>\n  </defs>\n\n  <!-- 1. 背后双层同心几何推演星环与立绘十字细针星 -->\n  <g id=\"bone_back_hair\" data-pivot=\"80,86\">\n    <circle cx=\"80\" cy=\"86\" r=\"43\" fill=\"#EDF7FF\" fill-opacity=\"0.68\" stroke=\"url(#ly_halo_ring)\" stroke-width=\"1.25\" stroke-opacity=\"0.54\"/>\n    <circle cx=\"80\" cy=\"86\" r=\"35.5\" fill=\"none\" stroke=\"#2568E8\" stroke-width=\"0.85\" stroke-opacity=\"0.24\"/>\n    <!-- 左上与右上细长针芒十字星 -->\n    <path d=\"M 43 58.5 L 43.9 64.1 L 49.5 65 L 43.9 65.9 L 43 71.5 L 42.1 65.9 L 36.5 65 L 42.1 64.1 Z\" fill=\"#29A8FA\" opacity=\"0.9\"/>\n    <path d=\"M 109.5 48 L 110.2 52.3 L 114.5 53 L 110.2 53.7 L 109.5 58 L 108.8 53.7 L 104.5 53 L 108.8 52.3 Z\" fill=\"#6D35EB\" opacity=\"0.78\"/>\n  </g>\n\n  <!-- 2. 外夜墨蓝 × 内纯净天蓝光谱飘逸及腰长发 -->\n  <g id=\"bone_cape_back\" data-pivot=\"70,82\">\n    <!-- 内层光谱挑染长发（自耳后中段向发梢流淌出天蓝->深蓝->紫->品红） -->\n    <path d=\"M 76 62 C 67 80 51 97 23 108 C 44 110 60 103 71 90 C 65 103 50 116 33 122 C 57 120 73 107 79 84 Z\" fill=\"url(#ly_hair_prism)\"/>\n    <!-- 外层深邃夜墨蓝主长发（严密承接后颈与左肩） -->\n    <path d=\"M 83 47 C 71 46 63 55 57 70 C 51 84 38 96 20 101 C 40 101 55 92 65 79 C 62 89 54 98 42 104.5 C 60 99 73 85 82 68 Z\" fill=\"#141E36\"/>\n    <!-- 纯净天蓝内层流光细丝 -->\n    <path d=\"M 65 74 Q 53 92 32 104\" fill=\"none\" stroke=\"#7DD3FC\" stroke-width=\"1.4\" stroke-linecap=\"round\" opacity=\"0.9\"/>\n  </g>\n\n  <!-- 3. 极简白衬衫细黑领结 × 高腰深蓝光谱长裙 -->\n  <g id=\"bone_torso\" data-pivot=\"80,136\">\n    <!-- 外围微白托底光晕，兼容深浅任意背景 -->\n    <path d=\"M 80 69.5 L 95 83.5 L 92 95 L 101 136 L 59 136 L 68 95 L 65 83.5 Z\" fill=\"none\" stroke=\"#FFFDF8\" stroke-width=\"3.2\" stroke-linejoin=\"round\"/>\n    <!-- 裙体主渐变底 -->\n    <path d=\"M 80 69.5 L 95 83.5 L 92 95 L 101 136 L 59 136 L 68 95 L 65 83.5 Z\" fill=\"url(#ly_skirt)\"/>\n    <g clip-path=\"url(#ly_tc)\">\n      <!-- 纯白上半身衬衫 -->\n      <path d=\"M 58 68 H 102 V 93.5 Q 80 95.5 58 93.5 Z\" fill=\"#FFFDF9\"/>\n      <!-- 裙摆极简斜切纱层折面 -->\n      <polygon points=\"82,96 102,136 86,136 74,96\" fill=\"#38BDF8\" opacity=\"0.18\"/>\n      <line x1=\"74.5\" y1=\"97\" x2=\"86.5\" y2=\"136\" stroke=\"#E62892\" stroke-width=\"0.95\" opacity=\"0.48\"/>\n      <!-- 高腰深墨束腰封 -->\n      <path d=\"M 58 92.2 Q 80 94.4 102 92.2 V 97.2 Q 80 99.4 58 97.2 Z\" fill=\"#121A2E\"/>\n      <!-- 腰间一缕纯净天蓝垂穗 -->\n      <line x1=\"74\" y1=\"97.2\" x2=\"72.6\" y2=\"114\" stroke=\"#38BDF8\" stroke-width=\"1.75\" stroke-linecap=\"round\"/>\n      <polygon points=\"74,99 75.8,101.4 74,103.8 72.2,101.4\" fill=\"#7DD3FC\"/>\n      <!-- 领口极简细黑蝴蝶结 -->\n      <path d=\"M 81 78.2 L 76.6 76.5 L 77.6 80.2 Z M 81 78.2 L 85.4 76.5 L 84.4 80.2 Z\" fill=\"#151E36\"/>\n      <path d=\"M 81 78.2 L 79.1 87.2 M 81 78.2 L 83.1 87.2\" fill=\"none\" stroke=\"#151E36\" stroke-width=\"1.35\" stroke-linecap=\"round\"/>\n    </g>\n    <!-- 清晰利落的深靛墨结构轮廓边，确保白衬衫肩线在浅纸面上分明挺拔 -->\n    <path d=\"M 80 69.5 L 95 83.5 L 92 95 L 101 136 L 59 136 L 68 95 L 65 83.5 Z\" fill=\"none\" stroke=\"#223052\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/>\n  </g>\n\n  <!-- 4. 象牙白少女圆首 + 柔顺清冷刘海与内层天蓝鬓缕 -->\n  <g id=\"bone_head\" data-pivot=\"80,68\">\n    <circle cx=\"80\" cy=\"56\" r=\"13.5\" fill=\"#FFFDF8\"/>\n    <g clip-path=\"url(#ly_hc)\">\n      <!-- 内层纯净天蓝挑染鬓缕（自黑发内缘纤细垂落收尖） -->\n      <path d=\"M 68.4 49.5 C 72.2 53.5 73.1 60.2 70.8 67.6 C 69.5 62.2 69.2 55.5 68.4 49.5 Z\" fill=\"#38BDF8\"/>\n      <!-- 外层深墨蓝鬓发与两段柔顺微弧刘海（告别生硬锯齿） -->\n      <path d=\"M 65.5 67.5 C 68.8 61.5 70.2 55.5 70.6 51.8 Q 77.2 56.2 84.2 50.6 Q 88.4 54.6 94.4 53.6 C 93.8 45.8 88.4 41.5 80.4 41.5 C 71.8 41.5 66 47.2 65.5 58 Z\" fill=\"#141E36\"/>\n    </g>\n    <circle cx=\"80\" cy=\"56\" r=\"13.5\" fill=\"none\" stroke=\"#22283D\" stroke-width=\"1.75\"/>\n  </g>\n\n  <!-- 5. 意识空间切割之剑（严格按原图像素比例 0.48x 仿射映射，纯锐角针楔） -->\n  <g id=\"bone_weapon\" data-pivot=\"102,102\">\n    <!-- 清冽冰蓝空间微辉衬边，浅底隐形、深底清晰且保留剑尖蓝色锋芒 -->\n    <g fill=\"none\" stroke=\"#BAE6FD\" stroke-width=\"1.15\" stroke-linejoin=\"miter\" stroke-miterlimit=\"6\" opacity=\"0.72\">\n      <polygon points=\"94.4,115.0 109.7,97.7 154.0,57.4 112.3,100.3\"/>\n      <polygon points=\"110.8,80.8 112.1,99.0 111.2,117.6 109.9,99.0\"/>\n      <polygon points=\"110.9,89.6 99.7,88.6 110.9,91.8\"/>\n      <polygon points=\"105.6,89.2 95.9,96.8 107.4,90.4\"/>\n      <polygon points=\"111.2,98.9 125.6,102.6 111.1,101.0\"/>\n      <polygon points=\"119.2,101.0 113.2,108.6 121.2,101.6\"/>\n    </g>\n    <!-- 左上反折翼刺（横刺 + 平行回掠斜刺） -->\n    <polygon points=\"110.9,89.6 99.7,88.6 110.9,91.8\" fill=\"url(#ly_wing_spur)\"/>\n    <polygon points=\"105.6,89.2 95.9,96.8 107.4,90.4\" fill=\"#6D32E8\"/>\n    <!-- 右下反折翼刺（中心对称：横刺 + 平行回掠斜刺） -->\n    <polygon points=\"111.2,98.9 125.6,102.6 111.1,101.0\" fill=\"url(#ly_wing_spur)\"/>\n    <polygon points=\"119.2,101.0 113.2,108.6 121.2,101.6\" fill=\"#6D32E8\"/>\n    <!-- 90° 竖直纵贯长针刺 -->\n    <polygon points=\"110.8,80.8 112.1,99.0 111.2,117.6 109.9,99.0\" fill=\"#1E3A8A\"/>\n    <!-- 45° 贯通主针刃 -->\n    <polygon points=\"94.4,115.0 109.7,97.7 154.0,57.4 112.3,100.3\" fill=\"url(#ly_blade_main)\"/>\n    <!-- 剑轴高能切割细芯与交点品红锋丝 -->\n    <line x1=\"103\" y1=\"106.7\" x2=\"147\" y2=\"64.1\" stroke=\"#E0F7FF\" stroke-width=\"0.7\" stroke-linecap=\"round\"/>\n    <polygon points=\"111.0,96.4 112.4,99.0 111.0,101.6 109.6,99.0\" fill=\"#EC2892\"/>\n  </g>\n</svg>\n", "lan_qing": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 160 160\" data-foot=\"80,136\">\n  <title>澜清 · 幽蓝残雪</title>\n  <desc>象牙白圆首，侧分蓝发向后垂落。前方的电叉有两枚白刃，枫落的三枚铜色方柱悬在身后。</desc>\n  <defs>\n    <linearGradient id=\"lan_body\" x1=\"0\" y1=\"0\" x2=\".8\" y2=\"1\">\n      <stop stop-color=\"#5398A7\"/><stop offset=\"1\" stop-color=\"#286779\"/>\n    </linearGradient>\n    <linearGradient id=\"lan_hair\" x1=\"1\" y1=\"0\" x2=\".15\" y2=\"1\">\n      <stop stop-color=\"#4D8097\"/><stop offset=\"1\" stop-color=\"#8DB6C3\"/>\n    </linearGradient>\n    <linearGradient id=\"lan_copper\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\">\n      <stop stop-color=\"#ECC586\"/><stop offset=\"1\" stop-color=\"#BD8050\"/>\n    </linearGradient>\n    <clipPath id=\"lan_tc\"><path d=\"M80 70 101 94 98 136H62l-3-42Z\"/></clipPath>\n    <clipPath id=\"lan_hc\"><circle cx=\"80\" cy=\"56\" r=\"13.5\"/></clipPath>\n  </defs>\n  <g id=\"bone_back_hair\" data-pivot=\"80,86\">\n    <circle cx=\"80\" cy=\"86\" r=\"42\" fill=\"#E4F1F1\" fill-opacity=\".76\" stroke=\"#488897\" stroke-width=\"1.3\" stroke-opacity=\".32\"/>\n  </g>\n  <g id=\"bone_cape_back\" data-pivot=\"70,82\">\n    <path d=\"M71 48Q64 52 64 68C63 89 52 104 31 116Q57 114 69 96Q68 104 62 110C80 99 79 77 77 59Z\" fill=\"url(#lan_hair)\" opacity=\".93\"/>\n    <path d=\"M67 66Q66 92 49 105\" fill=\"none\" stroke=\"#D6EBEC\" stroke-width=\"1.6\" stroke-linecap=\"round\" opacity=\".76\"/>\n  </g>\n  <g id=\"bone_arm_back\" data-pivot=\"65,87\">\n    <g transform=\"rotate(-27 49 78)\">\n      <path d=\"m39 70 4-2 4 2v13l-4 2-4-2Z M50 56l4-2 4 2v19l-4 2-4-2Z M50 81l4-2 4 2v7l-4 2-4-2Z\" fill=\"url(#lan_copper)\"/>\n      <path d=\"m43 72 4-2v13l-4 2Z M54 58l4-2v19l-4 2Z M54 83l4-2v7l-4 2Z\" fill=\"#AB7453\"/>\n    </g>\n  </g>\n  <g id=\"bone_torso\" data-pivot=\"80,136\">\n    <path d=\"M80 70 101 94 98 136H62l-3-42Z\" fill=\"url(#lan_body)\"/>\n    <g clip-path=\"url(#lan_tc)\">\n      <path d=\"m80 77 11 21-11 18-11-18Z\" fill=\"#E8F3F0\"/>\n      <path d=\"m82 91 2 7-6 7-2-7Z\" fill=\"url(#lan_copper)\"/>\n      <path d=\"M60 126h40\" fill=\"none\" stroke=\"#DDB078\" stroke-width=\"2\"/>\n    </g>\n    <path d=\"M80 70 101 94 98 136H62l-3-42Z\" fill=\"none\" stroke=\"#FFFDF7\" stroke-width=\"2.2\" stroke-linejoin=\"round\"/>\n  </g>\n  <g id=\"bone_head\" data-pivot=\"80,68\">\n    <circle cx=\"80\" cy=\"56\" r=\"13.5\" fill=\"#FFFDF7\" stroke=\"#3B322A\" stroke-width=\"1.8\"/>\n    <g clip-path=\"url(#lan_hc)\">\n      <path d=\"M65 62Q78 59 85 47Q89 50 96 50L94 40H65Z\" fill=\"#58879E\"/>\n    </g>\n    <path d=\"m69 51 7-4-3 5-4 2Z\" fill=\"#E9BD7C\"/>\n  </g>\n  <g id=\"bone_weapon\" data-pivot=\"98,102\">\n    <g transform=\"translate(118 82) rotate(37)\" stroke-linejoin=\"miter\">\n      <path d=\"M0 0v34\" stroke=\"#397886\" stroke-width=\"3.4\" stroke-linecap=\"round\"/>\n      <polygon points=\"-2,2 -14,-16 -4,-32 -9,-16 0,-6 9,-16 4,-34 14,-16 2,2\" fill=\"#FFFDF7\" stroke=\"#397886\" stroke-width=\"1.9\" stroke-miterlimit=\"2\"/>\n      <path d=\"m1-18-3 5h4l-3 5\" fill=\"none\" stroke=\"#599DA5\" stroke-width=\"1.6\"/>\n      <circle cy=\"1\" r=\"3.2\" fill=\"url(#lan_copper)\"/>\n    </g>\n  </g>\n</svg>\n", "plan_b_heris": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 160 160\" data-foot=\"80,136\">\n  <defs>\n    <linearGradient id=\"hr_body\" x1=\"0\" y1=\"0\" x2=\"0.8\" y2=\"1\">\n      <stop offset=\"0%\" stop-color=\"#DB5E2E\"/>\n      <stop offset=\"100%\" stop-color=\"#A13B1A\"/>\n    </linearGradient>\n    <linearGradient id=\"hr_gold\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\">\n      <stop offset=\"0%\" stop-color=\"#FCE084\"/>\n      <stop offset=\"100%\" stop-color=\"#DE921F\"/>\n    </linearGradient>\n    <clipPath id=\"hr_tc\"><path d=\"M 64 76 L 97 78 L 100 136 L 60 136 Z\"/></clipPath>\n    <clipPath id=\"hr_hc\"><circle cx=\"80\" cy=\"56\" r=\"13.5\"/></clipPath>\n  </defs>\n\n  <!-- 1. Ember Spark Halo -->\n  <g id=\"bone_back_hair\" data-pivot=\"80,86\">\n    <circle cx=\"80\" cy=\"86\" r=\"42\" fill=\"#FEF1E2\" fill-opacity=\"0.72\" stroke=\"#D1542A\" stroke-width=\"1.3\" stroke-opacity=\"0.32\"/>\n    <polygon points=\"39,72 44,63 47,74 41,79\" fill=\"url(#hr_gold)\" opacity=\"0.88\"/>\n  </g>\n\n  <!-- 2. Flowing Flame Scarf (Tucked Cleanly Behind Shoulder) -->\n  <g id=\"bone_cape_back\" data-pivot=\"70,82\">\n    <path d=\"M 74 80 Q 48 84 28 102\" fill=\"none\" stroke=\"url(#hr_gold)\" stroke-width=\"5.6\" stroke-linecap=\"round\"/>\n    <path d=\"M 72 88 Q 50 98 34 114\" fill=\"none\" stroke=\"#D1542A\" stroke-width=\"3.4\" stroke-linecap=\"round\" opacity=\"0.68\"/>\n  </g>\n\n  <!-- 3. Grounded Tactical Torso (Clip-Perfect Harness) -->\n  <g id=\"bone_torso\" data-pivot=\"80,136\">\n    <path d=\"M 64 76 L 97 78 L 100 136 L 60 136 Z\" fill=\"url(#hr_body)\"/>\n    <g clip-path=\"url(#hr_tc)\">\n      <line x1=\"60\" y1=\"78\" x2=\"100\" y2=\"124\" stroke=\"url(#hr_gold)\" stroke-width=\"3.6\"/>\n      <polygon points=\"81,92 87,100 81,108 75,100\" fill=\"url(#hr_gold)\"/>\n    </g>\n    <path d=\"M 64 76 L 97 78 L 100 136 L 60 136 Z\" fill=\"none\" stroke=\"#FFFDF7\" stroke-width=\"2.2\" stroke-linejoin=\"round\"/>\n  </g>\n\n  <!-- 4. Ivory Head + Clipped Brass Goggles (Zero Protrusion!) -->\n  <g id=\"bone_head\" data-pivot=\"80,68\">\n    <circle cx=\"80\" cy=\"56\" r=\"13.5\" fill=\"#FFFDF7\"/>\n    <g clip-path=\"url(#hr_hc)\">\n      <rect x=\"66\" y=\"50\" width=\"28\" height=\"4\" fill=\"#3B322A\" opacity=\"0.75\"/>\n      <circle cx=\"79\" cy=\"52\" r=\"4.4\" fill=\"#7A6856\" stroke=\"#3B322A\" stroke-width=\"1.3\"/>\n      <circle cx=\"79\" cy=\"52\" r=\"2.3\" fill=\"url(#hr_gold)\"/>\n      <circle cx=\"89\" cy=\"52\" r=\"4.0\" fill=\"#7A6856\" stroke=\"#3B322A\" stroke-width=\"1.3\"/>\n      <circle cx=\"89\" cy=\"52\" r=\"2.1\" fill=\"url(#hr_gold)\"/>\n    </g>\n    <circle cx=\"80\" cy=\"56\" r=\"13.5\" fill=\"none\" stroke=\"#3B322A\" stroke-width=\"1.8\"/>\n  </g>\n\n  <!-- 5. Heavy Blazing Warhammer (Cleanly on Front Flank) -->\n  <g id=\"bone_weapon\" data-pivot=\"98,102\">\n    <line x1=\"96\" y1=\"114\" x2=\"128\" y2=\"74\" stroke=\"#3B322A\" stroke-width=\"4.0\" stroke-linecap=\"round\"/>\n    <rect x=\"112\" y=\"54\" width=\"30\" height=\"20\" rx=\"4\" transform=\"rotate(-38 127 64)\" fill=\"#7A6856\" stroke=\"#D1542A\" stroke-width=\"2.0\"/>\n    <line x1=\"120\" y1=\"58\" x2=\"135\" y2=\"70\" stroke=\"url(#hr_gold)\" stroke-width=\"3.2\" stroke-linecap=\"round\"/>\n  </g>\n</svg>\n"};
+
+// =========================================================================
+// Core typography & Chinese line-breaking (shared contract with arena.html)
+// =========================================================================
+const PLText = (() => {
+ const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('zh', {granularity: 'grapheme'}) : null;
+ function graphemes(value){
+  const s = String(value);
+  return segmenter ? Array.from(segmenter.segment(s), part => part.segment) : Array.from(s);
+ }
+ function fit(value, limit, measure){
+  const s = String(value);
+  if(!s || limit <= 0) return '';
+  if(!Number.isFinite(limit) || measure(s) <= limit) return s;
+  if(measure('…') > limit) return '';
+  const chars = graphemes(s);
+  let lo = 0, hi = chars.length;
+  while(hi - lo > 1){
+   const mid = (hi + lo) >> 1;
+   if(measure(chars.slice(0, mid).join('') + '…') <= limit) lo = mid; else hi = mid;
+  }
+  return chars.slice(0, lo).join('') + '…';
+ }
+ function lines(value, width, measure){
+  const rows = [];
+  for(const paragraph of String(value).split(/\r?\n/)){
+   if(!paragraph || measure(paragraph) <= width){ rows.push(paragraph); continue }
+   const chars = graphemes(paragraph);
+   const closing = /^[，。！？、：；）》】％,.:;!?%]/u, opening = /^[（《【(]$/u;
+   const latin = /^[a-z0-9_]+$/i;
+   for(let start = 0; start < chars.length;){
+    let end = start + 1;
+    while(end < chars.length && measure(chars.slice(start, end + 1).join('')) <= width) end++;
+    if(end < chars.length){
+     let split = end;
+     while(split > start + 1 && (closing.test(chars[split]) || opening.test(chars[split - 1]))) split--;
+     if(latin.test(chars[split]) && latin.test(chars[split - 1])){
+      let word = split;
+      while(word > start && latin.test(chars[word - 1])) word--;
+      if(word > start) split = word;
+     }
+     end = split;
+    }
+    rows.push(chars.slice(start, end).join(''));
+    start = end;
+   }
+  }
+  return rows;
+ }
+ return Object.freeze({graphemes, fit, lines});
+})();
+
+// =========================================================================
+// Canvas setup & visual tokens (1:1 spatial & palette alignment with arena.html)
+// =========================================================================
+const W = 1480, H = 820, U = 1040, R = W - U, C = U / 2;
+const INK = '#182843', MUTED = '#546981', DARK = '#142035', WHITE = '#ffffff', BLUE = '#205fde', RED = '#cd4937', GOLD = '#b87d24';
+const TONE = {navy: '#102138', paper: '#f7fafe', well: '#e9f0f8', line: '#c5d3e2', quiet: '#7b92ab', teal: '#0e6f7a'};
+const CN = '"Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif';
+const NUM = 'Bahnschrift,"Arial",' + CN;
+
+const surface = document.querySelector('canvas');
+const g = surface.getContext('2d', {alpha: false});
+let px = 1, frameDue = 0, tickAt = performance.now();
+
+const clip = (v, a, b) => Math.max(a, Math.min(b, v));
+const blend = (a, b, t) => a + (b - a) * t;
+
+function rgbHex(s){
+ if(!s) return '#205fde';
+ if(s.length === 4 || s.length === 5) return '#' + s[1] + s[1] + s[2] + s[2] + s[3] + s[3];
+ return s.slice(0, 7);
+}
+function tint(s, a){
+ return rgbHex(s) + Math.round(255 * clip(a, 0, 1)).toString(16).padStart(2, '0');
+}
+function setFont(size, bold = false, numeric = false){
+ g.font = (bold ? 'bold ' : '') + size + 'px ' + (numeric ? NUM : CN);
+}
+const widthCache = new Map();
+function measureTextW(s, size, bold = false, numeric = false){
+ const key = size + '/' + (bold ? 1 : 0) + '/' + (numeric ? 1 : 0) + '/' + s;
+ let v = widthCache.get(key);
+ if(v == null){
+  setFont(size, bold, numeric);
+  v = g.measureText(String(s)).width;
+  if(widthCache.size > 16000) widthCache.clear();
+  widthCache.set(key, v);
+ }
+ return v;
+}
+function txt(s, x, y, size = 15, col = INK, align = 'left', bold = false, maxW = Infinity, numeric = false){
+ if(s == null) return;
+ const str = String(s);
+ const out = Number.isFinite(maxW) ? PLText.fit(str, maxW, t => measureTextW(t, size, bold, numeric)) : str;
+ setFont(size, bold, numeric);
+ g.textAlign = align;
+ g.textBaseline = 'middle';
+ g.fillStyle = col;
+ g.fillText(out, x, y + (numeric ? 1 : 0));
+}
+function box(x, y, w, h, col, r = 0, stroke = null, lw = 1){
+ g.beginPath();
+ if(!r) g.rect(x, y, w, h); else g.roundRect(x, y, w, h, r);
+ if(col){ g.fillStyle = col; g.fill() }
+ if(stroke){ g.strokeStyle = stroke; g.lineWidth = lw; g.stroke() }
+}
+function polyline(pts, col, stroke = null, lw = 1){
+ g.beginPath();
+ for(let j = 0; j < pts.length; j += 2) g.lineTo(pts[j], pts[j + 1]);
+ if(col){ g.closePath(); g.fillStyle = col; g.fill() }
+ if(stroke){ g.lineWidth = lw; g.strokeStyle = stroke; g.stroke() }
+}
+function cut(x, y, w, h, col, d = 8, stroke = null, lw = 1){
+ const k = Math.min(d, w / 2, h / 2);
+ polyline([x + k, y, x + w, y, x + w, y + h - k, x + w - k, y + h, x, y + h, x, y + k], col, stroke, lw);
+}
+function line(x1, y1, x2, y2, col, lw = 1){
+ polyline([x1, y1, x2, y2], null, col, lw);
+}
+function gradient(x1, y1, x2, y2, ...stops){
+ const gr = g.createLinearGradient(x1, y1, x2, y2);
+ stops.forEach((c, i) => gr.addColorStop(i / (stops.length - 1), c));
+ return gr;
+}
+function clipRect(x, y, w, h){
+ g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+}
+function iconPath(kind, x, y, size, col, lw = 1.9){
+ const defs = {
+  close: 'M6 6l12 12M18 6 6 18',
+  pin: 'M9 4h6l-1 5 3 3v1.5H7V12l3-3-1-5ZM12 13.5V21'
+ };
+ g.save();
+ g.translate(x - size / 2, y - size / 2);
+ g.scale(size / 24, size / 24);
+ g.strokeStyle = col;
+ g.lineWidth = lw;
+ g.lineCap = g.lineJoin = 'round';
+ g.stroke(new Path2D(defs[kind]));
+ g.restore();
+}
+
+const pic = new Map();
+for(const [id, svg] of Object.entries(SPRITES)){
+ const img = new Image();
+ img.onload = () => { pic.set(id, img); redraw() };
+ img.src = 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg.replace('<svg ', '<svg width="512" height="512" '));
+}
+
+// =========================================================================
+// Internal rich-text composer (strictly scoped INSIDE each passive card body)
+// =========================================================================
+const wordsSeg = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('zh', {granularity: 'word'}) : null;
+const richCache = new Map();
+
+function findRichClose(src, from, delim){
+ for(let i = from; i < src.length; i++){
+  if(src[i] === '\\' && i + 1 < src.length){ i++; continue }
+  if(src.startsWith(delim, i)) return i;
+ }
+ return -1;
+}
+
+function parseRichMarkdown(src){
+ const s = String(src || ''), runs = [];
+ let bold = false, underline = false, buf = '';
+ const flush = () => {
+  if(!buf) return;
+  const prev = runs[runs.length - 1];
+  if(prev && prev.kind === 'text' && prev.bold === bold && prev.underline === underline) prev.text += buf;
+  else runs.push({kind: 'text', text: buf, bold, underline});
+  buf = '';
+ };
+ for(let i = 0; i < s.length;){
+  if(s[i] === '\\' && i + 1 < s.length && '*_[]【】\\'.includes(s[i + 1])){
+   buf += s[i + 1]; i += 2; continue;
+  }
+  if(s.startsWith('[[', i) || s[i] === '【'){
+   const openLen = s[i] === '【' ? 1 : 2, closeDelim = s[i] === '【' ? '】' : ']]';
+   const close = findRichClose(s, i + openLen, closeDelim);
+   if(close > i + openLen){
+    const raw = s.slice(i + openLen, close).replace(/\\([*_[\]【】\\])/g, '$1').trim();
+    if(raw){
+     flush();
+     runs.push({kind: 'trigger', text: raw});
+     i = close + closeDelim.length;
+     if(s[i] === ' ') i++;
+     continue;
+    }
+   }
+   buf += s.slice(i, i + openLen); i += openLen; continue;
+  }
+  if(s.startsWith('**', i)){
+   if(bold){ flush(); bold = false; i += 2; continue }
+   if(findRichClose(s, i + 2, '**') > i + 2){ flush(); bold = true; i += 2; continue }
+   buf += '**'; i += 2; continue;
+  }
+  if(s.startsWith('__', i)){
+   if(underline){ flush(); underline = false; i += 2; continue }
+   if(findRichClose(s, i + 2, '__') > i + 2){ flush(); underline = true; i += 2; continue }
+   buf += '__'; i += 2; continue;
+  }
+  buf += s[i++];
+ }
+ flush();
+ return runs;
+}
+
+function composeRichBody(paragraph, width, fs = 14){
+ const key = width + '/' + fs + '/' + paragraph;
+ if(richCache.has(key)) return richCache.get(key);
+ const runs = parseRichMarkdown(paragraph), pieces = [];
+ for(const run of runs){
+  if(run.kind === 'trigger'){
+   const tagFs = fs - 1, limit = Math.max(1, width - 20);
+   const measure = s => measureTextW(s, tagFs, true, false);
+   const parts = measure(run.text) > limit ? PLText.lines(run.text, limit, measure) : [run.text];
+   for(const word of parts){
+    const pillW = measure(word) + 14;
+    pieces.push({word, kind: 'trigger', bold: true, underline: false, fs: tagFs, pillW, len: pillW + 6, start: true});
+   }
+   continue;
+  }
+  const s = run.text;
+  if(!s) continue;
+  const boundaries = new Set(wordsSeg ? [...wordsSeg.segment(s)].map(t => t.index) : []);
+  const chars = PLText.graphemes(s);
+  const wordRun = /[A-Za-z0-9]+(?:[._/%+-][A-Za-z0-9]+)*%?/uy;
+  const measure = t => measureTextW(t, fs, run.bold, false);
+  for(let i = 0, pos = 0; i < chars.length;){
+   const start = pos; wordRun.lastIndex = start;
+   const end = wordRun.test(s) ? wordRun.lastIndex : start + 1;
+   while(pos < end) pos += chars[i++].length;
+   const raw = s.slice(start, pos);
+   const parts = measure(raw) > width ? PLText.lines(raw, width, measure) : [raw];
+   for(const word of parts){
+    pieces.push({word, kind: 'text', bold: run.bold, underline: run.underline, fs, len: measure(word), start: boundaries.has(start)});
+   }
+  }
+ }
+ const n = pieces.length, dp = Array(n + 1).fill(Infinity), next = [];
+ dp[n] = 0;
+ for(let i = n - 1; i >= 0; i--){
+  let w = 0;
+  for(let j = i; j < n; j++){
+   const t = pieces[j]; w += t.len;
+   if(w > width && j > i) break;
+   const last = j + 1 === n, after = pieces[j + 1];
+   const gap = 1 - w / width;
+   let penalty = last ? gap * gap * 8 : gap * gap * 42;
+   if(!last){
+    if(/^[，,。；：！？、）】％%]/.test(after.word) || /^[（(]$/.test(t.word)) penalty += 260;
+    if(t.kind === 'trigger') penalty += 140;
+    if(wordsSeg && !after.start) penalty += 40;
+    if(/[；。！？]$/.test(t.word) || after.kind === 'trigger') penalty -= 28;
+    else if(/[，：、]$/.test(t.word)) penalty -= 14;
+   }
+   if(w < Math.min(width * .36, fs * 4) && w < width - t.len) penalty += 68;
+   const score = dp[j + 1] + penalty + 54;
+   if(score < dp[i]){ dp[i] = score; next[i] = j + 1 }
+  }
+ }
+ const rows = [];
+ for(let i = 0; i < n; i = next[i]){
+  const merged = [];
+  for(let k = i; k < next[i]; k++){
+   const part = pieces[k], prev = merged[merged.length - 1];
+   if(part.kind === 'text' && prev && prev.kind === 'text' && prev.bold === part.bold && prev.underline === part.underline && prev.fs === part.fs){
+    prev.word += part.word;
+   }else merged.push({...part});
+  }
+  let x = 0;
+  for(let m = 0; m < merged.length; m++){
+   const part = merged[m]; part.x = x;
+   if(part.kind === 'text'){
+    part.len = measureTextW(part.word, part.fs, part.bold, false);
+    x += part.len;
+   }else if(part.kind === 'trigger'){
+    const prev = m > 0 ? merged[m - 1] : null;
+    part.lead = prev && prev.kind !== 'trigger' ? 3 : 0;
+    x += part.lead + part.pillW + 5;
+   }else{
+    x += part.len;
+   }
+  }
+  rows.push(merged);
+ }
+ if(richCache.size > 6000) richCache.clear();
+ richCache.set(key, rows);
+ return rows;
+}
+
+function paintRichRow(row, x, y, accent){
+ for(const p of row){
+  const px1 = x + p.x;
+  if(p.kind === 'trigger'){
+   const pillX = px1 + (p.lead || 0), tw = p.pillW, th = p.fs + 6;
+   box(pillX, y - th / 2, tw, th, tint(accent, .11), 2.5);
+   line(pillX + 1.5, y - th / 2 + 2.5, pillX + 1.5, y + th / 2 - 2.5, accent, 2.4);
+   txt(p.word, pillX + 8, y, p.fs, accent, 'left', true);
+  }else{
+   const col = p.bold ? '#0d2952' : p.underline ? '#173459' : '#273c56';
+   txt(p.word, px1, y, p.fs, col, 'left', p.bold);
+   if(p.underline){
+    const uy = y + Math.round(p.fs * .5) + 1.5;
+    line(px1, uy, px1 + p.len, uy, p.bold ? accent : tint(accent, .78), p.bold ? 1.5 : 1.25);
+   }
+  }
+ }
+}
+
+// =========================================================================
+// Structured Passive Card Layout (Independent cards + internal rich text)
+// =========================================================================
+const PANEL_METRICS = Object.freeze({
+ width: 416,
+ railSlot: 24,
+ headerH: 50,
+ padX: 12,
+ padY: 12,
+ cardGap: 10,
+ cardPadX: 13,
+ cardHeadH: 34,
+ lineH: 22,
+ paraGap: 6,
+ anchorX: 18,
+ anchorY: 78,
+ maxH: H - 78 - 116,
+});
+
+const layoutCache = new WeakMap();
+
+function parsePassiveParagraphs(text, bodyWidth){
+ const blocks = [];
+ const rawLines = String(text || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+ for(const raw of rawLines){
+  let marker = null, content = raw, indent = 0;
+  const numList = raw.match(/^(\d+\.)(?:\s+|(?=[^\d]))(.+)$/);
+  if(numList){
+   marker = {kind: 'num', text: numList[1]};
+   content = numList[2];
+   indent = 20;
+  }else if(raw.startsWith('- ') || raw.startsWith('• ')){
+   marker = {kind: 'dot'};
+   content = raw.slice(2).trim();
+   indent = 14;
+  }else if(raw[0] === '-' && raw.length > 1 && !/[\d\-]/.test(raw[1])){
+   marker = {kind: 'dot'};
+   content = raw.slice(1).trim();
+   indent = 14;
+  }
+  const rows = composeRichBody(content, Math.max(80, bodyWidth - indent), 14);
+  blocks.push({marker, indent, rows});
+ }
+ return blocks;
+}
+
+function buildPassiveLayout(actor){
+ if(layoutCache.has(actor)) return layoutCache.get(actor);
+ const passives = actor.passives || [];
+ function measureWithRail(hasRail){
+  const railW = hasRail ? PANEL_METRICS.railSlot : 0;
+  const contentW = PANEL_METRICS.width - railW;
+  const cardW = contentW - PANEL_METRICS.padX * 2;
+  const bodyW = cardW - PANEL_METRICS.cardPadX * 2;
+  const cards = [];
+  let y = PANEL_METRICS.padY;
+  for(let idx = 0; idx < passives.length; idx++){
+   const p = passives[idx];
+   const accent = p.faction ? GOLD : actor.color;
+   let rightReserve = 0;
+   if(p.value != null) rightReserve += measureTextW(String(p.value), 12.5, true) + 18;
+   if(p.faction) rightReserve += measureTextW('阵营', 11.5, true) + 16;
+   const titleMaxW = Math.max(90, cardW - 50 - rightReserve);
+   const titleLines = PLText.lines(p.name, titleMaxW, s => measureTextW(s, 15.5, true));
+   const headH = Math.max(PANEL_METRICS.cardHeadH, 16 + titleLines.length * 20);
+   const paragraphs = parsePassiveParagraphs(p.text, bodyW);
+   let bodyH = 10;
+   for(let pi = 0; pi < paragraphs.length; pi++){
+    bodyH += paragraphs[pi].rows.length * PANEL_METRICS.lineH;
+    if(pi < paragraphs.length - 1) bodyH += PANEL_METRICS.paraGap;
+   }
+   bodyH += 10;
+   const h = headH + bodyH;
+   cards.push({
+    index: idx, passive: p, accent, titleLines, headH, paragraphs,
+    x: PANEL_METRICS.padX, y, w: cardW, h
+   });
+   y += h + PANEL_METRICS.cardGap;
+  }
+  const totalH = passives.length ? y - PANEL_METRICS.cardGap + PANEL_METRICS.padY : 76;
+  return {hasRail, railW, contentW, cardW, cards, totalH};
+ }
+ let layout = measureWithRail(passives.length > 1);
+ if(!layout.hasRail && layout.totalH > PANEL_METRICS.maxH - PANEL_METRICS.headerH){
+  layout = measureWithRail(true);
+ }
+ layoutCache.set(actor, layout);
+ return layout;
+}
+
+// =========================================================================
+// Proportional side rail allocation (sum === railH, min clickable floor)
+// =========================================================================
+function computeRailSegments(cards, railY, railH){
+ const n = cards.length;
+ if(!n) return [];
+ const gap = n > 1 ? Math.min(4, Math.max(2, (railH * 0.06) / (n - 1))) : 0;
+ const usable = Math.max(n * 4, railH - gap * (n - 1));
+ const minSeg = Math.min(18, usable / n);
+ const weights = cards.map(c => c.h + PANEL_METRICS.cardGap);
+ const heights = Array(n).fill(0);
+ const locked = Array(n).fill(false);
+ let remain = usable;
+ for(let pass = 0; pass < n; pass++){
+  let freeSum = 0;
+  for(let i = 0; i < n; i++) if(!locked[i]) freeSum += weights[i];
+  let clamped = false;
+  for(let i = 0; i < n; i++){
+   if(locked[i]) continue;
+   const h = remain * (weights[i] / Math.max(1, freeSum));
+   if(h < minSeg){
+    heights[i] = minSeg;
+    locked[i] = true;
+    remain -= minSeg;
+    clamped = true;
+   }
+  }
+  if(!clamped){
+   for(let i = 0; i < n; i++){
+    if(!locked[i]) heights[i] = remain * (weights[i] / Math.max(1, freeSum));
+   }
+   break;
+  }
+ }
+ const segs = [];
+ let curY = railY;
+ for(let i = 0; i < n; i++){
+  segs.push({index: i, card: cards[i], y: curY, h: heights[i]});
+  curY += heights[i] + gap;
+ }
+ return segs;
+}
+
+// =========================================================================
+// Preview state (fixed stable reading side slot + pin + smooth jump)
+// =========================================================================
+ACTORS[0].passives.unshift({
+ name: '富文本语法验证（类 Markdown）',
+ value: '3/3',
+ faction: false,
+ text: '[[回合开始]] 使用 **加粗语法**、__下划线语法__ 以及 **__加粗+下划线嵌套__** 精确控制强调。\n【拼点胜利】兼容既有中文触发器；普通数字如 1层、25%、+3 不再被正则误加粗，只有显式写成 **+3** 或 **1层** 才会加粗，且与中文基线严格齐平。\n- 无序列表项支持 \\**转义星号\\** 与 \\_转义下划线\\_ 原样显示。\n1. 有序列表编号同样与正文严丝合缝对齐。'
+});
+const state = {
+ pinnedActor: ACTORS[0],
+ activeActor: ACTORS[0],
+ pinned: true,
+ x: PANEL_METRICS.anchorX,
+ y: PANEL_METRICS.anchorY,
+ customPos: false,
+ scroll: 0,
+ targetScroll: 0,
+ maxScroll: 0,
+ reveal: 0,
+ hoverSeg: -1,
+ segHoverT: [],
+ pulseIndex: -1,
+ pulseAge: 99,
+ mouse: {x: -1, y: -1},
+ nodes: [],
+ down: null,
+};
+
+function showActor(actor, pin = false){
+ const changed = state.activeActor !== actor;
+ state.activeActor = actor;
+ if(pin){
+  state.pinned = true;
+  state.pinnedActor = actor;
+ }
+ if(changed){
+  state.scroll = 0;
+  state.targetScroll = 0;
+  state.reveal = 0;
+  state.hoverSeg = -1;
+  state.segHoverT = [];
+  state.pulseIndex = -1;
+  if(!state.customPos){
+   state.x = PANEL_METRICS.anchorX;
+   state.y = PANEL_METRICS.anchorY;
+  }
+ }
+}
+
+function hit(r, x, y){
+ return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+}
+function region(id, x, y, w, h, props = {}){
+ const node = {id, x, y, w, h, ...props};
+ state.nodes.push(node);
+ return hit(node, state.mouse.x, state.mouse.y);
+}
+function topNode(x = state.mouse.x, y = state.mouse.y){
+ for(let i = state.nodes.length - 1; i >= 0; i--){
+  if(hit(state.nodes[i], x, y)) return state.nodes[i];
+ }
+ return null;
+}
+
+// =========================================================================
+// Arena spatial context (lightweight replica so slot clearance is verifiable)
+// =========================================================================
+function drawArenaBackdrop(){
+ box(0, 0, U, H, gradient(0, 0, 0, H, '#f9fbfd', '#eef3f8', '#d8e1ec'));
+ const hy = H * .44;
+ box(0, hy, U, H - hy, gradient(0, hy, 0, H, '#e4ecf5', '#d3dde9', '#c4d1e0'));
+ line(0, hy, U, hy, '#9fb2c744', 1);
+ polyline([U * .08, H * .78, U * .92, H * .78, U * .82, hy + 26, U * .18, hy + 26], '#f2f6fb66', '#b7c7d966', 1.2);
+
+ // Top cost band
+ box(0, 0, U, 64, '#f9fbfe');
+ line(0, 64, U, 64, TONE.line, 1.4);
+ txt('5', 35, 26, 30, BLUE, 'center', true, Infinity, true);
+ txt('通用', 35, 49, 12.5, MUTED, 'center', true);
+ for(let j = 0; j < 5; j++){
+  const l = 69 + j * 22, r = l + 19;
+  polyline([l + 7, 17, r + 7, 17, r, 37, l, 37], j === 4 ? '#83a5dc' : BLUE);
+  if(j === 4) line(l + 2, 34, r, 34, '#f2f7ff', 2);
+ }
+ const pl = 69 + 5 * 22, pr = pl + 19;
+ polyline([pl + 7, 17, pr + 7, 17, pr, 37, pl, 37], state.activeActor?.color || '#2563eb');
+ polyline([C - 44, 0, C + 44, 0, C + 35, 52, C, 64, C - 35, 52], TONE.navy);
+ txt('03', C, 21, 25, WHITE, 'center', true, Infinity, true);
+ txt('回合', C, 44, 12, '#c3d5ee', 'center', true);
+
+ // Right clash rail placeholder
+ box(U, 0, R, H, '#122238');
+ line(U, 0, U, H, '#2d4563', 1.5);
+ txt('交锋区', U + R / 2, 36, 15, '#7e98b7', 'center', true);
+ for(let k = 0; k < 4; k++){
+  const cy = 96 + k * 82;
+  cut(U + 22, cy, R / 2 - 30, 62, '#1c324e', 7, '#314b6c');
+  cut(U + R / 2 + 8, cy, R / 2 - 30, 62, '#1c324e', 7, '#314b6c');
+ }
+
+ // Subtle bottom hand-reserve guide
+ line(18, H - 104, U - 18, H - 104, '#8fa7bf44', 1);
+ txt('底部手牌预留区', U - 24, H - 88, 12, '#7b92ab', 'right', true);
+
+ // Interactive characters placed on right half of the arena for instant switching
+ const positions = [
+  [540, 260], [680, 235], [820, 260], [950, 235],
+  [560, 465], [705, 445], [855, 465], [955, 590]
+ ];
+ ACTORS.forEach((actor, idx) => {
+  const [ax, ay] = positions[idx] || [600 + idx * 90, 380];
+  const isShown = state.activeActor === actor;
+  const isPinned = state.pinned && state.pinnedActor === actor;
+  const hot = region('actor/' + actor.id, ax - 54, ay - 62, 108, 122, {actor});
+
+  g.save();
+  g.beginPath();
+  g.ellipse(ax, ay + 34, 34, 8, 0, 0, Math.PI * 2);
+  g.fillStyle = isShown || hot ? tint(actor.color, .22) : '#46597324';
+  g.fill();
+  if(isShown || hot){
+   g.strokeStyle = actor.color;
+   g.lineWidth = isPinned ? 2.4 : 1.5;
+   g.stroke();
+  }
+  g.restore();
+
+  const img = pic.get(actor.id);
+  if(img){
+   g.drawImage(img, ax - 48, ay - 56, 96, 96);
+  }else{
+   cut(ax - 24, ay - 34, 48, 56, tint(actor.color, .14), 10, actor.color, 2);
+   polyline([ax, ay - 18, ax + 11, ay - 6, ax, ay + 6, ax - 11, ay - 6], actor.color);
+  }
+
+  const pw = 114, px0 = ax - pw / 2, py0 = ay + 42;
+  box(px0, py0, pw, 22, isShown ? TONE.navy : '#f7fafeeb', 3, isShown ? actor.color : '#c2d1e1', isShown ? 1.5 : 1);
+  box(px0, py0, 3.5, 22, actor.color);
+  txt(actor.name, ax + 2, py0 + 11, 12, isShown ? WHITE : INK, 'center', true, pw - 10);
+ });
+}
+
+// =========================================================================
+// Character Passive Floating Layer
+// =========================================================================
+function drawPassivePanel(dt){
+ const actor = state.activeActor;
+ if(!actor) return;
+
+ const layout = buildPassiveLayout(actor);
+ const {hasRail, railW, contentW, cards, totalH} = layout;
+ const panelW = hasRail ? PANEL_METRICS.width : contentW;
+ const naturalH = PANEL_METRICS.headerH + totalH;
+ const panelH = Math.min(PANEL_METRICS.maxH, naturalH);
+ const bodyH = panelH - PANEL_METRICS.headerH;
+ const maxScroll = state.maxScroll = Math.max(0, totalH - bodyH);
+
+ const scrollRate = 1 - Math.exp(-18 * dt);
+ state.targetScroll = clip(state.targetScroll, 0, maxScroll);
+ state.scroll += (state.targetScroll - state.scroll) * scrollRate;
+ if(Math.abs(state.targetScroll - state.scroll) < .35) state.scroll = state.targetScroll;
+
+ const revealRate = 1 - Math.exp(-22 * dt);
+ state.reveal = state.reveal + (1 - state.reveal) * revealRate;
+ if(1 - state.reveal < .004) state.reveal = 1;
+
+ state.pulseAge += dt;
+
+ const x = state.x = clip(state.x, 12, U - panelW - 12);
+ const y = state.y = clip(state.y, 70, H - panelH - 12);
+ const bodyY = y + PANEL_METRICS.headerH;
+
+ region('panel/body', x, bodyY, contentW, bodyH, {panelBody: true});
+ region('panel/header', x, y, panelW - 56, PANEL_METRICS.headerH, {panelHeader: true});
+
+ const railY = bodyY + 8;
+ const railH = Math.max(24, bodyH - 16);
+ const railX = x + contentW;
+ const segs = hasRail ? computeRailSegments(cards, railY, railH) : [];
+
+ state.hoverSeg = -1;
+ if(hasRail){
+  for(const seg of segs){
+   const isHot = region('rail/seg/' + seg.index, railX - 2, seg.y - 1.5, railW + 6, seg.h + 3, {
+    railSeg: seg,
+    scrollTarget: clip(seg.card.y - PANEL_METRICS.padY, 0, maxScroll),
+   });
+   if(isHot) state.hoverSeg = seg.index;
+  }
+ }
+ const segRate = 1 - Math.exp(-24 * dt);
+ for(let i = 0; i < segs.length; i++){
+  const target = state.hoverSeg === i ? 1 : 0;
+  const cur = state.segHoverT[i] ?? 0;
+  let next = cur + (target - cur) * segRate;
+  if(Math.abs(target - next) < .005) next = target;
+  state.segHoverT[i] = next;
+ }
+
+ // Horizontal clip reveal from left character-color spine (never fade-in-up)
+ g.save();
+ const clipW = (panelW + 18) * state.reveal;
+ g.beginPath();
+ g.rect(x - 6, y - 8, clipW, panelH + 22);
+ g.clip();
+
+ g.save();
+ g.shadowColor = 'rgba(16, 37, 67, .20)';
+ g.shadowBlur = 18;
+ g.shadowOffsetY = 6;
+ cut(x, y, panelW, panelH, TONE.well, 10);
+ g.restore();
+
+ cut(x, y, panelW, panelH, TONE.well, 10, '#b5c6d8', 1.2);
+
+ // Fixed header bar
+ cut(x, y, panelW, PANEL_METRICS.headerH, TONE.paper, 10);
+ box(x, y + PANEL_METRICS.headerH - 10, panelW, 10, TONE.paper);
+ line(x + 4, bodyY, x + panelW, bodyY, '#cfdce9', 1.2);
+
+ // Left 4.5px character identity spine clipped to outer cut contour
+ g.save();
+ g.beginPath();
+ g.moveTo(x + 10, y);
+ g.lineTo(x + panelW, y);
+ g.lineTo(x + panelW, y + panelH - 10);
+ g.lineTo(x + panelW - 10, y + panelH);
+ g.lineTo(x, y + panelH);
+ g.lineTo(x, y + 10);
+ g.closePath();
+ g.clip();
+ box(x, y, 4.5, panelH, actor.color);
+ g.restore();
+
+ const img = pic.get(actor.id);
+ const headMidY = y + PANEL_METRICS.headerH / 2;
+ let titleX = x + 16;
+ if(img){
+  const px0 = x + 13, py0 = y + 7, ps = 36;
+  cut(px0, py0, ps, ps, tint(actor.color, .10), 6, tint(actor.color, .38), 1);
+  g.save();
+  g.beginPath();
+  g.rect(px0 + 1, py0 + 1, ps - 2, ps - 2);
+  g.clip();
+  g.drawImage(img, px0 - 6, py0 - 4, ps + 12, ps + 12);
+  g.restore();
+  titleX = px0 + ps + 10;
+ }
+ txt(actor.name, titleX, headMidY, 17.5, TONE.navy, 'left', true, panelW - (titleX - x) - 104);
+
+ const countLabel = cards.length + ' 项被动';
+ const countW = measureTextW(countLabel, 11.5, true) + 12;
+ const countX = x + panelW - 64 - countW;
+ box(countX, headMidY - 9, countW, 18, tint(actor.color, .10), 3);
+ txt(countLabel, countX + countW / 2, headMidY, 11.5, actor.color, 'center', true);
+
+ const pinHot = region('panel/pin', x + panelW - 56, y + 9, 24, 32, {action: 'pin'});
+ box(x + panelW - 55, y + 13, 22, 24, state.pinned ? tint(actor.color, .16) : pinHot ? '#e5eef8' : null, 4);
+ iconPath('pin', x + panelW - 44, headMidY, 15, state.pinned ? actor.color : pinHot ? INK : TONE.quiet, 1.8);
+
+ const closeHot = region('panel/close', x + panelW - 30, y + 9, 24, 32, {action: 'close'});
+ box(x + panelW - 29, y + 13, 22, 24, closeHot ? '#e5eef8' : null, 4);
+ iconPath('close', x + panelW - 18, headMidY, 14, closeHot ? INK : TONE.quiet, 1.9);
+
+ // ---- Independent passive cards viewport (all expanded, zero truncation) ----
+ clipRect(x + 4.5, bodyY + 1, contentW - 4.5, bodyH - 2);
+ for(const card of cards){
+  const cy = bodyY + card.y - state.scroll;
+  if(cy + card.h < bodyY - 8 || cy > bodyY + bodyH + 8) continue;
+
+  const isHoverTarget = state.hoverSeg === card.index;
+  const pulse = state.pulseIndex === card.index && state.pulseAge < .55
+   ? Math.sin(Math.min(1, state.pulseAge / .55) * Math.PI)
+   : 0;
+
+  const borderCol = isHoverTarget || pulse > .05 ? card.accent : '#d1deec';
+  const borderW = isHoverTarget || pulse > .05 ? 1.5 : 1;
+  cut(x + card.x, cy, card.w, card.h, WHITE, 7, borderCol, borderW);
+
+  if(pulse > .02){
+   box(x + card.x + 1, cy + 6, 3.5, card.h - 12, tint(card.accent, .75 * pulse), 1.5);
+  }
+
+  const headCenterY = cy + card.headH / 2;
+  box(x + card.x + 10, cy + 10, 3, card.headH - 20, card.accent, 1);
+  const numText = String(card.index + 1).padStart(2, '0');
+  txt(numText, x + card.x + 20, headCenterY, 11.5, '#839ab3', 'left', true);
+  const titleStartY = cy + (card.headH - (card.titleLines.length - 1) * 20) / 2;
+  card.titleLines.forEach((lineStr, li) => {
+   txt(lineStr, x + card.x + 40, titleStartY + li * 20, 15.5, TONE.navy, 'left', true);
+  });
+
+  let rx = x + card.x + card.w - 11;
+  if(card.passive.value != null){
+   const vs = String(card.passive.value);
+   const vw = measureTextW(vs, 12.5, true) + 12;
+   rx -= vw;
+   box(rx, headCenterY - 9.5, vw, 19, tint(card.accent, .12), 3, tint(card.accent, .36), 1);
+   txt(vs, rx + vw / 2, headCenterY, 12.5, card.accent, 'center', true);
+   rx -= 6;
+  }
+  if(card.passive.faction){
+   const fw = measureTextW('阵营', 11.5, true) + 10;
+   rx -= fw;
+   box(rx, headCenterY - 9, fw, 18, tint(GOLD, .14), 3, tint(GOLD, .42), 1);
+   txt('阵营', rx + fw / 2, headCenterY, 11.5, GOLD, 'center', true);
+  }
+
+  line(x + card.x + 10, cy + card.headH, x + card.x + card.w - 10, cy + card.headH, '#e5edf6', 1);
+
+  let ty = cy + card.headH + 10 + PANEL_METRICS.lineH / 2;
+  for(let pi = 0; pi < card.paragraphs.length; pi++){
+   const para = card.paragraphs[pi];
+   const bx = x + card.x + PANEL_METRICS.cardPadX;
+   if(para.marker){
+    if(para.marker.kind === 'dot'){
+     polyline([bx + 4, ty - 3, bx + 7.5, ty, bx + 4, ty + 3, bx + .5, ty], card.accent);
+    }else if(para.marker.kind === 'num'){
+     txt(para.marker.text, bx, ty, 13, card.accent, 'left', true);
+    }else if(para.marker.kind === 'tier'){
+     const tw = measureTextW(para.marker.text, 12.5, true) + 8;
+     box(bx, ty - 9, tw, 18, tint(card.accent, .10), 2);
+     txt(para.marker.text, bx + tw / 2, ty, 12.5, card.accent, 'center', true);
+    }
+   }
+   for(const row of para.rows){
+    paintRichRow(row, bx + para.indent, ty, card.accent);
+    ty += PANEL_METRICS.lineH;
+   }
+   if(pi < card.paragraphs.length - 1) ty += PANEL_METRICS.paraGap;
+  }
+ }
+
+ if(state.scroll > 2){
+  box(x + 5, bodyY + 1, contentW - 6, 14, gradient(0, bodyY + 1, 0, bodyY + 15, '#e9f0f8ee', '#e9f0f800'));
+ }
+ if(maxScroll - state.scroll > 2){
+  box(x + 5, bodyY + bodyH - 16, contentW - 6, 15, gradient(0, bodyY + bodyH - 16, 0, bodyY + bodyH - 1, '#e9f0f800', '#e9f0f8f0'));
+ }
+ g.restore();
+
+ // ---- Proportional Side Navigation Rail ----
+ if(hasRail){
+  line(railX, bodyY + 6, railX, bodyY + bodyH - 6, '#d6e2ef', 1);
+  const viewTop = state.scroll;
+  const viewBot = state.scroll + bodyH;
+  const railCenterX = railX + railW / 2;
+
+  for(const seg of segs){
+   const ht = state.segHoverT[seg.index] ?? 0;
+   const barW = blend(5, 8.5, ht);
+   const bx = railCenterX - barW / 2;
+   const segAccent = seg.card.accent;
+
+   const baseCol = ht > .02 ? tint(segAccent, .26 + .32 * ht) : '#c4d2e2';
+   box(bx, seg.y, barW, seg.h, baseCol, 2.5);
+
+   const cTop = seg.card.y, cBot = seg.card.y + seg.card.h;
+   const ovTop = Math.max(viewTop, cTop), ovBot = Math.min(viewBot, cBot);
+   if(ovBot > ovTop){
+    const a = (ovTop - cTop) / Math.max(1, cBot - cTop);
+    const b = (ovBot - cTop) / Math.max(1, cBot - cTop);
+    const vy = seg.y + a * seg.h;
+    const vh = Math.max(Math.min(seg.h, 3), (b - a) * seg.h);
+    box(bx, vy, barW, vh, segAccent, 2.5);
+   }else if(ht > .05){
+    box(bx, seg.y, barW, seg.h, tint(segAccent, .78 * ht), 2.5);
+   }
+  }
+ }
+
+ g.restore();
+
+ // ---- Floating Passive-Name Tooltip beside hovered rail segment ----
+ if(hasRail && state.hoverSeg >= 0 && state.reveal > .85){
+  const seg = segs[state.hoverSeg];
+  if(seg){
+   const p = seg.card.passive;
+   const numStr = String(seg.index + 1).padStart(2, '0');
+   const nameStr = p.name;
+   const valStr = p.value != null ? '  ' + p.value : '';
+   const nw = measureTextW(numStr, 11.5, true, true);
+   const tw = Math.min(240, measureTextW(nameStr, 14, true));
+   const vw = valStr ? measureTextW(valStr, 12.5, true, true) : 0;
+   const tipW = 14 + nw + 8 + tw + vw + 14;
+   const tipH = 32;
+   const tipX = x + panelW + 10;
+   const midY = seg.y + seg.h / 2;
+   const tipY = clip(midY - tipH / 2, bodyY, bodyY + bodyH - tipH);
+
+   g.save();
+   g.shadowColor = 'rgba(16, 37, 67, .26)';
+   g.shadowBlur = 12;
+   g.shadowOffsetY = 3;
+   cut(tipX, tipY, tipW, tipH, TONE.navy, 6, tint(seg.card.accent, .7), 1.2);
+   g.restore();
+
+   const py = clip(midY, tipY + 8, tipY + tipH - 8);
+   polyline([tipX, py - 5, tipX - 6, py, tipX, py + 5], TONE.navy);
+   box(tipX + 4, tipY + 6, 3, tipH - 12, seg.card.accent, 1);
+   txt(numStr, tipX + 13, tipY + tipH / 2 + .5, 11.5, '#8fb0d4', 'left', true, Infinity, true);
+   txt(nameStr, tipX + 13 + nw + 7, tipY + tipH / 2, 14, WHITE, 'left', true, 240);
+   if(valStr){
+    txt(valStr, tipX + 13 + nw + 7 + tw, tipY + tipH / 2, 12.5, '#ffd98a', 'left', true, Infinity, true);
+   }
+  }
+ }
+}
+
+// =========================================================================
+// Main loop & input
+// =========================================================================
+function resize(){
+ const scale = Math.min(innerWidth / W, innerHeight / H);
+ surface.style.width = W * scale + 'px';
+ surface.style.height = H * scale + 'px';
+ px = clip(Math.ceil(scale * (devicePixelRatio || 1)), 1, 2);
+ if(surface.width !== W * px || surface.height !== H * px){
+  surface.width = W * px;
+  surface.height = H * px;
+ }
+ g.setTransform(px, 0, 0, px, 0, 0);
+ redraw();
+}
+
+function toCanvas(ev){
+ const rect = surface.getBoundingClientRect();
+ return {
+  x: (ev.clientX - rect.left) * W / rect.width,
+  y: (ev.clientY - rect.top) * H / rect.height
+ };
+}
+
+function dragScrollFromRail(py){
+ const actor = state.activeActor;
+ if(!actor) return;
+ const layout = buildPassiveLayout(actor);
+ const panelH = Math.min(PANEL_METRICS.maxH, PANEL_METRICS.headerH + layout.totalH);
+ const bodyH = panelH - PANEL_METRICS.headerH;
+ const railY = state.y + PANEL_METRICS.headerH + 8;
+ const railH = Math.max(24, bodyH - 16);
+ const frac = clip((py - railY) / railH, 0, 1);
+ state.targetScroll = frac * state.maxScroll;
+}
+
+surface.addEventListener('pointermove', ev => {
+ const pt = state.mouse = toCanvas(ev);
+ if(state.down){
+  const dx = pt.x - state.down.x, dy = pt.y - state.down.y;
+  if(Math.hypot(dx, dy) > 4) state.down.moved = true;
+  if(state.down.kind === 'header' && state.down.moved){
+   state.x = state.down.left + dx;
+   state.y = state.down.top + dy;
+   state.customPos = true;
+   state.pinned = true;
+   state.pinnedActor = state.activeActor;
+  }else if(state.down.kind === 'rail'){
+   dragScrollFromRail(pt.y);
+  }
+  redraw();
+  return;
+ }
+ const n = topNode(pt.x, pt.y);
+ if(n?.actor && !state.pinned){
+  showActor(n.actor, false);
+ }
+ surface.style.cursor = n?.panelHeader ? 'grab' : (n?.actor || n?.railSeg || n?.action) ? 'pointer' : 'default';
+ redraw();
+});
+
+surface.addEventListener('pointerdown', ev => {
+ if(ev.button !== 0) return;
+ surface.focus();
+ const pt = state.mouse = toCanvas(ev);
+ const n = topNode(pt.x, pt.y);
+ if(n?.panelHeader){
+  state.down = {kind: 'header', x: pt.x, y: pt.y, left: state.x, top: state.y, moved: false, id: ev.pointerId};
+  surface.setPointerCapture(ev.pointerId);
+ }else if(n?.railSeg){
+  state.down = {kind: 'rail', x: pt.x, y: pt.y, seg: n.railSeg, scrollTarget: n.scrollTarget, moved: false, id: ev.pointerId};
+  surface.setPointerCapture(ev.pointerId);
+ }else if(n){
+  state.down = {kind: 'click', node: n, x: pt.x, y: pt.y, moved: false, id: ev.pointerId};
+  surface.setPointerCapture(ev.pointerId);
+ }
+ redraw();
+});
+
+surface.addEventListener('pointerup', ev => {
+ const d = state.down;
+ if(!d || d.id !== ev.pointerId) return;
+ const pt = state.mouse = toCanvas(ev);
+ state.down = null;
+ const n = topNode(pt.x, pt.y);
+
+ if(d.kind === 'rail' && !d.moved){
+  state.targetScroll = d.scrollTarget;
+  state.pulseIndex = d.seg.index;
+  state.pulseAge = 0;
+  state.pinned = true;
+  state.pinnedActor = state.activeActor;
+ }else if(d.kind === 'click' && !d.moved && n && n.id === d.node.id){
+  if(n.actor){
+   showActor(n.actor, true);
+  }else if(n.action === 'pin'){
+   state.pinned = !state.pinned;
+   if(state.pinned) state.pinnedActor = state.activeActor;
+  }else if(n.action === 'close'){
+   state.pinned = false;
+   state.pinnedActor = null;
+   state.activeActor = null;
+  }
+ }
+ redraw();
+});
+
+surface.addEventListener('dblclick', ev => {
+ const pt = toCanvas(ev);
+ const n = topNode(pt.x, pt.y);
+ if(n?.panelHeader){
+  state.x = PANEL_METRICS.anchorX;
+  state.y = PANEL_METRICS.anchorY;
+  state.customPos = false;
+  redraw();
+ }
+});
+
+surface.addEventListener('wheel', ev => {
+ ev.preventDefault();
+ const pt = state.mouse = toCanvas(ev);
+ const n = topNode(pt.x, pt.y);
+ if((n?.panelBody || n?.railSeg || n?.panelHeader) && state.maxScroll > 0){
+  const delta = ev.deltaMode === 1 ? ev.deltaY * 34 : ev.deltaY * 0.9;
+  state.targetScroll = clip(state.targetScroll + delta, 0, state.maxScroll);
+  redraw();
+ }
+}, {passive: false});
+
+window.addEventListener('keydown', ev => {
+ if(ev.code === 'Escape'){
+  state.pinned = false;
+  state.pinnedActor = null;
+  state.activeActor = null;
+  redraw();
+ }else if(ev.code === 'PageDown' || ev.code === 'PageUp'){
+  if(state.maxScroll > 0){
+   const dir = ev.code === 'PageDown' ? 1 : -1;
+   state.targetScroll = clip(state.targetScroll + dir * 280, 0, state.maxScroll);
+   ev.preventDefault();
+   redraw();
+  }
+ }
+});
+
+function redraw(){
+ if(!frameDue) frameDue = requestAnimationFrame(paint);
+}
+
+function paint(now){
+ frameDue = 0;
+ const dt = clip((now - tickAt) / 1000, .001, .05);
+ tickAt = now;
+ state.nodes = [];
+ box(0, 0, W, H, '#eef3f8');
+ drawArenaBackdrop();
+ drawPassivePanel(dt);
+
+ const animating =
+  state.reveal < 1 ||
+  Math.abs(state.targetScroll - state.scroll) > .2 ||
+  state.pulseAge < .6 ||
+  state.segHoverT.some((v, i) => Math.abs((state.hoverSeg === i ? 1 : 0) - v) > .005);
+ if(animating) redraw();
+}
+
+window.addEventListener('resize', resize);
+resize();
+</script>
+</body>
+</html>

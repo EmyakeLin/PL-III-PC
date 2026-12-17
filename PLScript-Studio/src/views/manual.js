@@ -73,7 +73,7 @@ const rules = [
     "展开已定义的名单，用作目标。",
     "Get @T-A Char.List -> List-Foes | Apply Effect.Burn +1 -> List-Foes.extract",
   ],
-  ["Run", "调用公共段。请先在词条库中定义同名段。", "Run Gift"],
+  ["Run", "在左下「公共段与选项」中新建 Gift，正文填 Operate Draw 1。词条里写 Run Gift，抽一张牌后继续下一节。", "Run Gift"],
   ["Choose", "打开已定义的固定选项。请先在词条库中定义同名选项组。", "Choose Bonus"],
   ["Publish", "发出命名事件。", "Publish Spark"],
   ["On", "在脚本中等待匹配事件，接着执行后续管道。", "On Dice.Hit: | Operate Heal 1"],
@@ -127,7 +127,15 @@ const dest = {
   "@O": "State.Ready ?? False",
   "@G": "Status.TurnCount",
 };
-Object.entries(targets).forEach(([k, v]) =>
+eventLessons.forEach(({keyword, title, summary, example, blocks}) => {
+  const notes = blocks.filter(text=>!/^(Get|Set|Apply) /.test(text)).map(text=>text.replaceAll("**",""));
+  refs("对象", keyword, [title + "。" + summary, ...notes].join(" "), example);
+  for (const [i,text] of blocks.entries()) {
+    if (/^(Get|Set|Apply) /.test(text) && text !== example)
+      refs("对象", keyword + " · " + (i + 1), blocks[i + 1] || title, text);
+  }
+});
+Object.entries(targets).filter(([k]) => Object.hasOwn(dest, k)).forEach(([k, v]) =>
   refs(
     "对象",
     k,

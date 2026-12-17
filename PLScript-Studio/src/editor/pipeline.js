@@ -128,6 +128,7 @@ function mountScript(document, window, fetch, location, bridge) {
     After: "结算后",
   };
   const meanings = {
+    ...Object.fromEntries(eventLessons.map((x) => [x.keyword, x.title])),
     "@S": "自身",
     "@T": "目标",
     "@C": "当前卡",
@@ -810,7 +811,7 @@ function mountScript(document, window, fetch, location, bridge) {
       const [g, bar] = group(runs);
       const n = input(bar, "段名", name, "Cool", 64);
       bar.append(btn("引用", () => append("Run " + n.value.trim())));
-      const s = input(g, "公共段脚本", code, "Operate Shield 2");
+      const s = input(g, "公共段脚本", code, "Operate Shield normal, 2 -> @S");
       g.read = () => [n.value.trim(), s.value.trim()];
       return n;
     }
@@ -831,7 +832,7 @@ function mountScript(document, window, fetch, location, bridge) {
       function add(o = {}) {
         const [c, h] = group(items, "optionLine");
         const label = input(h, "选项文字", o.label || "", "获得护盾", 240);
-        const script = input(c, "选项脚本", o.then?.plscript || "", "Operate Shield 2");
+        const script = input(c, "选项脚本", o.then?.plscript || "", "Operate Shield normal, 2 -> @S");
         const id = o.id || "opt_" + Math.random().toString(36).slice(2);
         c.read = () => ({
           ...o,
@@ -899,7 +900,8 @@ function mountScript(document, window, fetch, location, bridge) {
             )
               x.library = lib;
           }
-          if (x.line) await api("check", { edit: x });
+          draftSyntax(x,"当前词条");
+          validateLibrary(x.library,"当前词条");
           if (key !== selected) return;
           drafts.set(key, x);
           modal.close();
@@ -1720,6 +1722,7 @@ function mountScript(document, window, fetch, location, bridge) {
       }
     }
     for (const [key, name] of [
+      ["sourceHand", "来源方手牌"],
       ["amount", "当前结算值"],
       ["turn", "当前回合"],
       ["noTarget", "无预选目标"],
@@ -1729,6 +1732,7 @@ function mountScript(document, window, fetch, location, bridge) {
   }
   function resetInputs() {
     inputs = {
+      sourceHand: 3,
       targetBurn: 7,
       targetTremor: 5,
       selfShield: 4,
@@ -1753,13 +1757,20 @@ function mountScript(document, window, fetch, location, bridge) {
   function trialRoles(text, bindings) {
     const sink = text.match(/->\s*((?:Inst|List|Val)(?:\d+|-[\w-]+)?)\s*$/)?.[1];
     const sources =
-      text.match(/@(?:T|S|G)(?:-[ACTDP])?\b|(?<!\.)\b(?:Inst|List|Val)(?:\d+|-[\w-]+)?\b/g) || [];
+      text.match(/@[A-Za-z]+(?:-[A-Za-z]+)?\b|(?<!\.)\b(?:Inst|List|Val)(?:\d+|-[\w-]+)?\b/g) || [];
     const roles = new Set();
     for (const token of sources) {
       if (token === sink && /^(Get|Loop|Find)/.test(text)) continue;
       if (token === "@G-A") {
         roles.add("target");
         roles.add("self");
+      } else if (token.startsWith("@F")) {
+        if (inputs.origin === "self") roles.add("self");
+        else if (inputs.origin === "other") roles.add("target");
+        else {
+          roles.add("self");
+          roles.add("target");
+        }
       } else if (token.startsWith("@T")) roles.add("target");
       else if (token.startsWith("@S")) roles.add("self");
       else if (bindings.has(token)) {
@@ -1793,6 +1804,7 @@ function mountScript(document, window, fetch, location, bridge) {
     for (const s of parsePipes(code.value)) {
       const text = s.command;
       const roles = trialRoles(text, bindings);
+      if (/@F-P\s+Status\.Hand(?:Count)?\b/.test(text)) names.add("sourceHand");
       const bucket = /^(Get|Find|Spend|Transfer)/.test(text) ? names : others;
       for (const [_, k] of text.matchAll(/(?:Effect|Stat|Shield)\.([\w\p{L}]+)/gu)) {
         for (const role of roles) {
@@ -1883,13 +1895,34 @@ function mountScript(document, window, fetch, location, bridge) {
     wrap.append(head, range);
     return wrap;
   }
+  function originControl() {
+    const wrap = node("label", "", "control");
+    const select = node("select");
+    select.setAttribute("aria-label", "事件来源");
+    for (const [value, label] of Object.entries({
+      auto:"按时机和主体试算", self:"自身", other:"对方", ally:"友方队友",
+      same:"与目标相同", none:"无来源角色",
+    })) select.add(new Option(label, value));
+    select.value = inputs.origin || "auto";
+    select.onchange = () => {
+      inputs.origin = select.value;
+      sampleVersion++;
+      refreshControls();
+      validate(0);
+    };
+    wrap.append(node("span", "事件来源"), select);
+    return wrap;
+  }
   function refreshControls() {
     const keys = relevant();
     if (!keys.includes(chartAxis) || chartAxis === "noTarget")
       chartAxis = keys.find((k) => k !== "noTarget");
-    if ($("controls").dataset.keys !== keys.join(",") || !$("controls").childElementCount) {
-      $("controls").dataset.keys = keys.join(",");
-      $("controls").replaceChildren(...keys.map(control));
+    const showOrigin = /@F\b|Status\.Source\b|\b(?:Run|Choose)\s/.test(code.value);
+    if (!showOrigin) delete inputs.origin;
+    const signature = [showOrigin, inputs.origin, ...keys].join(",");
+    if ($("controls").dataset.keys !== signature || !$("controls").childElementCount) {
+      $("controls").dataset.keys = signature;
+      $("controls").replaceChildren(...(showOrigin ? [originControl()] : []), ...keys.map(control));
     }
     $("extra").replaceChildren();
   }
@@ -2350,13 +2383,13 @@ function mountScript(document, window, fetch, location, bridge) {
             typeof e.line !== "string" ||
             e.line.length > ScriptLimits.length ||
             /[\r\n]/.test(e.line) ||
-            typeof e.desc !== "string"
+            (e.desc!=null && typeof e.desc !== "string")
           )
             throw new Error("草稿存在重复词条或格式不正确。");
           const x = e.id ? { ...target } : { key, target: target.id, title: target.title };
           x.line = e.line;
           if (!e.id || e.metadata) {
-            if (!meta.triggers.includes(e.trigger) || !meta.subjects.includes(e.subject))
+            if (typeof e.trigger !== "string" || typeof e.subject !== "string")
               throw new Error("无法识别触发设置。");
             Object.assign(x, { desc: e.desc, trigger: e.trigger, subject: e.subject });
             if (e.metadata && meta.hosted)
@@ -2364,8 +2397,9 @@ function mountScript(document, window, fetch, location, bridge) {
           }
           if (e.library) {
             x.library = e.library;
-            await api("check", { edit: { ...x, line: x.line || "Cancel" } });
+            validateLibrary(x.library,x.title);
           }
+          draftSyntax(x,x.title);
           restored.set(key, x);
         }
         if (current !== pack || drafts.size) return notify("编辑内容已改变，请重新导入。");
@@ -2628,7 +2662,7 @@ function mountScript(document, window, fetch, location, bridge) {
       meta = info;
       sharedRuns = book;
       activeRecord = row;
-      if (Object.keys(fields).length !== 2 * (info.trialEffects.length + 4) + 3 ||
+      if (Object.keys(fields).length !== 2 * (info.trialEffects.length + 4) + 4 ||
           info.trialEffects.some(k => !fields["target" + k])) {
         for (const key in fields) delete fields[key];
         buildInputs();

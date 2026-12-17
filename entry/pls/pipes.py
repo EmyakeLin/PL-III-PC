@@ -5,7 +5,7 @@ import re
 from dataclasses import dataclass
 
 from entry.interfaces import calculation
-from entry.pls.binding import GROUP_ROOTS, ROOTS, BindError, default_receiver, separate, separators
+from entry.pls.binding import GROUP_ROOTS, ROOTS, BindError, SyntaxIssue, default_receiver, separate, separators
 from entry.pls.native import literal, local
 from models.actions import MISSING, actions, activation_action, require_slot
 from models.observations import check_write, compatible, effect_type, item_type, slot, slot_type
@@ -98,10 +98,14 @@ class Compiler:
             field, t = ROOTS[token]
             if token == "@O":
                 t = self.owner
-            result = [field]
+            if isinstance(field, tuple):
+                result, t = self.query(*field)
+            else:
+                result = [field if field.startswith("$") else instruction(field, result=t)]
         elif token in GROUP_ROOTS:
-            root = GROUP_ROOTS[token]
-            result, t = [ROOTS[root][0], instruction("group", token)], "list[Character]"
+            result, _ = self.ref(GROUP_ROOTS[token])
+            result.append(instruction("group", token))
+            t = "list[Character]"
         elif token.endswith(".extract"):
             result, t = self.variable(token[:-8])
             result.append(instruction("expand"))
@@ -122,7 +126,7 @@ class Compiler:
 
     def assign(self, rhs, typ, dest):
         if dest and not re.fullmatch(VAR, dest):
-            raise BindError(f"无效变量 {dest}")
+            raise SyntaxIssue(f"无效变量 {dest}")
         name = dest or slot(typ)
         if name:
             require_slot(name, typ)
@@ -174,7 +178,7 @@ class Compiler:
             return self.ref(text)
         if source:
             return self.query(source, text)
-        raise BindError(f"无法读取 {text}，字段需要 Get")
+        raise SyntaxIssue(f"无法读取 {text}，字段需要 Get")
 
     def query(self, source, field):
         who, t = self.ref(source)
@@ -236,8 +240,10 @@ class Compiler:
         if match := re.fullmatch(r"(.+) Credit (@D|[A-Za-z][a-zA-Z0-9_]*)", text):
             text, options["credit"] = match.groups()
         head, *target = separate(text, r"\s+->\s+")
-        if len(target) > 1:
-            raise BindError("Operate 只能指定一个接收对象")
+        if re.search(r"\s+->$", text):
+            raise SyntaxIssue("Operate 的 -> 后缺少接收对象")
+        if len(target) > 1 or (target and not re.fullmatch(r"\S+", target[0].strip())):
+            raise SyntaxIssue("Operate 只能指定一个接收对象")
         name, _, tail = head.partition(" ")
         spec = actions().get(name)
         if not spec:
@@ -308,7 +314,7 @@ class Compiler:
             changes = []
             for k, x in zip(names, signs):
                 if not x or x[0] not in "+-":
-                    raise BindError("需要增减符号")
+                    raise SyntaxIssue("需要增减符号")
                 amount = self.number(x[1:])
                 if x[0] == "-":
                     amount = math("SUB", ([0], "int"), amount)
@@ -326,11 +332,11 @@ class Compiler:
             effect = ([literal(self.names.bind(m[3]).key)], "Effect")
             if m[1] == "Transfer":
                 if not m[5]:
-                    raise BindError("转移缺少接收者")
+                    raise SyntaxIssue("转移缺少接收者")
                 amount = self.query(m[2], m[3]) if m[4] == "All" else self.number(m[4])
                 return self.action("TransferStatus", m[5], [self.ref(m[2]), effect, amount])
             if m[5]:
-                raise BindError("消耗没有接收者")
+                raise SyntaxIssue("消耗没有接收者")
             amount = ([literal("all")], "str") if m[4] == "All" else self.number(m[4])
             return self.action("SpendStatus", m[2], [effect, amount], full=m[1] == "Spend:Full")
         if text.startswith("Operate "):
@@ -345,10 +351,10 @@ class Compiler:
             return self.assign(*self.expression(m[2] or "None"), m[1]), None
         base, *destinations = separate(text, " -> ")
         if len(destinations) > 1:
-            raise BindError("只能指定一个接收变量")
+            raise SyntaxIssue("只能指定一个接收变量")
         sep, dest = bool(destinations), next(iter(destinations), "")
         if sep and not re.fullmatch(VAR, dest):
-            raise BindError("接收变量名无效")
+            raise SyntaxIssue("接收变量名无效")
         prefix = []
         if previous == "dynamic" and (
             re.fullmatch(r"Round-Up|Round-Down|Round|Abs", base)
@@ -361,7 +367,7 @@ class Compiler:
                 raise BindError("Log 需要紧跟可读取单个结果的动作")
             if base != "Log":
                 if dest:
-                    raise BindError("Log 只能有一个接收变量")
+                    raise SyntaxIssue("Log 只能有一个接收变量")
                 dest = base[4:].strip()
             rhs, t = [local("_result")], previous[1]
         elif base.startswith("Get-Instance:ID "):
@@ -403,7 +409,7 @@ class Compiler:
                     raise BindError("省略的数值必须紧接上一步")
                 base = "Val " + base
             if not re.search(r"\s(?:in|[-+*/]|[<>=!]+|\|\||&&|\?\?)\s", base):
-                raise BindError("无法识别的管道节")
+                raise SyntaxIssue("无法识别的管道节")
             rhs, t = self.expression(base)
         implicit = None if dest else "dynamic" if t == "dynamic" else "bare" if slot(t) == "Val" else None
         return prefix + self.assign(rhs, t, dest), implicit

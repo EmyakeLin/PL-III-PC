@@ -12,6 +12,7 @@ from types import SimpleNamespace
 parser=argparse.ArgumentParser()
 parser.add_argument("stage",type=Path)
 parser.add_argument("--check",action="store_true",help="Exercise the local HTTP transport, then exit")
+parser.add_argument("--browser",action="store_true",help="Run isolated Studio import and trial checks in a local browser")
 args=parser.parse_args()
 stage=args.stage.resolve()
 if not (stage/"flow-studio/plscript_ide/cloud.html").is_file():
@@ -53,6 +54,20 @@ def serve(directory):
         origin="http://127.0.0.1:"+str(http.server_port)
         studio.client=SimpleNamespace(issuer=origin)
         http.RequestHandlerClass=DemoPortal
+        if args.browser:
+            import subprocess
+            other=api("create_pack",name="导入验证")["id"]
+            dest=api("create",id=other,name="跨包",rank="NORMAL",max_hp=100,color="#067961")["id"]
+            thread=threading.Thread(target=http.serve_forever,daemon=True)
+            thread.start()
+            try:
+                subprocess.run(["node",str(Path(__file__).with_name("source-draft.cjs"))],
+                    input=json.dumps(dict(url=origin+"/pls"+launch,dest=dest,stage=str(stage))).encode(),
+                    check=True,timeout=120)
+            finally:
+                http.shutdown()
+                thread.join()
+            return
         if args.check:
             from http.client import HTTPConnection
             thread=threading.Thread(target=http.serve_forever,daemon=True)

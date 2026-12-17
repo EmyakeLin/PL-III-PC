@@ -3,6 +3,7 @@ from pathlib import Path
 import hashlib, zipfile, shutil, sys, re, json, base64, subprocess, argparse, tempfile
 here=Path(__file__).resolve().parent
 root=here.parents[1]
+if (root/"entry").is_dir(): root=root.parent
 old=root/'.plscript-release/cloud-workbench'
 parser=argparse.ArgumentParser()
 parser.add_argument("--local",action="store_true",help="Build from the working engine into a fresh private staging directory")
@@ -49,7 +50,7 @@ for folder in ["models","entry","pipeline","context","player","_packs"]:
         shutil.copy2(src,dest)
 for f in ("game.py","loader.py","gamerule.py","displayer.py"):
     shutil.copy2(engine/f,out/f)
-for name in ("contract_bridge.py","workbench.py","community.py","content.py"):
+for name in ("contract_bridge.py","workbench.py","community.py","content.py","event_preview.py"):
     shutil.copy2(here/name,ide/name)
 if not (engine/"models/costs.py").exists():
     (out/"models/costs.py").unlink(missing_ok=True)
@@ -160,6 +161,19 @@ edit("plscript_ide/preview.py",
     with (ctx.binding(**fields) if hit is None else nullcontext()), (ctx._pending(op) if window else nullcontext()):
         if hit is None: ctx.executions.append(EntryExecution(entry))'''),
  ('            ctx.executions.pop()','            if hit is None: ctx.executions.pop()'))
+edit("plscript_ide/preview.py",
+ ('    g.deploy_rosters([[dummy("自己", "self")], [dummy("目标", "target")]])',"""    from .event_preview import Scene
+    scene=Scene(spec,initial,hit is not None)
+    g.deploy_rosters(scene.rosters(dummy))"""),
+ ('        for who in (a,b): who.data','        for who in p.characters+q.characters: who.data'),
+ ('        for key, o in [("自身", a), ("目标", b)]:','        for key, o in scene.people:'),
+ ('    before = snapshot()',"""    scene.arrange(ctx,entry,a,b,fields,n)
+    before = snapshot()
+    ctx.studio_trace=trace
+    dispatched=scene.dispatch(ctx,entry,fields)"""),
+ ('if hit is None: ctx.executions.', 'if hit is None and not dispatched: ctx.executions.'),
+ ('            if hit is not None:\n                ctx.studio_trace=trace','            if dispatched:\n                pass\n            elif hit is not None:\n                ctx.studio_trace=trace'),
+ ('    notes = []','    notes = scene.report'))
 edit("entry/pls/flow.py",
  ('            n = self.todo.pop()', '''            n = self.todo.pop()
             if self.pack:
@@ -235,6 +249,9 @@ edit("entry/interfaces.py",('            scope[dest] = checked(receiver, self.re
             if self.pack and trace and len(trace)<80 and type(receiver) in (int,float,bool,str):
                 trace[-1]["values"][dest]=receiver'''))
 
+from draft_build import install
+install(here,ide)
+
 # Authoring help comes from the packaged runtime, without writing external guides.
 catalog=release/"catalog.json"
 subprocess.run([sys.executable,"-B",str(here/"build_catalog.py"),str(out),str(catalog)],check=True,cwd=out)
@@ -279,7 +296,7 @@ edit(cloud,
  ('Apply Stat.FinalScore + Val -> @C','Operate SkillFinalAdd Val -> @C'),
  ('["amount", "当前结算值"],','["hand", "己方手牌"],\n      ["budget", "付款前公共费用"],\n      ["personal", "付款前个人费用"],\n      ["amount", "当前结算值"],'),
  ('      targetBurn: 7,','      hand: 3,\n      budget: 6,\n      personal: 0,\n      targetBurn: 7,'),
- ('2 * (info.trialEffects.length + 4) + 3','2 * (info.trialEffects.length + 4) + 6'),
+ ('2 * (info.trialEffects.length + 4) + 4','2 * (info.trialEffects.length + 4) + 7'),
  ('if (/%MaxHP/.test(text))','if (/Status\\.Hand(?:Count)?\\b/.test(text)) names.add("hand");\n      if (/%MaxHP/.test(text))'),
  ('max: key === "noTarget" ? 1 : 20','max: key === "noTarget" ? 1 : key === "hand" ? 64 : 20'),
  ('["$self","energy",1,"STATUS"]','["$self","Energy",1,"STATUS"]'),
@@ -302,7 +319,24 @@ cut(cloud,'  function local(line) {\n    if (line.includes("Status.HandCount"))'
 edit(cloud,('    if (m) operation = program(m);\n    else {','    {'),
      ('if (/\\bStagger/.test(text))','if (/^Operate Stagger\\b/.test(text))'))
 # Compute CSP hashes after final assembly, preserving the old non-script restrictions.
-for filename in ['cloud.html']:
+# Preserve the current reader and update its searchable, copyable tutorial data.
+from archive_lessons import render
+template=old.parent/("flow-studio" if args.local else "contract-studio")/"plscript_ide"/"reference.html"
+doc=template.read_text("utf8")
+if (engine/"_packs_legacy").is_dir():
+    doc=render(engine,doc)
+marker='id="content">'
+head,tail=doc.split(marker,1)
+payload,footer=tail.split("</script>",1)
+reference=json.loads(payload)
+lessons=[row for row in rows if row["keyword"].startswith("@")]
+tutorial=[dict(section=11,title=row["keyword"]+" · "+row["title"],sub=row["summary"],
+               tags=["事件来源"],extra=row["keyword"],code=row["example"],loc=[],blocks=row["blocks"]) for row in lessons]
+reference["entries"]=tutorial+[e for e in reference["entries"] if e.get("extra") not in {r["extra"] for r in tutorial}]
+reference["counts"]["11"]=sum(e["section"]==11 for e in reference["entries"])
+payload=json.dumps(reference,ensure_ascii=False,separators=(",",":")).replace("<",r"\u003c")
+write(ide/"reference.html",head+marker+payload+"</script>"+footer)
+for filename in ['cloud.html','reference.html']:
     doc=(ide/filename).read_text(encoding='utf8')
     scripts=re.findall(r'<script(?:\s[^>]*)?>(.*?)</script>',doc,re.S)
     assert scripts
@@ -330,9 +364,9 @@ with zipfile.ZipFile(archive,"w",zipfile.ZIP_DEFLATED,compresslevel=7) as z:
             z.write(path,rel.as_posix())
             continue
         if rel.parts[0] not in {"models","context","entry","pipeline","player","_packs","plscript_ide","battle_mcp","game.py","loader.py","gamerule.py","displayer.py"}:continue
-        if rel.as_posix() in {"plscript_ide/reference.html","plscript_ide/stack.html"}: continue
+        if rel.as_posix()=="plscript_ide/stack.html": continue
         z.write(path,rel.as_posix())
-    for name in ("test_workbench.py","test_native.py","test_content.py","verify_contract.py"):
+    for name in ("test_workbench.py","test_native.py","test_content.py","verify_contract.py","test_drafts.py","test_sources.py"):
         txt=(here/name).read_text("utf8").replace("cloud-workbench","flow-studio").replace("Operate Shield 2","Operate Shield normal, 2").replace("Shield Val","Shield normal, Val").replace('"Ember〔"+pid+"〕"','"Pack"+pid+"_Ember"').replace("Ember〔{pid}〕","Pack{pid}_Ember").replace('"energy"','"Energy"')
         z.writestr("verification/"+name,txt)
 print("Archive",archive.stat().st_size,hashlib.sha256(archive.read_bytes()).hexdigest())

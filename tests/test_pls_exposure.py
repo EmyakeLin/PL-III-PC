@@ -7,7 +7,7 @@ from entry.entry import Entry
 from entry.pls.binding import GROUP_ROOTS
 from entry.pls.native import Native
 from game import Game
-from loader import load_characters_from_packs
+from tests.pls_archive import load_with_printings
 from models.actions import actions, activation_action
 from models.adjustment import windows
 from models.card import Card
@@ -349,7 +349,7 @@ class EventContinuations(unittest.TestCase):
 class PlanBHands(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.pool = {c["id"]: c for c in load_characters_from_packs()}
+        cls.pool = {c["id"]: c for c in load_with_printings()}
 
     def start(self, key, scenario):
         p, q = Player(1, "P"), Player(2, "Q")

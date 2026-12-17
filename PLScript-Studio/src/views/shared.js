@@ -114,35 +114,33 @@ function editEffect(index=-1) {
     ev.stopPropagation();
   });
 }
+function mergeStatuses(p, {keys,rules,rows}) {
+  for(const name of keys) {
+    const i=p.effects.findIndex(s=>s.name===name);
+    const entries=Object.hasOwn(rows,name) ? rows[name].map(fromSpec) : [];
+    const page=createEffectPage(name,entries);
+    p.status_rules[name]=snap(rules[name] || {});
+    if(i<0) p.effects.push(page);
+    else p.effects[i]=page;
+  }
+}
 function importEffects() {
-  chooseFile(".json",text=>{
-    const data=parseJSON(text);
-    const named=typeof data.name==="string";
-    const {name,entries=[],...rest}=data;
-    const rules=named ? {[name]:rest} : data.status_rules||{};
-    const groups=named ? {[name]:entries} : data.status_entries||{};
-    const names=[...new Set([...Object.keys(rules),...Object.keys(groups)])];
-    if (!names.length || names.length+pack().effects.length>64) throw Error("请导入 1 至 64 个状态，且不超过卡包容量。");
-    const result=names.map(n=>{
-      if (n!==ensureEffectName(n) || Object.hasOwn(pack().status_rules,n)) throw Error("名称无效或已存在 · "+n);
-      const r=rules[n]||{}, list=groups[n]||[];
-      if (!structured(r) || Object.keys(r).some(k=>!["description","cap","icon_svg","turn_end","per_stack"].includes(k)) ||
-        (r.description!=null && typeof r.description!=="string") ||
-        (r.cap!=null && (!Number.isInteger(r.cap) || r.cap<1 || r.cap>999999)) ||
-        (r.per_stack && (!structured(r.per_stack) || Object.keys(r.per_stack).some(k=>!["speed","final_score"].includes(k) || !Number.isInteger(r.per_stack[k]) || Math.abs(r.per_stack[k])>999))) ||
-        (r.turn_end!=null && typeof r.turn_end!=="boolean")) throw Error("请检查状态说明、层数上限和每层修正 · "+n);
-      if (r.icon_svg) r.icon_svg=checkSvg(r.icon_svg,true);
-      if (!Array.isArray(list)||list.some(x=>!Object.hasOwn(T,x?.trigger)||!Object.hasOwn(subjects,x.subject||"owner")||
-          typeof x.description!=="string"||!(x.operation?.op==="program"
-            ? Array.isArray(x.operation.code)&&Object.keys(x.operation).every(k=>["op","code","damage_part"].includes(k))
-            : typeof x.operation?.plscript==="string"&&Object.keys(x.operation).every(k=>["plscript","damage_part","runs","choices"].includes(k)))))
-        throw Error("请检查状态词条的触发时机、主体和操作格式。");
-      return [createEffectPage(n,list.map(fromSpec)),r];
-    });
-    const start=pack().effects.length;
-    remember();
-    for (const [page,rule] of result) {pack().effects.push(page);pack().status_rules[page.name]=rule;}
-    openEffect(start);
-    notify("已添加 "+result.length+" 个状态到草稿");
+  const p=pack();
+  chooseFile(".json",(text,file)=>{
+    const data=statusPayload(parseJSON(text),file.replace(/\.json$/i,""));
+    const {keys}=data;
+    if(!keys.length) throw Error("没有可导入的状态。");
+    const overlap=keys.filter(n=>Object.hasOwn(p.status_rules,n));
+    const apply=()=>{
+      if(p!==pack())throw Error("当前卡包已改变，请重新导入。");
+      const next={effects:[...p.effects],status_rules:{...p.status_rules}};
+      mergeStatuses(next,data);
+      remember();
+      Object.assign(p,next);
+      openEffect(p.effects.findIndex(e=>e.name===keys[0]));
+      notify("已导入 "+keys.length+" 个状态到草稿");
+    };
+    if(overlap.length) confirmDo("覆盖同名状态","将替换状态规则、图标和词条 · "+overlap.join("、"),apply,"确认导入");
+    else apply();
   });
 }

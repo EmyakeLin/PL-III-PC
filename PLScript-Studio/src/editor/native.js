@@ -33,6 +33,7 @@ function stackBuffer(raw) {
       ...(alt?.runs?{runs:alt.runs}:{}),...(alt?.choices?{choices:alt.choices}:{})}}};
 }
 function readStack(e) {
+  if (!e.stackText?.trim()) return [];
   let payload;
   try {payload=JSON.parse(e.stackText);}
   catch (err) {
@@ -40,7 +41,7 @@ function readStack(e) {
     throw Error("请检查指令数组中的引号、逗号和方括号。"+(offset ? "出错位置约在第 "+(1+Number(offset))+" 字符。":""));
   }
   if(!Array.isArray(payload)&&payload?.op==="program"&&Object.keys(payload).every(k=>k==="op"||k==="code"))payload=payload.code;
-  if(!Array.isArray(payload)||!payload.length)throw Error("请填入非空 code 数组。触发时机和主体由词条设置。");
+  if(!Array.isArray(payload))throw Error("请填入 code 数组。触发时机和主体由词条设置。");
   return payload;
 }
 function stackSpec(e) {

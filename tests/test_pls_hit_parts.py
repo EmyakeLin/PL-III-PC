@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 from displayer import _split_die_entries, format_damage_part
 from entry.effects import printed_damage
-from loader import load_characters_from_packs
+from tests.pls_archive import load_with_printings
 from models.card import Card, CardState, describe_entry
 from models.duel import DuelSlot
 from models.observations import ContractError
@@ -24,7 +24,7 @@ def on_hit(line, **fields):
 class HitParts(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.pool = {spec["id"]: spec for spec in load_characters_from_packs()}
+        cls.pool = {spec["id"]: spec for spec in load_with_printings()}
 
     def setUp(self):
         self.enterContext(redirect_stdout(io.StringIO()))

@@ -5,7 +5,8 @@ from collections import Counter
 import unittest
 
 from game import Game
-from loader import PACKS, load_characters_from_packs
+from loader import PACKS
+from tests.pls_archive import PRINTINGS, load_with_printings
 from player.player import Player
 
 
@@ -36,10 +37,10 @@ def opening(spec, seed):
 
 
 def compare():
-    player_data = {c["id"]:c for c in load_characters_from_packs()}
+    player_data = {c["id"]:c for c in load_with_printings()}
     originals = {}
     copies = []
-    for p in sorted(PACKS.glob("*.json")):
+    for p in sorted(PACKS.glob("*.json")) + list(PRINTINGS):
         doc = json.loads(p.read_text("utf-8-sig"))
         for c in doc.get("characters",[]):
             if p.stem.endswith("_plscript"):

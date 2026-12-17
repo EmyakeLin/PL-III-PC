@@ -13,6 +13,12 @@ def catalog():
     runtime = language()
     scope = Native(definitions(),community=True).scope
     discovery=runtime["discovery"]
+    lessons=Path(__file__).resolve().parents[1]/"src/data/event-sources.json"
+    for lesson in json.loads(lessons.read_text("utf8")):
+        key=lesson["keyword"]
+        if key not in discovery["roots"] and key not in discovery["groups"]:
+            raise ValueError(f"原生引用未注册 {key}")
+        yield dict(lesson,forms=[["参考",t] for t in lesson["blocks"] if t.startswith(("Get ","Apply ","Set "))])
     for name,decl in discovery["actions"].items():
         params = [p["name"]+" ("+p["kind"]+")"+(" · "+"/".join(map(str,p["values"])) if p["values"] else "")
                   for p in decl["inputs"]]

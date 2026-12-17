@@ -151,7 +151,7 @@ def trial(data,book):
                        fixture=data.get("_trial_fixture"))
     if data["command"]=="sweep":
         axis,points=data['axis'],data['points']
-        if (axis not in TRIAL_FIELDS|{"hand","budget","personal"}|{k+s for k in ("self","target") for s in custom}
+        if (axis not in TRIAL_FIELDS|{"hand","budget","personal","sourceHand"}|{k+s for k in ("self","target") for s in custom}
             or not isinstance(points,list) or not 0<len(points)<=21 or not all(type(v) is int and 0<=v<=999 for v in points)):
             raise ValueError("试算需要已知输入和 1 至 21 个整数。")
         return {"series":[{"rows":attempt({**data['inputs'],axis:v})["rows"]} for v in points]}

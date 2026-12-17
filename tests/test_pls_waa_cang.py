@@ -5,6 +5,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from tests.pls_archive import PRINTINGS, load_with_printings
 from entry.pls.native import Native
 from entry.references import read_path
 from models.card import Card
@@ -38,7 +39,7 @@ class CangFengScriptTests(original.CangFengTests):
 
     @classmethod
     def setUpClass(cls):
-        super().setUpClass()
+        cls.pack_pool = {c["id"]: c for c in load_with_printings()}
         cls.printings = [cls.pack_pool[key + "_plscript"] for key in IDS]
         cls.originals = [cls.pack_pool[key] for key in IDS]
         # The inherited combat fixture constructs Character directly.
@@ -47,7 +48,7 @@ class CangFengScriptTests(original.CangFengTests):
 
     def test_core_command_cancel_refunds_per_turn_and_returns_to_placement(self):
         def match(*, roster, **kwargs):
-            return real_match(roster=(roster[0] + "_plscript", roster[1]), **kwargs)
+            return real_match(extra_packs=PRINTINGS, roster=(roster[0] + "_plscript", roster[1]), **kwargs)
 
         real_match = original.BattleMatch
         with patch.object(original, "BattleMatch", match):
@@ -55,7 +56,7 @@ class CangFengScriptTests(original.CangFengTests):
 
     def test_printings_preserve_structure_and_triggers(self):
         old, new = [
-            json.loads((PACKS / f"waa_cang_feng{suffix}.json").read_text(encoding="utf8"))
+            json.loads(((PACKS.with_name("_packs_legacy") if suffix else PACKS) / f"waa_cang_feng{suffix}.json").read_text(encoding="utf8"))
             for suffix in ("", "_plscript")
         ]
         self.assertEqual(set(new), {"characters", "faction", "faction_passives"})

@@ -87,7 +87,8 @@ export function assemble({ hosted = false, guide = [] } = {}) {
     JSON.parse(json);
     return "const " + (i ? "localPack" : "lib") + "=" + json.replaceAll("<", "\\u003c") + ";";
   });
-  const app = ['"use strict"', 'const cloud = ' + (hosted ? 'createCloud()' : 'null'), ...modules, ...data, "const helperGuide="+JSON.stringify(guide).replaceAll("<","\\u003c"), ...scripts.map(source)].join("\n;\n");
+  const eventLessons = JSON.parse(source("data/event-sources.json"));
+  const app = ['"use strict"', "const eventLessons="+JSON.stringify(eventLessons).replaceAll("<","\\u003c"), 'const cloud = ' + (hosted ? 'createCloud()' : 'null'), ...modules, ...data, "const helperGuide="+JSON.stringify(guide).replaceAll("<","\\u003c"), ...scripts.map(source)].join("\n;\n");
   new Script(app, { filename: "studio.js" });
   if (/<\/script\b/i.test(app)) throw Error("Unexpected script terminator");
   // The document and the embedded editor are separate style trees.

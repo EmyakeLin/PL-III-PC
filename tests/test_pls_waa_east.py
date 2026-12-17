@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from game import Game
-from loader import load_characters_from_packs
+from tests.pls_archive import load_with_printings
 from models.card import Card
 from models.observations import memory_key
 from player.player import Player
@@ -18,7 +18,7 @@ from player.player import Player
 class WaaEastPlscriptTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.roster = {s["id"]: s for s in load_characters_from_packs()}
+        cls.roster = {s["id"]: s for s in load_with_printings()}
 
     def setUp(self):
         quiet = redirect_stdout(io.StringIO())
@@ -36,7 +36,7 @@ class WaaEastPlscriptTests(unittest.TestCase):
 
     def test_printed_entries(self):
         folder = Path(__file__).resolve().parents[1] / "_packs"
-        original, translated = [json.loads((folder / f"waa_east_four{suffix}.json").read_text("utf-8"))
+        original, translated = [json.loads(((folder.with_name("_packs_legacy") if suffix else folder) / f"waa_east_four{suffix}.json").read_text("utf-8"))
                                 for suffix in ("", "_plscript")]
         self.assertEqual(set(translated), {"faction", "faction_passives", "characters"})
         self.assertEqual(original["faction"], translated["faction"])

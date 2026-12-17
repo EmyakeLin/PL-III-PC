@@ -6,7 +6,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from functools import cached_property
 from math import ceil, floor
 
-from models.actions import Roster, actions, require_slot
+from models.actions import Roster, actions, check_entity, require_slot
 from models.observations import (
     ContractError,
     Event,
@@ -31,6 +31,19 @@ class Timing:
 
     def view(self, pack, *, event=False):
         return View(self.player, pack, self.event if event else None)
+
+    def source(self, vm, pack=None):
+        """The observed event can omit its source. The executing actor is a separate role."""
+        if "source" not in self.fields:
+            return None
+        view = self.view(pack)
+        # Snapshots omit unsupported values and normalize field names. A
+        # second payload key spelled "Source" must not replace such a value.
+        actor = checked(self.fields["source"], "Character", "Status.Source")
+        if view.read(self.event, "Source") is not actor:
+            raise ContractError("事件来源与观察快照不一致")
+        check_entity(vm, view, actor)
+        return actor
 
 
 # Pure scalar operators neither dispatch gameplay hooks nor touch current_op.
@@ -153,9 +166,14 @@ class Interface:
             raise ContractError("预约操作数量无效")
         if self.batch_size > 1 and (not self.delay or not self.arity):
             raise ContractError("批量捕获需要有参数的预约操作")
+        if self.interface == "event_source" and (self.key or self.arity):
+            raise ContractError("事件来源不接受字段名或实参")
 
     def execute(self, vm, scope, timing):
         kind, key = self.interface, self.key
+        if kind == "event_source":
+            vm.push(timing.source(vm, self.pack))
+            return
         args = tuple(reversed([vm.pop() for _ in range(self.arity * self.batch_size)]))
         if kind == "math":
             vm.push(calculate(key, args))

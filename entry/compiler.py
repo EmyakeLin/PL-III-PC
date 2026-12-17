@@ -57,6 +57,14 @@ class Word:
     name: str
 
 
+def token_form(token):
+    """Identify a dictionary instruction in native compiler precedence order."""
+    for key in ("flow", "schedule", "interface", "literal", "call", "field", "local", "keyword", "op"):
+        if key in token:
+            return key
+    return None
+
+
 def compile_program(tokens, *, expand=expand_command):
     from entry.stack_words import WORDS
 
@@ -68,20 +76,21 @@ def compile_program(tokens, *, expand=expand_command):
                 yield Program(tuple(compile_items(token, path)))
                 continue
             if isinstance(token, dict):
-                if "flow" in token:
+                form = token_form(token)
+                if form == "flow":
                     from entry.pls.flow import Flow
                     yield Flow.compile(token)
-                elif "schedule" in token:
+                elif form == "schedule":
                     from entry.scheduling import expand_schedule
                     def compile_body(body):
                         return Program(tuple(compile_items(body, path)))
                     yield from compile_items(expand_schedule(token["schedule"], compile_body), path)
-                elif "interface" in token:
+                elif form == "interface":
                     from entry.interfaces import Interface
                     yield Interface(**token)
-                elif "literal" in token:
+                elif form == "literal":
                     yield token["literal"]
-                elif "call" in token:
+                elif form == "call":
                     opcode = OpCode[token["call"]]
                     result = token.get("result")
                     if result is not None and not isinstance(result, str):
@@ -91,9 +100,9 @@ def compile_program(tokens, *, expand=expand_command):
                     if not isinstance(options, dict) or reserved & options.keys():
                         raise ValueError("调用参数不能覆盖执行栈或词条话语权")
                     yield Invocation(opcode, tuple(options.items()), result, token.get("default"))
-                elif "field" in token:
+                elif form == "field":
                     yield Access(tuple(token["field"].split(".")), "default" in token, token.get("default"))
-                elif "local" in token:
+                elif form == "local":
                     name = token["local"]
                     if isinstance(name, str) and "." in name:
                         # A dotted local uses the same field checks as $local.name.path.

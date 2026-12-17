@@ -19,4 +19,8 @@ Thumbs.db
 /战斗日志/
 
 # Local archive of retired character packs
-/_packs_legacy/
+/_packs_legacy/*
+!/_packs_legacy/plan_b_plscript.json
+!/_packs_legacy/waa_cang_feng_plscript.json
+!/_packs_legacy/waa_east_four_plscript.json
+!/_packs_legacy/yellow_storm_plscript.json

@@ -22,6 +22,79 @@ function createCloud() {
     }
     return result;
   }
+  function selectRole(a) {
+    if (!a.pages.length) a.pages.push({...passive(),draft:true});
+    sel.a=0;
+    sel.k=Math.max(0,a.pages.findIndex(s=>!s.passive));
+    const page=a.pages[sel.k];
+    sel.d=page.entries.length || !page.dice.length ? -1 : 0;
+    sel.e=0;
+  }
+  function restoreDraft() {
+    const before = pack();
+    chooseFile(".json", text => {
+      const incoming=checkDraft(parseJSON(text));
+      const {keys}=statusPayload(incoming);
+      const overlaps=keys.filter(k=>Object.hasOwn(before.status_rules,k));
+      const actors=incoming.actors;
+      const selected=Math.max(0,actors.findIndex(a=>a.id===id));
+      const role = id && actors.length
+        ? '<label>导入到当前角色<select class="field" name="role">' +
+          actors.map((a,i)=>'<option value="'+i+'" '+(i===selected?"selected":"")+'>'+esc(a.name||"未命名角色")+'</option>').join("")+
+          '<option value="">只导入共用内容</option></select></label>'
+        : "";
+      const details=[
+        note("从「"+incoming.name+"」导入阵营被动、共用定义和 "+keys.length+" 个状态。其他状态保留原样。"),
+        overlaps.length ? note("将覆盖同名状态及词条 · "+overlaps.join("、")) : "",
+        role ? note("选中角色将替换「"+(before.actors[0].name||"当前角色")+"」的资料、技能、被动和定义。其他角色不会导入。") :
+          actors.length ? note("此处只编辑共用内容。请进入对应角色后导入角色资料。") : "",
+        role, note("保留当前账号、卡包和角色身份。确认后仍需保存草稿，已发布版本不变。"),
+      ].join("");
+      sheet("确认导入卡包草稿",details,({role})=>{
+        if(pack()!==before || saving) throw Error("请在当前草稿保存完成后重新导入。");
+        const next=snap(before);
+        next.team=snap(incoming.team);
+        const shared=actors.length ? incoming.packLibrary : {runs:incoming.runs,choices:incoming.choices};
+        if(shared) {
+          if(id) next.packLibrary=snap(shared);
+          else {
+            next.runs=snap(shared.runs||{});
+            next.choices=snap(shared.choices||{});
+          }
+        }
+        mergeStatuses(next,statusPayload(incoming));
+        const restoreRole=id && role!==undefined && role!=="";
+        if (restoreRole) {
+          const imported=actors[Number(role)];
+          if(!imported) throw Error("请选择要导入的角色。");
+          const a=next.actors[0];
+          // Identity and server-owned state come exclusively from the open document.
+          for (const k of ["name","title","rank","hp","color","pages"])
+            if (Object.hasOwn(imported,k)) a[k]=snap(imported[k]);
+          if (imported.sprite) a.sprite=snap(imported.sprite);
+          else if (!imported.sprite_svg) delete a.sprite;
+          next.runs=snap(incoming.runs);
+          next.choices=snap(incoming.choices);
+        }
+        const previous={...sel};
+        remember();
+        try {
+          packs[sel.p]=next;
+          opened=[];
+          batchChoice.clear();
+          if(restoreRole) selectRole(next.actors[0]);
+          else Object.assign(sel,{a:-1,k:0,d:-1,e:0});
+          render();
+        } catch(err) {
+          packs[sel.p]=before;
+          Object.assign(sel,previous);
+          render();
+          throw err;
+        }
+        notify("已导入编辑区，请核对后保存草稿");
+      },"确认导入");
+    });
+  }
   async function open() {
     if (!id && !container) return location.replace("./");
     $("page").inert = true;
@@ -64,8 +137,7 @@ function createCloud() {
         ...(portrait ? {sprite:{data:portrait,name:base.name+".svg"}}:{}) });
       packs = [p];
       if (id) {
-        sel.k = pages.findIndex(s => !s.passive);
-        sel.d = pages[sel.k].entries.length ? -1 : 0;
+        selectRole(p.actors[0]);
       } else Object.assign(sel,{a:-1,k:0,d:-1,e:0});
       document.title = (base.name||p.name) + " · PLScript 创作室";
       baseline = JSON.stringify(p);
@@ -106,7 +178,6 @@ function createCloud() {
     return directory();
   }
   function operation(line, source = {}) {
-    if (!line.trim()) throw Error("有空白词条，请填写脚本或移除该词条。");
     if (/Stat\.HandCount|Effect\.Energy\b/.test(line)) throw Error("手牌数和能源扩展只支持离线样稿。");
     const op = { ...snap(source), plscript: line };
     for (const key of ["runs", "choices"])
@@ -138,7 +209,6 @@ function createCloud() {
       if (e.desc !== (out.description || "原生词条")) out.description = e.desc;
       return out;
     }
-    if (!e.desc.trim() && !e.raw) throw Error("请填写词条说明，触发时机为「" + (T[e.trigger] || e.trigger) + "」。");
     return withEntryFields(e, e.stack ? stackSpec(e) : {
       operation: operation(e.line, e.raw?.operation),
       ...(e.stackText ? {studio_other:e.stackText} : {}),
@@ -171,7 +241,7 @@ function createCloud() {
     }
     const { pages, hp, sprite, rank, ...fields } = a;
     return { ...fields, rank:rankIds[rank], max_hp:hp, portrait:sprite?.data || null,
-      skills:a.pages.filter(s=>!s.passive).map(page), passive_skills:a.pages.filter(s=>s.passive).map(page),
+      skills:a.pages.filter(s=>!s.passive).map(page), passive_skills:a.pages.filter(s=>s.passive && (!s.draft || s.entries.length || s.name!=="角色被动")).map(page),
       library:{runs:pack().runs, choices:pack().choices} };
   }
   function serializeShared() {
@@ -186,7 +256,9 @@ function createCloud() {
   }
   function backup() {
     const p=snap(pack());
+    p.status_entries = {};
     for (const page of p.effects) p.status_entries[page.name]=page.entries.map(e =>
+      e.native && !e.stack ? entrySpec(e) :
       withEntryFields(e, e.stack ? stackSpec(e) : {operation:{...e.raw?.operation,plscript:e.line},
         ...(e.stackText ? {studio_other:e.stackText} : {})}));
     delete p.effects;
@@ -209,7 +281,7 @@ function createCloud() {
       const last=JSON.parse(baseline),p=pack();
       const changed = keys=>keys.some(k=>JSON.stringify(last[k])!==JSON.stringify(p[k]));
       const roleChange=id && changed(["actors","runs","choices"]);
-      const sharedChange=!id || changed(["team","status_rules","effects"]);
+      const sharedChange=!id || changed(["team","status_rules","effects","packLibrary"]);
       const result = await api(roleChange ? "save_character" : "save_shared", {
         ...(roleChange ? {draft:serialize()} : {}),...(sharedChange ? {shared:serializeShared()} : {}) });
       if (roleChange) revision=result.revision;
@@ -217,7 +289,8 @@ function createCloud() {
       baseline = snapshot;
       dirty = JSON.stringify(pack()) !== snapshot;
       document.title = actor().name + " · PLScript 创作室";
-      notify((roleChange ? (sharedChange ? "角色与卡包共用内容":"角色草稿") : "卡包共用内容")+"已保存" + (dirty ? "，仍有后续改动" : "，发布版本未变"));
+      const hint = result.warnings?.length ? " · "+result.warnings[0]+(result.warnings.length>1 ? " 等 "+result.warnings.length+" 项提示" : "") : "";
+      notify((roleChange ? (sharedChange ? "角色与卡包共用内容":"角色草稿") : "卡包共用内容")+"已保存" + (dirty ? "，仍有后续改动" : "，发布版本未变")+hint);
     } catch (err) {
       const retry = err.status === 401 || err.status === 409;
       sheet("草稿未保存", note(err.message) + (retry ?
@@ -229,7 +302,7 @@ function createCloud() {
       histButtons();
     }
   }
-  function trialFixture() {
+  function trialFixture(body,req={}) {
     const fixture = { status_entries: {} };
     // The operation under test is passed separately. Other draft scripts must not fire here.
     if (active() && skillNow().dice.length) {
@@ -239,10 +312,35 @@ function createCloud() {
           entries: (d.parts || []).filter(part => !part.script).map(printedValue) })) };
       fixture.index = Math.max(sel.d, 0);
     }
-    for (const page of pack().effects || []) {
-      if (!page.entries.length || (effectPage() && skillNow() === page)) continue;
-      try { fixture.status_entries[page.name] = page.entries.map(entrySpec); }
-      catch (err) { throw Error("试算状态 " + page.name + " · " + err.message); }
+    // An unfinished, unrelated status must not block a valid script. Follow
+    // referenced statuses and their listeners until the dependency set is stable.
+    const pages = (pack().effects || []).filter(page =>
+      page.entries.length && !(effectPage() && skillNow() === page));
+    const used = new Set(), linked = new Set();
+    let dynamic = false;
+    function scan(value) {
+      if (Array.isArray(value)) { for(const item of value) scan(item); return; }
+      if (structured(value)) {
+        if (value.op==="program" || value.program) dynamic=true;
+        for (const item of Object.values(value)) scan(item);
+      } else if (typeof value === "string") {
+        for (const m of value.matchAll(/\bEffect\.([A-Za-z]\w*)/g)) used.add(m[1]);
+        for (const [,key] of value.matchAll(/\bRun\s+([\w.-]+)/g))
+          if (Object.hasOwn(book,key) && !linked.has(key)) { linked.add(key); scan(book[key]); }
+      }
+    }
+    scan(body);
+    for (const {name} of pages)
+      for (const role of ["self","target"])
+        if (req.inputs?.[role+name] || req.axis===role+name) used.add(name);
+    for (;;) {
+      const page=pages.find(s=>(dynamic || used.has(s.name)) && !Object.hasOwn(fixture.status_entries,s.name));
+      if (!page) break;
+      try {
+        const items=page.entries.map(entrySpec);
+        fixture.status_entries[page.name]=items;
+        scan(items);
+      } catch (err) { throw Error("试算状态 " + page.name + " · " + err.message); }
     }
     return fixture;
   }
@@ -251,14 +349,15 @@ function createCloud() {
     delete op.plscript;
     const host = sel.d >= 0 ? "dice" : active() ? "skill" : "passive";
     const custom_rules=Object.fromEntries(Object.entries(pack().status_rules).map(([name,{icon_svg,...r}])=>[name,r]));
-    return api(command, { host, custom_rules, fixture: command === "check" ? {} : trialFixture(), edit: { line:edit.line, program:edit.program, desc:edit.desc || "", trigger:edit.trigger,
+    return api(command, { host, custom_rules, fixture: command === "check" ? {} : trialFixture([edit,op],req), edit: { line:edit.line, program:edit.program, desc:edit.desc || "", trigger:edit.trigger,
       subject:edit.subject, library:op, metadata:true, damage_part:!!edit.damage_part },
       inputs:req.inputs, pick:req.pick, axis:req.axis, points:req.points });
   }
   async function trialHit() {
     try {
       const custom_rules=Object.fromEntries(Object.entries(pack().status_rules).map(([name,{icon_svg,...r}])=>[name,r]));
-      const result=await api("run", {host:"dice",custom_rules,fixture:trialFixture(),edit:{hit:dieSpec(place())},inputs:{}});
+      const hit=dieSpec(place());
+      const result=await api("run", {host:"dice",custom_rules,fixture:trialFixture(hit),edit:{hit},inputs:{}});
       sheet("命中试算",note("以当前骰面和词条对试算目标结算一次完整命中。")+showCalculation(result));
     } catch (error) { notify(error.message); }
   }
@@ -282,8 +381,9 @@ function createCloud() {
         if (skillNow().dice.length > 1) return false;
         notify("云端技能需保留至少 1 枚骰子。"); break;
       case "packs": menu(anchor, opt("homeCloud", "返回卡包", "", "left") +
-        opt("backupCloud", "下载草稿备份", "JSON", "out") + opt("offlineCloud", "下载完整离线工作台", "HTML", "out")); break;
+        opt("restoreCloud", "导入卡包草稿", "JSON", "imp") + opt("backupCloud", "下载草稿备份", "JSON", "out") + opt("offlineCloud", "下载完整离线工作台", "HTML", "out")); break;
       case "homeCloud": location.assign(home()); break;
+      case "restoreCloud": restoreDraft(); break;
       case "backupCloud": saveDraft(true); break;
       case "offlineCloud": {
         const a=document.createElement("a");

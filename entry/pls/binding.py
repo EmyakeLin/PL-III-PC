@@ -8,7 +8,8 @@ from dataclasses import dataclass
 from models.observations import ContractError as BindError
 from models.observations import activation_keywords, effect_rule, members, slot, spelling
 
-# Target grammar. Object member names never appear here.
+# Roots lower to VM fields, zero-input interfaces, or a query on another root.
+# Keep the existing default receiver first for each model.
 ROOTS = {
     "@S": ("$self", "Character"),
     "@T": ("$event.target", "Character"),
@@ -20,10 +21,16 @@ ROOTS = {
     "@D": ("$event.die", "Dice"),
     "@T-D": ("$event.opponent_die", "Dice"),
     "@T-C": ("$event.opponent_card", "Card"),
+    "@F": ("event_source", "Character"),
+    "@F-P": (("@F", "Status.Player"), "Player"),
 }
-GROUP_ROOTS = {"@G-A": "@G", "@S-A": "@S-P", "@T-A": "@T-P"}
+GROUP_ROOTS = {"@G-A": "@G", "@S-A": "@S-P", "@T-A": "@T-P", "@F-A": "@F-P"}
 SELECT_SOURCE = "@C"
 TARGET_SELECTION = "Target:Select"
+
+
+class SyntaxIssue(BindError):
+    """A malformed expression or pipeline, independent of its bindings."""
 
 
 def separators(text, separator):
@@ -176,6 +183,8 @@ class Scope:
     def complete(self, before_cursor, *, owner="dynamic", types=None, view=None, instances=None):
         from models.actions import actions
 
+        if reference := re.search(r"(?:^|\|)\s*Get\s+(@[\w-]*)$", before_cursor):
+            return sorted(key for key in (*ROOTS, *GROUP_ROOTS) if key.startswith(reference[1]))
         selection = re.search(r"(?:^|\|)\s*Get (\S+) ([\w:]*)$", before_cursor)
         if selection and selection[1] == SELECT_SOURCE and TARGET_SELECTION.startswith(selection[2]):
             return [TARGET_SELECTION]
@@ -209,7 +218,14 @@ class Scope:
                 return []
             key = source[1]
             if view is not None and instances and key in instances:
-                return sorted("Status." + k for k in view.discover(instances[key]) if k.startswith(match[2]))
+                receiver = instances[key]
+                if key in GROUP_ROOTS and isinstance(receiver, (tuple, list)):
+                    # A group query reads every member under the same observer.
+                    visible = [set(view.discover(actor)) for actor in receiver]
+                    fields = set.intersection(*visible) if visible else set()
+                else:
+                    fields = view.discover(receiver)
+                return sorted("Status." + k for k in fields if k.startswith(match[2]))
             model = owner if key == "@O" else ROOTS.get(key, (None, (types or {}).get(key)))[1]
             if key in GROUP_ROOTS:
                 model = "Character"

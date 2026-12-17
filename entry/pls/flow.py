@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 
 from entry.entry import EntryExecution, character_of
-from entry.pls.binding import SELECT_SOURCE, TARGET_SELECTION, BindError, separate
+from entry.pls.binding import SELECT_SOURCE, TARGET_SELECTION, BindError, SyntaxIssue, separate
 from entry.scheduling import DuelOffset, ScheduleTerms
 from models.actions import actions
 from models.observations import View, item_type, slot
@@ -19,7 +19,7 @@ def lower(c, source):
     return [{"flow": nodes, "pack": c.vm.pack}]
 
 
-def parse(c, source, parents=(), loops=()):
+def parse(c, source, parents=(), loops=(), *, syntax_only=False):
     from entry.pls.pipes import VAR
 
     if not isinstance(source, str) or not source.strip() or len(source) > 8192 or len(source.splitlines(True)) != 1 or "\n" in source or "\r" in source:
@@ -58,7 +58,7 @@ def parse(c, source, parents=(), loops=()):
                 while index < len(parts) and parts[index] in ("True:", "False:"):
                     branch = "yes" if parts[index] == "True:" else "no"
                     if branch in node:
-                        raise BindError("分支重复")
+                        raise SyntaxIssue("分支重复")
                     index += 1
                     c.bindings = incoming.copy()
                     if type(test) is bool and test != (branch == "yes"):
@@ -66,7 +66,7 @@ def parse(c, source, parents=(), loops=()):
                     node[branch] = block(depth + 1, loops)
                     exits.append(c.bindings)
                 if len(node) == 1 or index == len(parts) or parts[index] != "Check-End":
-                    raise BindError("Check 缺少分支或 Check-End")
+                    raise SyntaxIssue("Check 缺少分支或 Check-End")
                 if ("yes" not in node and test is not False) or ("no" not in node and test is not True):
                     exits.append(incoming)
                 c.join(exits)
@@ -77,7 +77,7 @@ def parse(c, source, parents=(), loops=()):
             if m := re.fullmatch(r"Loop \[(.+)\](?: -> (" + VAR + "))?", raw):
                 code, kind = c.expression(m[1])
                 element = item_type(kind)
-                if not element and slot(kind) != "Val":
+                if not syntax_only and not element and slot(kind) != "Val":
                     raise BindError("Loop 需要次数或列表")
                 count = c.known(code)
                 if isinstance(code[-1], dict) and code[-1].get("interface") == "list":
@@ -93,14 +93,14 @@ def parse(c, source, parents=(), loops=()):
                 body = block(depth + 1, (*loops, exits))
                 c.join([*exits, c.bindings])
                 if index == len(parts) or parts[index] != "Loop-End":
-                    raise BindError("缺少 Loop-End")
+                    raise SyntaxIssue("缺少 Loop-End")
                 index += 1
                 out.append(dict(items=tag(code, pos), bind=tag(bind, pos), body=body))
                 previous = None
                 continue
             text, *guards = separate(raw, r" If ")
             if len(guards) > 1:
-                raise BindError("一节只能附加一个 If 条件")
+                raise SyntaxIssue("一节只能附加一个 If 条件")
             guard = tag(c.condition(guards[0]), pos) if guards else None
             if guard:
                 skipped = c.bindings
@@ -113,21 +113,24 @@ def parse(c, source, parents=(), loops=()):
                 name = m[2]
                 if text in parents:
                     raise BindError("公共段或选项不能递归调用")
-                if m[1] == "Run":
+                if syntax_only:
+                    # Draft bodies are checked at their own locations, even if unused.
+                    nodes = []
+                elif m[1] == "Run":
                     if name not in c.runs:
                         raise BindError(f"未定义公共段 {name}")
                     nodes = parse(c, c.runs[name], parents + (text,), loops)
                 else:
                     nodes = [dict(menu=menu(c, name, parents + (text,), loops))]
             elif text in ("Cancel", "Break", "Continue"):
-                if text != "Cancel" and not loops:
+                if text != "Cancel" and not loops and not syntax_only:
                     raise BindError(f"{text} 只能在循环内使用")
-                if text != "Cancel":
+                if text != "Cancel" and loops:
                     loops[-1].append(c.bindings.copy())
                 c.bindings.reachable = False
                 nodes = [dict(control=text)]
             elif m := re.fullmatch(r"(On|Before|After) ([a-zA-Z]\w*(?:\.[a-zA-Z]\w*)*):?", text, re.ASCII):
-                nodes = [dict(wait=event_name(m[1], m[2], c.vm.pack, community=c.vm.community))]
+                nodes = [] if syntax_only else [dict(wait=event_name(m[1], m[2], c.vm.pack, community=c.vm.community))]
             elif m := re.fullmatch(f"Get {SELECT_SOURCE} {TARGET_SELECTION}(?: -> ({VAR}))?", text):
                 c.assign([], "Character", m[1])
                 nodes = [dict(select=m[1] or "Inst")]
@@ -146,7 +149,7 @@ def parse(c, source, parents=(), loops=()):
 
     result = block(0, loops)
     if index != len(parts):
-        raise BindError("未配对的分支或循环")
+        raise SyntaxIssue("未配对的分支或循环")
     return result
 
 
