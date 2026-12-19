@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 32 32" role="img" aria-label="暗笼">
+  <title>暗笼</title>
+  <defs>
+    <linearGradient id="lock" x1="0" y1="0" x2=".2" y2="1">
+      <stop stop-color="#6ACBDC"/><stop offset=".48" stop-color="#2C6689"/><stop offset="1" stop-color="#102138"/>
+    </linearGradient>
+  </defs>
+  <path d="M16 .8 22.7 6.5 19.6 8.7 16 6.2 12.4 8.7 9.3 6.5Z" fill="#244B68"/>
+  <path d="M16 .8 16 6.2 12.4 8.7 9.3 6.5Z" fill="#5DACC0"/>
+  <path d="M16 5 27 12 25 23 16 29 7 23 5 12Z" fill="#11243B"/>
+  <path d="M16 7 24 12.4 22.7 20 16 24 9.3 20 8 12.4Z" fill="#407A98"/>
+  <circle cx="16" cy="15.3" r="5.7" fill="#A1ECED"/>
+  <circle cx="16" cy="15.3" r="4.3" fill="#0C1931"/>
+  <path d="M13 15.3A3 3 0 0 1 17.8 12.9Q14.9 12.7 13 15.3Z" fill="#5C9BAC"/>
+  <path d="M2.3 3.5 10 10.2 9.4 19 14.1 24.9 4.1 19.6ZM29.7 3.5 22 10.2 22.6 19 17.9 24.9 27.9 19.6Z" fill="url(#lock)"/>
+  <path d="M2.3 3.5 7.1 12 7.3 18.4 14.1 24.9 4.1 19.6ZM29.7 3.5 24.9 12 24.7 18.4 17.9 24.9 27.9 19.6Z" fill="#19304E"/>
+  <path d="M1 19.8 12.8 25.1 16 17.3 19.2 25.1 31 19.8 25.7 26.9 16 31.2 6.3 26.9Z" fill="#244560"/>
+  <path d="M1 19.8 12.8 25.1 16 17.3 19.2 25.1 31 19.8 16 29Z" fill="#4A9DB6"/>
+  <path d="M16 17.3 16 29 12.8 25.1Z" fill="#A6E6E2"/>
+</svg>

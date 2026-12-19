@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" data-foot="80,136">
+  <title>光暗使 · 安吉尔</title>
+  <defs>
+    <linearGradient id="ag_eclipse_dark" x1=".55" y1="0" x2=".45" y2="1">
+      <stop stop-color="#497C90"/><stop offset=".5" stop-color="#183244"/><stop offset="1" stop-color="#3A5973"/>
+    </linearGradient>
+    <linearGradient id="ag_eclipse_light" x1=".55" y1="0" x2=".45" y2="1">
+      <stop stop-color="#E5A13C"/><stop offset=".54" stop-color="#FFE29A"/><stop offset="1" stop-color="#DB9235"/>
+    </linearGradient>
+    <linearGradient id="ag_hair" x1=".2" y1="0" x2=".65" y2="1">
+      <stop stop-color="#346174"/><stop offset=".5" stop-color="#1C3D50"/><stop offset="1" stop-color="#142636"/>
+    </linearGradient>
+    <linearGradient id="ag_coat" x1=".25" y1=".2" x2=".83" y2=".85">
+      <stop stop-color="#FFFDF6"/><stop offset=".65" stop-color="#F5EDE6"/><stop offset="1" stop-color="#D7DCE0"/>
+    </linearGradient>
+    <linearGradient id="ag_base" x1=".2" y1="0" x2=".76" y2="1">
+      <stop stop-color="#354458"/><stop offset="1" stop-color="#152338"/>
+    </linearGradient>
+    <linearGradient id="ag_dark" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#486C8C"/><stop offset=".52" stop-color="#202F4C"/><stop offset="1" stop-color="#12172C"/>
+    </linearGradient>
+    <linearGradient id="ag_gold" x1="0" y1="0" x2="1" y2=".86">
+      <stop stop-color="#FFE6A1"/><stop offset=".52" stop-color="#F6C258"/><stop offset="1" stop-color="#C07828"/>
+    </linearGradient>
+    <clipPath id="ag_face"><circle cx="80" cy="56" r="13.5"/></clipPath>
+    <clipPath id="ag_body"><path d="M80 69.5 97 81 94 101 98 136H62L66 101 63 81Z"/></clipPath>
+  </defs>
+
+  <g id="bone_back_hair" data-pivot="80,86">
+    <path d="M80 43A46 45 0 0 0 80 133A40 45 0 0 1 80 43Z" fill="url(#ag_eclipse_dark)"/>
+    <path d="M80 43A46 45 0 0 1 80 133A40 45 0 0 0 80 43Z" fill="url(#ag_eclipse_light)"/>
+  </g>
+  <g id="bone_torso" data-pivot="80,136">
+    <path d="M80 69.5 97 81 94 101 98 136H62L66 101 63 81Z" fill="url(#ag_coat)" stroke="#FFFDF7" stroke-width="3.4" stroke-linejoin="round"/>
+    <g clip-path="url(#ag_body)">
+      <path d="M63 81 70 86 71 102H63ZM97 81 91 86 90 102H97Z" fill="#D1DCE2" opacity=".64"/>
+      <path d="M73.5 74 81 76 87 74" stroke="#8596A4" stroke-width="1.1" fill="none"/>
+      <path d="M81 69V76L74 78.5 78 102" fill="none" stroke="#465A73" stroke-width="1.55" stroke-linejoin="round"/>
+      <circle cx="78.6" cy="81" r="1.2" fill="#435570"/>
+      <path d="M60 100H100V137H60Z" fill="url(#ag_base)"/>
+      <path d="M68 101H77L66 136H60ZM84 101H93L100 136H95Z" fill="#537890" opacity=".32"/>
+      <path d="M61 98Q80 100 99 98V103Q80 105 61 103Z" fill="#111D30"/>
+      <rect x="77.5" y="99.3" width="6.8" height="4" rx=".9" fill="none" stroke="#D6E5E9" stroke-width="1.1"/>
+    </g>
+    <path d="M80 69.5 97 81 94 101 98 136H62L66 101 63 81Z" fill="none" stroke="#243448" stroke-width="1.6" stroke-linejoin="round"/>
+  </g>
+  <g id="bone_head" data-pivot="80,68">
+    <circle cx="80" cy="56" r="13.5" fill="#FFFDF8"/>
+    <g clip-path="url(#ag_face)">
+      <path d="M64 40H96V59Q90 58 86 51Q86.4 55 88 56.8Q81 55 77 50Q77 53.5 80 56Q74 54.8 72 51Q71 58 73.5 62Q69 60 68 57L65 64Z" fill="url(#ag_hair)"/>
+      <path d="M68 52Q71 44 81 44Q74 45.5 68 52Z" fill="#75ADBF"/>
+    </g>
+    <circle cx="80" cy="56" r="13.5" fill="none" stroke="#1B3042" stroke-width="1.75"/>
+    <path d="M92 62 93.5 65" stroke="#34556D" stroke-width="1.25"/>
+    <path d="M93.5 64Q97.5 69 93.5 69.5Q89.5 69 93.5 64Z" fill="#A5E1EC" stroke="#34556D" stroke-width="1.1"/>
+  </g>
+  <g id="bone_weapon" data-pivot="111,85">
+    <!-- 剑尖朝局部 -Y。护手上下顶点相距 25，横向跨度约 18。整剑同轴倾斜。 -->
+    <g transform="translate(110.5 99) rotate(42)">
+      <path d="M0 -56 -1.8 -26 -1.2 -10H1.2L1.8 -26Z" fill="#FFFCE7" stroke="#253B52" stroke-width=".7" stroke-linejoin="round"/>
+      <path d="M0 -56 1.8 -26 1.2 -10H0Z" fill="url(#ag_gold)"/>
+      <path d="M0 -56 -1.8 -26 -1.2 -10H0Z" fill="url(#ag_dark)"/>
+      <path d="M0 -52 -.45 -24 0 -10 .45 -24Z" fill="#FFFDF7"/>
+      <g id="ag_guard">
+        <path id="ag_grip" d="M0 -11V4" stroke="#213147" stroke-width="2.7"/>
+        <path d="M-1.3 2.6H1.3" stroke="#8CAFC1" stroke-width="1.1"/>
+        <path d="M-9.5 -5.5 0 -12.4 9.7 -6.1V9.4L0 15.4V12.4L7.3 8V-4.8L0 -9.6 -9.5 -4.5Z" fill="#203347" stroke="#FFFDF5" stroke-width=".95" paint-order="stroke" stroke-linejoin="round"/>
+        <path d="M8.5 -5V8.6L0 14" fill="none" stroke="url(#ag_gold)" stroke-width="1.1"/>
+        <circle cx="8.5" cy="-5.4" r="3.55" fill="url(#ag_dark)" stroke="#FBFCF8" stroke-width="1"/>
+        <path d="M6.4 -5Q6.8 -7.5 9.2 -7.4" fill="none" stroke="#8CC8E5" stroke-width="1" stroke-linecap="round"/>
+        <circle id="ag_light" cy="14" r="3.85" fill="url(#ag_gold)" stroke="#815627" stroke-width=".9"/>
+        <circle cy="14" r="2.55" fill="#FFFEEE"/>
+      </g>
+    </g>
+  </g>
+</svg>

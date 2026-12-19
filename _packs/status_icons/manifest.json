@@ -63,5 +63,27 @@
   "ArmorBreak": {
     "color": "#c9233b",
     "icon_svg": "ArmorBreak.svg"
+  },
+  "LightSurge": {
+    "color": "#C6760B"
+  },
+  "DarkSurge": {
+    "color": "#305D75"
+  },
+  "DarkCage": {
+    "color": "#254863"
+  },
+  "GrayRealm": {
+    "color": "#606D7E",
+    "icons_by_stack": {
+      "4": "GrayRealm/4.svg",
+      "5": "GrayRealm/4.svg",
+      "6": "GrayRealm/4.svg",
+      "7": "GrayRealm/4.svg",
+      "8": "GrayRealm/8.svg"
+    }
+  },
+  "BlackWhiteDance": {
+    "color": "#95611D"
   }
 }

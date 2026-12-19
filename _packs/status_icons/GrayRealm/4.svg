@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 32 32" role="img" aria-label="灰界 · 4 至 7 层">
+  <title>灰界 · 4 至 7 层</title>
+  <defs>
+    <linearGradient id="horizon4" x1="0" y1="0" x2="1" y2="0">
+      <stop stop-color="#0E6383"/><stop offset=".47" stop-color="#8CDBE9"/>
+      <stop offset=".53" stop-color="#FFE9A8"/><stop offset="1" stop-color="#CC5B08"/>
+    </linearGradient>
+  </defs>
+  <path d="M1 16Q16 -.5 31 16Q16 32.5 1 16Z" fill="#FAFEFF"/>
+  <path d="M1 16Q16 -2.7 31 16C24 10.4 8 10.4 1 16ZM1 16Q16 34.7 31 16C24 21.6 8 21.6 1 16Z" fill="#223446"/>
+  <path d="M1 16Q16 -2.7 31 16C23 7.8 9 7.8 1 16ZM1 16Q16 34.7 31 16C23 24.2 9 24.2 1 16Z" fill="url(#horizon4)"/>
+  <circle cx="16" cy="16" r="7.2" fill="#142233"/>
+  <circle cx="16" cy="16" r="5.9" fill="url(#horizon4)"/>
+  <circle cx="16" cy="16" r="4.2" fill="#121F30"/>
+  <path d="M.7 16 16 13.8 31.3 16 16 18.2Z" fill="#1A3145"/>
+  <path d="M.6 16 13.8 14.9 16 12.6 18.2 14.9 31.4 16 18.2 17.1 16 19.4 13.8 17.1Z" fill="#FFE094"/>
+  <path d="M16 12.6 17.1 16 16 19.4 14.9 16Z" fill="#FFF"/>
+  <path d="M3.7 9.6Q16 -5.9 28.3 9.6Q16 1.9 3.7 9.6Z" fill="url(#horizon4)"/>
+  <path d="M5.5 24Q16 33.6 26.5 24Q16 28.1 5.5 24Z" fill="#708095"/>
+</svg>
