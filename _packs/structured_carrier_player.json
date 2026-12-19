@@ -44,6 +44,7 @@
   "characters": [
     {
       "id": "structured_carrier_player",
+      "sprite_svg": "structured_carrier.svg",
       "name": "结构化载体（玩家）",
       "rank": "EXTREME",
       "max_hp": 18,
